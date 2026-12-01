@@ -1,0 +1,5 @@
+---
+// Renders pre-built ad unit HTML (from @gameriz/shared adUnitHtml). Space is reserved by min-height.
+const { html } = Astro.props as { html: string };
+---
+<Fragment set:html={html} />

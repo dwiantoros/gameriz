@@ -1,0 +1,17 @@
+---
+import Layout from '../layouts/Layout.astro';
+// Search without a server: Pagefind builds the index after `astro build` (see package.json).
+---
+<Layout title="Cari artikel" description="Cari artikel di situs ini." path="/cari" noindex>
+  <h1>Cari artikel</h1>
+  <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <div id="search"></div>
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline>
+    window.addEventListener('DOMContentLoaded', function () {
+      var ui = new PagefindUI({ element: '#search', showSubResults: false, showImages: true, resetStyles: false });
+      var q = new URLSearchParams(location.search).get('q');
+      if (q) ui.triggerSearch(q);
+    });
+  </script>
+</Layout>

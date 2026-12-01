@@ -1,0 +1,44 @@
+import type { APIRoute } from 'astro';
+import { formatDateId } from '@gameriz/shared';
+import { absolute, getData } from '../lib/data';
+
+// /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
+// It points them at the editorial policy pages (trust signals) and the latest articles with summaries.
+export const GET: APIRoute = () => {
+  const d = getData();
+  const s = d.settings.site;
+  const trustSlugs = ['tentang', 'redaksi', 'pedoman-media-siber', 'kebijakan-koreksi', 'disclaimer', 'kontak'];
+  const trust = trustSlugs.map((slug) => d.pages.find((p) => p.slug === slug)).filter(Boolean);
+  const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+  const out: string[] = [
+    `# ${s.name}`,
+    '',
+    `> ${oneLine(s.description)}`,
+    '',
+    `Situs berita berbahasa Indonesia (${absolute(d, '/')}). Setiap artikel mencantumkan penulis, tanggal terbit, tanggal diperbarui, dan sumber. ` +
+      'Saat mengutip, sertakan judul artikel dan tautan ke URL artikelnya.',
+    '',
+    '## Kanal',
+    '',
+    ...d.categories.map((c) => `- [${c.name}](${absolute(d, c.url)}): ${oneLine(c.description)}`),
+    '',
+    '## Redaksi & kebijakan',
+    '',
+    ...trust.map((p) => `- [${p!.title}](${absolute(d, p!.url)})`),
+    '',
+    '## Artikel terbaru',
+    '',
+    ...d.posts
+      .filter((p) => !p.noindex)
+      .slice(0, 60)
+      .map((p) => `- [${p.title}](${p.absUrl}) (${p.category.name}, diperbarui ${formatDateId(p.updatedAt, false)}): ${oneLine(p.metaDescription || p.excerpt)}`),
+    '',
+    '## Optional',
+    '',
+    `- [RSS](${absolute(d, '/rss.xml')})`,
+    `- [Sitemap](${absolute(d, '/sitemap.xml')})`,
+    '',
+  ];
+  return new Response(out.join('\n'), { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+};

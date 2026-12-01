@@ -1,0 +1,66 @@
+import { createMiddleware } from 'hono/factory';
+import { HTTPException } from 'hono/http-exception';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { slugify, type Role } from '@gameriz/shared';
+import type { AppEnv, CurrentUser, Env } from './env';
+
+// Login is handled by Cloudflare Access (Zero Trust) in front of admin.gameriz.com: it enforces the
+// identity provider and 2FA/passkey policy. The Worker verifies the Access JWT on every API call and
+// maps the email to a role stored in D1, so passwords are never hashed or stored here.
+
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+let jwksDomain = '';
+
+async function emailFromAccess(req: Request, env: Env): Promise<string> {
+  if (env.DEV_USER_EMAIL) return env.DEV_USER_EMAIL;
+  const token = req.headers.get('Cf-Access-Jwt-Assertion');
+  if (!token) throw new HTTPException(401, { message: 'Belum login (Cloudflare Access).' });
+  if (!jwks || jwksDomain !== env.ACCESS_TEAM_DOMAIN) {
+    jwks = createRemoteJWKSet(new URL(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`));
+    jwksDomain = env.ACCESS_TEAM_DOMAIN;
+  }
+  try {
+    const { payload } = await jwtVerify(token, jwks, {
+      issuer: `https://${env.ACCESS_TEAM_DOMAIN}`,
+      audience: env.ACCESS_AUD,
+    });
+    const email = typeof payload.email === 'string' ? payload.email : '';
+    if (!email) throw new Error('no email');
+    return email;
+  } catch {
+    throw new HTTPException(401, { message: 'Token Cloudflare Access tidak valid.' });
+  }
+}
+
+export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
+  const email = await emailFromAccess(c.req.raw, c.env);
+  let user = await c.env.DB.prepare(
+    'SELECT id, email, name, slug, role FROM users WHERE email = ? AND active = 1',
+  ).bind(email).first<CurrentUser>();
+
+  // First login of the bootstrap admin creates the account.
+  if (!user && c.env.BOOTSTRAP_ADMIN_EMAIL && email.toLowerCase() === c.env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+    const count = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
+    if (!count || count.n === 0) {
+      const name = email.split('@')[0];
+      user = await c.env.DB.prepare(
+        "INSERT INTO users (email, name, slug, role) VALUES (?, ?, ?, 'admin') RETURNING id, email, name, slug, role",
+      ).bind(email, name, slugify(name) || 'admin').first<CurrentUser>();
+    }
+  }
+  if (!user) throw new HTTPException(403, { message: `Akun ${email} belum terdaftar di CMS. Minta Admin menambahkan.` });
+  c.set('user', user);
+  await next();
+});
+
+const RANK: Record<Role, number> = { writer: 1, editor: 2, admin: 3 };
+
+export function hasRole(user: CurrentUser, min: Role): boolean {
+  return RANK[user.role] >= RANK[min];
+}
+
+export const requireRole = (min: Role) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    if (!hasRole(c.get('user'), min)) throw new HTTPException(403, { message: 'Peran Anda tidak punya akses ke fitur ini.' });
+    await next();
+  });

@@ -1,0 +1,119 @@
+// On-page SEO + performance guard, run on every build (see postbuild.mjs).
+// Errors fail the build so a broken page never reaches Google; warnings are printed for the redaksi.
+//
+// Checked on every HTML page:
+//  - <html lang="id">, exactly one <h1>, non-empty <title> and meta description, absolute canonical,
+//    og:image, robots meta, valid JSON-LD
+//  - every <img> has alt and width/height (CLS), no internal link points to a page that does not exist
+//  - performance budget: HTML size, render-blocking resources, executable scripts
+import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+const BUDGET = { htmlKB: 120, cssKB: 40 };
+// Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, and Pagefind on /cari only.
+const ALLOWED_SCRIPTS = [/^\/scripts\/site\.js$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
+
+async function htmlFiles(dir) {
+  const out = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== 'pagefind') out.push(...(await htmlFiles(p)));
+    } else if (e.name.endsWith('.html')) out.push(p);
+  }
+  return out;
+}
+
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined);
+
+function routeExists(dist, href, redirects) {
+  const path = decodeURI(href.split(/[?#]/)[0]);
+  if (path === '/') return existsSync(join(dist, 'index.html'));
+  if (redirects.has(path)) return true;
+  const clean = path.replace(/\/$/, '');
+  return [clean, `${clean}.html`, join(clean, 'index.html')].some((p) => existsSync(join(dist, p)));
+}
+
+export async function runSeoCheck(dist) {
+  const files = await htmlFiles(dist);
+  const redirectsFile = join(dist, '_redirects');
+  const redirects = new Set(
+    existsSync(redirectsFile) ? (await readFile(redirectsFile, 'utf8')).split('\n').map((l) => l.split(' ')[0]).filter(Boolean) : [],
+  );
+  const cssKB = existsSync(join(dist, 'styles/site.css')) ? (await readFile(join(dist, 'styles/site.css'))).length / 1024 : 0;
+  const errors = [];
+  const warnings = [];
+  let maxHtml = { kb: 0, page: '' };
+
+  for (const file of files) {
+    const page = '/' + relative(dist, file).split(sep).join('/').replace(/\.html$/, '').replace(/(^|\/)index$/, '');
+    const html = await readFile(file, 'utf8');
+    const err = (m) => errors.push(`${page}: ${m}`);
+    const warn = (m) => warnings.push(`${page}: ${m}`);
+    const isNoindex = /<meta name="robots" content="noindex/i.test(html);
+    const is404 = page === '/404';
+
+    const kb = Buffer.byteLength(html) / 1024;
+    if (kb > maxHtml.kb) maxHtml = { kb, page };
+    if (kb > BUDGET.htmlKB) warn(`HTML ${kb.toFixed(0)} KB melebihi anggaran ${BUDGET.htmlKB} KB`);
+
+    if (!/<html[^>]*\slang="id"/i.test(html)) err('tidak ada <html lang="id">');
+    const h1 = (html.match(/<h1[\s>]/gi) ?? []).length;
+    if (h1 !== 1) err(`harus tepat 1 <h1>, ditemukan ${h1}`);
+    const title = html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? '';
+    if (!title) err('<title> kosong');
+    else if (title.length > 70 && !isNoindex) warn(`judul ${title.length} karakter (Google memotong sekitar 60-70)`);
+    const desc = attr(html.match(/<meta name="description"[^>]*>/i)?.[0] ?? '', 'content') ?? '';
+    if (!desc) err('meta description kosong');
+    else if ((desc.length < 50 || desc.length > 170) && !isNoindex && !is404) warn(`meta description ${desc.length} karakter (ideal 70-160)`);
+    const canonical = attr(html.match(/<link rel="canonical"[^>]*>/i)?.[0] ?? '', 'href') ?? '';
+    if (!/^https:\/\//.test(canonical)) err(`canonical harus URL absolut https, ditemukan "${canonical}"`);
+    if (!/<meta property="og:image" content="https?:\/\/[^"]+"/i.test(html)) err('og:image tidak ada');
+    if (!/<meta name="robots"/i.test(html)) err('meta robots tidak ada');
+
+    for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)) {
+      try {
+        const ld = JSON.parse(m[1]);
+        if (!ld['@context']) err('JSON-LD tanpa @context');
+      } catch (e) {
+        err(`JSON-LD tidak valid: ${e.message}`);
+      }
+    }
+
+    for (const img of html.match(/<img\b[^>]*>/gi) ?? []) {
+      const src = attr(img, 'src') ?? '?';
+      if (attr(img, 'alt') === undefined) err(`<img> tanpa atribut alt: ${src}`);
+      if (!attr(img, 'width') || !attr(img, 'height')) {
+        // Images inside article bodies come from the editor; the CSS keeps them responsive, but missing
+        // dimensions can shift layout. Warn rather than fail, so one old image does not block publishing.
+        warn(`<img> tanpa width/height (risiko CLS): ${src}`);
+      }
+    }
+
+    for (const a of html.match(/<a\b[^>]*\shref="\/[^"]*"[^>]*>/gi) ?? []) {
+      const href = attr(a, 'href');
+      if (!href || href.startsWith('//') || href.startsWith('/cdn-cgi/')) continue;
+      if (!routeExists(dist, href, redirects)) err(`tautan internal rusak: ${href}`);
+    }
+
+    const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
+    if (blocking > 1 && page !== '/cari') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
+      const src = attr(s, 'src');
+      if (!ALLOWED_SCRIPTS.some((re) => re.test(src))) err(`skrip tidak diizinkan di halaman publik: ${src}`);
+      if (!/\s(async|defer)[\s>=]/.test(s) && !src.startsWith('/pagefind/')) err(`skrip render-blocking (tanpa async/defer): ${src}`);
+    }
+  }
+
+  if (cssKB > BUDGET.cssKB) warnings.push(`site.css ${cssKB.toFixed(1)} KB melebihi anggaran ${BUDGET.cssKB} KB`);
+  const shownWarnings = warnings.slice(0, 40);
+  for (const w of shownWarnings) console.warn(`[seo] peringatan  ${w}`);
+  if (warnings.length > shownWarnings.length) console.warn(`[seo] ... dan ${warnings.length - shownWarnings.length} peringatan lain`);
+  for (const e of errors) console.error(`[seo] ERROR  ${e}`);
+  console.log(
+    `[seo] ${files.length} halaman dicek: ${errors.length} error, ${warnings.length} peringatan. ` +
+      `HTML terbesar ${maxHtml.kb.toFixed(1)} KB (${maxHtml.page}), CSS ${cssKB.toFixed(1)} KB.`,
+  );
+  return errors.length;
+}

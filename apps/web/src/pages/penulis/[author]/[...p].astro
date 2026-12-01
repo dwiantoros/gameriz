@@ -1,0 +1,51 @@
+---
+import Archive from '../../../components/Archive.astro';
+import { absolute, getData, paginate, type Author, type Post } from '../../../lib/data';
+
+export function getStaticPaths() {
+  const d = getData();
+  return d.authors.flatMap((author) => {
+    const pages = paginate(d.posts.filter((p) => p.author.id === author.id));
+    return pages.map((posts, i) => ({
+      params: { author: author.slug, p: i === 0 ? undefined : `page/${i + 1}` },
+      props: { author, posts, page: i + 1, totalPages: pages.length },
+    }));
+  });
+}
+
+const { author, posts, page, totalPages } = Astro.props as { author: Author; posts: Post[]; page: number; totalPages: number };
+const d = getData();
+const personLd = {
+  '@type': 'Person',
+  '@id': `${absolute(d, author.url)}#person`,
+  name: author.name,
+  url: absolute(d, author.url),
+  description: author.bio || undefined,
+  jobTitle: author.expertise || undefined,
+  image: author.avatar || undefined,
+  sameAs: Object.values(author.social).filter(Boolean),
+  worksFor: { '@id': `${absolute(d, '/')}#organization` },
+};
+---
+<Archive
+  base={author.url}
+  title={`${author.name} — penulis ${d.settings.site.name}`}
+  heading={author.name}
+  description={`${author.name}${author.expertise ? ` (${author.expertise})` : ''}: ${author.bio || `semua artikel yang ditulis ${author.name} di ${d.settings.site.name}.`}`.slice(0, 160)}
+  posts={posts}
+  page={page}
+  totalPages={totalPages}
+  crumb={author.name}
+  jsonLd={[{ '@type': 'ProfilePage', mainEntity: personLd }]}
+  noindex={posts.length === 0}
+  label="Penulis"
+>
+  <div slot="intro" class="author-profile">
+    {author.avatar && <img src={author.avatar} alt={author.name} width="96" height="96" />}
+    <div>
+      {author.expertise && <p class="meta">{author.expertise}</p>}
+      {author.bio && <p>{author.bio}</p>}
+      {Object.entries(author.social).filter(([, v]) => v).map(([k, v]) => <a href={v} rel="noopener me" target="_blank">{k} </a>)}
+    </div>
+  </div>
+</Archive>

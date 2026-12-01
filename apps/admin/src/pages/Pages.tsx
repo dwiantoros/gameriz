@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { api, fmtDate } from '../lib/api';
+import { navigate } from '../lib/router';
+import { RichEditor } from '../components/Editor';
+
+interface PageRow {
+  id: number;
+  title: string;
+  slug: string;
+  published: number;
+  in_footer: number;
+  sort_order: number;
+  updated_at: string;
+}
+
+interface PageFull extends PageRow {
+  content_json: Record<string, unknown>;
+  content_html: string;
+  meta_description: string;
+}
+
+export function PagesList() {
+  const [items, setItems] = useState<PageRow[]>([]);
+  useEffect(() => {
+    api.get<PageRow[]>('/pages').then(setItems);
+  }, []);
+
+  async function create() {
+    const title = window.prompt('Judul halaman:');
+    if (!title) return;
+    const r = await api.post<{ id: number }>('/pages', { title, slug: '', content_html: '', published: false });
+    navigate(`/pages/${r.id}`);
+  }
+
+  return (
+    <div>
+      <div className="row spread">
+        <button className="btn primary" onClick={create}>+ Halaman</button>
+      </div>
+      <p className="muted">Wajib sebelum mengajukan AdSense: Tentang, Redaksi, Kontak, Kebijakan Privasi, Disclaimer, Pedoman Media Siber.</p>
+      <table className="table">
+        <thead><tr><th>Judul</th><th>URL</th><th>Status</th><th>Diperbarui</th></tr></thead>
+        <tbody>
+          {items.map((p) => (
+            <tr key={p.id} className="clickable" onClick={() => navigate(`/pages/${p.id}`)}>
+              <td>{p.title}</td>
+              <td>/{p.slug}</td>
+              <td>{p.published ? 'Terbit' : 'Draf'}</td>
+              <td className="muted small">{fmtDate(p.updated_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function PageEdit({ id }: { id: number }) {
+  const [page, setPage] = useState<PageFull | null>(null);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    api.get<PageFull>(`/pages/${id}`).then(setPage);
+  }, [id]);
+  if (!page) return <p>Memuat…</p>;
+
+  async function save() {
+    if (!page) return;
+    try {
+      const r = await api.put<{ slug: string }>(`/pages/${id}`, { ...page, published: !!page.published, in_footer: !!page.in_footer });
+      setPage({ ...page, slug: r.slug });
+      setMsg('Tersimpan. Situs akan diperbarui dalam beberapa menit.');
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm('Hapus halaman ini?')) return;
+    await api.del(`/pages/${id}`);
+    navigate('/pages');
+  }
+
+  return (
+    <div className="narrow">
+      <a href="#/pages">← Halaman</a>
+      {msg && <p className="notice">{msg}</p>}
+      <input className="title-input" value={page.title} onChange={(e) => setPage({ ...page, title: e.target.value })} />
+      <label>Slug<input value={page.slug} onChange={(e) => setPage({ ...page, slug: e.target.value })} /></label>
+      <label>Meta description<textarea rows={2} value={page.meta_description} onChange={(e) => setPage({ ...page, meta_description: e.target.value })} /></label>
+      <RichEditor
+        initial={page.content_json && Object.keys(page.content_json).length ? page.content_json : page.content_html}
+        onChange={(v) => setPage((p) => (p ? { ...p, content_json: v.json, content_html: v.html } : p))}
+      />
+      <div className="row">
+        <label className="check"><input type="checkbox" checked={!!page.published} onChange={(e) => setPage({ ...page, published: e.target.checked ? 1 : 0 })} /> Terbit</label>
+        <label className="check"><input type="checkbox" checked={!!page.in_footer} onChange={(e) => setPage({ ...page, in_footer: e.target.checked ? 1 : 0 })} /> Tampil di footer</label>
+        <label>Urutan <input type="number" style={{ width: 70 }} value={page.sort_order} onChange={(e) => setPage({ ...page, sort_order: Number(e.target.value) })} /></label>
+      </div>
+      <div className="row">
+        <button className="btn primary" onClick={save}>Simpan</button>
+        <button className="btn danger" onClick={remove}>Hapus</button>
+      </div>
+    </div>
+  );
+}

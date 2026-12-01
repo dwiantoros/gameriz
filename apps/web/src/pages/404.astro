@@ -1,0 +1,20 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PostList from '../components/PostList.astro';
+import { getData, popularPosts } from '../lib/data';
+
+// Helpful 404: search + popular articles. The Worker serves this with status 404 and logs the path.
+const d = getData();
+---
+<Layout title="Halaman tidak ditemukan" description="Halaman yang Anda cari tidak ada." path="/404" noindex>
+  <div class="not-found">
+    <h1>Halaman tidak ditemukan</h1>
+    <p>Tautan mungkin salah atau artikel sudah dipindahkan. Coba cari:</p>
+    <form action="/cari" method="get" class="search-form">
+      <input type="search" name="q" placeholder="Ketik kata kunci…" aria-label="Kata kunci" />
+      <button type="submit">Cari</button>
+    </form>
+    <h2 class="section-title">Artikel populer</h2>
+    <PostList posts={popularPosts(d, 6)} />
+  </div>
+</Layout>

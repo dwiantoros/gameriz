@@ -1,0 +1,23 @@
+// Public site gameriz.com: static files from Astro + a small Worker that only runs when no static file
+// matches (new article before the next build finishes, live redirects, and the 404 log).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gameriz-web",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  // www -> apex: use a Cloudflare Redirect Rule (free) so www never serves duplicate pages.
+  "routes": [{ "pattern": "gameriz.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "gameriz", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+  ],
+  "vars": {
+    "MEDIA_BASE_URL": "https://media.gameriz.com",
+    "SITE_URL": "https://gameriz.com"
+  }
+}

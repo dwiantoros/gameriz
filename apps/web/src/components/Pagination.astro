@@ -1,0 +1,23 @@
+---
+import { pageUrl } from '../lib/data';
+
+interface Props {
+  base: string;
+  current: number;
+  total: number;
+}
+const { base, current, total } = Astro.props;
+const nums = Array.from({ length: total }, (_, i) => i + 1).filter((n) => n === 1 || n === total || Math.abs(n - current) <= 2);
+---
+{total > 1 && (
+  <nav class="pagination" aria-label="Halaman">
+    {current > 1 && <a href={pageUrl(base, current - 1)} rel="prev">← Sebelumnya</a>}
+    {nums.map((n, i) => (
+      <>
+        {i > 0 && n - nums[i - 1] > 1 && <span>…</span>}
+        {n === current ? <span aria-current="page">{n}</span> : <a href={pageUrl(base, n)}>{n}</a>}
+      </>
+    ))}
+    {current < total && <a href={pageUrl(base, current + 1)} rel="next">Berikutnya →</a>}
+  </nav>
+)}

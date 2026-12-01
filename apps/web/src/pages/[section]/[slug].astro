@@ -1,0 +1,179 @@
+---
+import { formatDateId } from '@gameriz/shared';
+import Layout from '../../layouts/Layout.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import ShareButtons from '../../components/ShareButtons.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import PostCard from '../../components/PostCard.astro';
+import Ad from '../../components/Ad.astro';
+import { absolute, adsFor, articleHtml, getData, relatedPosts, type Post } from '../../lib/data';
+
+export function getStaticPaths() {
+  return getData().posts.map((post) => ({ params: { section: post.category.slug, slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: Post };
+const d = getData();
+const ads = adsFor(d, 'article', { disableAds: post.disableAds, wordCount: post.wordCount });
+const html = articleHtml(d, post, ads);
+const hasEmbed = html.includes('data-embed-provider');
+const related = relatedPosts(d, post, 4);
+const showUpdated = post.updatedAt && post.updatedAt.slice(0, 16) !== post.publishedAt.slice(0, 16);
+const readMinutes = Math.max(1, Math.round(post.wordCount / 200));
+const initials = post.author.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
+const jsonLd = [
+  {
+    '@type': post.category.schemaType,
+    '@id': `${post.absUrl}#article`,
+    mainEntityOfPage: post.absUrl,
+    headline: post.title.slice(0, 110),
+    description: post.metaDescription,
+    // Google advises a large, non-text image for Discover; the generated title card is only a fallback.
+    image: post.image ? [post.image.large] : [post.ogImage],
+    thumbnailUrl: post.image?.src,
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt,
+    author: [
+      {
+        '@type': 'Person',
+        '@id': `${absolute(d, post.author.url)}#person`,
+        name: post.author.name,
+        url: absolute(d, post.author.url),
+        jobTitle: post.author.expertise || undefined,
+      },
+    ],
+    publisher: { '@id': `${absolute(d, '/')}#organization` },
+    isPartOf: { '@id': `${absolute(d, '/')}#website` },
+    articleSection: post.category.name,
+    keywords: post.tags.map((t) => t.name).join(', ') || undefined,
+    wordCount: post.wordCount,
+    inLanguage: 'id-ID',
+    isAccessibleForFree: true,
+    // Key points and sources make the article easy to quote and verify for search and AI answer engines.
+    abstract: post.keyPoints.length ? post.keyPoints.join(' ') : undefined,
+    citation: post.sources.filter((s) => s.url).map((s) => ({ '@type': 'CreativeWork', name: s.label, url: s.url })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+      { '@type': 'ListItem', position: 2, name: post.category.name, item: absolute(d, post.category.url) },
+      { '@type': 'ListItem', position: 3, name: post.title, item: post.absUrl },
+    ],
+  },
+];
+---
+<Layout
+  title={post.metaTitle}
+  description={post.metaDescription}
+  path={post.url}
+  canonical={post.canonical}
+  ogImage={post.ogImage}
+  ogType="article"
+  noindex={post.noindex}
+  jsonLd={jsonLd}
+  ads={ads}
+  needsScript={hasEmbed}
+  preloadImage={post.image ? { src: post.image.src, srcset: post.image.srcset } : null}
+  article={{ publishedAt: post.publishedAt, updatedAt: post.updatedAt, section: post.category.name, tags: post.tags.map((t) => t.name), author: post.author.name }}
+>
+  <div class="with-sidebar" style={`--c:${post.category.color}`}>
+    <article class="article" data-pagefind-body>
+      <Breadcrumb items={[{ name: 'Beranda', url: '/' }, { name: post.category.name, url: post.category.url }, { name: post.title }]} />
+      <header class="article__head">
+        <a class="kicker kicker--chip" href={post.category.url}>{post.category.name}</a>
+        <h1 class="article__title">{post.title}</h1>
+        {post.excerpt && <p class="article__lead">{post.excerpt}</p>}
+        <div class="byline">
+          {post.author.avatar ? (
+            <img class="byline__avatar" src={post.author.avatar} alt="" width="44" height="44" />
+          ) : (
+            <span class="byline__avatar" aria-hidden="true">{initials}</span>
+          )}
+          <div class="byline__text">
+            <a href={post.author.url} rel="author" class="byline__name">{post.author.name}</a>
+            <span>
+              <time datetime={post.publishedAt}>{formatDateId(post.publishedAt)}</time>
+              {showUpdated && <> · Diperbarui <time datetime={post.updatedAt}>{formatDateId(post.updatedAt)}</time></>}
+              {' '}· {readMinutes} menit baca
+            </span>
+          </div>
+        </div>
+        <ShareButtons url={post.absUrl} title={post.title} compact />
+      </header>
+
+      {post.image && (
+        <figure class="article__figure">
+          <img
+            src={post.image.src}
+            srcset={post.image.srcset}
+            sizes="(max-width: 760px) 100vw, 760px"
+            width={post.image.width}
+            height={post.image.height}
+            alt={post.image.alt}
+            fetchpriority="high"
+            decoding="async"
+          />
+          {post.image.credit && <figcaption>{post.image.credit}</figcaption>}
+        </figure>
+      )}
+      {post.keyPoints.length > 0 && (
+        <aside class="keypoints" aria-labelledby="poin-penting">
+          <h2 id="poin-penting">Poin penting</h2>
+          <ul>
+            {post.keyPoints.map((k) => <li>{k}</li>)}
+          </ul>
+        </aside>
+      )}
+      <div class="article__body prose" set:html={html} />
+
+      {post.sources.length > 0 && (
+        <aside class="sources">
+          <h2>Sumber & referensi</h2>
+          <ul>
+            {post.sources.map((s) => <li>{s.url ? <a href={s.url} rel="noopener nofollow" target="_blank">{s.label}</a> : s.label}</li>)}
+          </ul>
+        </aside>
+      )}
+      {post.category.disclaimer && <p class="disclaimer" data-pagefind-ignore>{post.category.disclaimer}</p>}
+
+      {post.tags.length > 0 && (
+        <p class="tags" data-pagefind-ignore>
+          {post.tags.map((t) => <a href={t.url}>#{t.name}</a>)}
+        </p>
+      )}
+      <span data-pagefind-filter="kanal" hidden>{post.category.name}</span>
+      <div class="share-end" data-pagefind-ignore>
+        <p>Bermanfaat? Bagikan ke teman:</p>
+        <ShareButtons url={post.absUrl} title={post.title} />
+      </div>
+      {ads.slots.article_end && <Ad html={ads.slots.article_end} />}
+
+      <section class="author-box" data-pagefind-ignore>
+        {post.author.avatar ? (
+          <img class="byline__avatar" src={post.author.avatar} alt="" width="56" height="56" loading="lazy" />
+        ) : (
+          <span class="byline__avatar byline__avatar--lg" aria-hidden="true">{initials}</span>
+        )}
+        <div>
+          <p class="author-box__label">Ditulis oleh</p>
+          <a href={post.author.url} class="author-box__name">{post.author.name}</a>
+          {post.author.expertise && <p class="author-box__role">{post.author.expertise}</p>}
+          {post.author.bio && <p class="author-box__bio">{post.author.bio}</p>}
+        </div>
+      </section>
+    </article>
+    <Sidebar adHtml={ads.slots.sidebar} />
+  </div>
+
+  {related.length > 0 && (
+    <section class="related">
+      <h2 class="rule"><span>Baca juga</span></h2>
+      <div class="grid-small grid-small--4">
+        {related.map((p) => <PostCard post={p} variant="card" />)}
+      </div>
+    </section>
+  )}
+  {ads.slots.after_related && <Ad html={ads.slots.after_related} />}
+</Layout>

@@ -1,0 +1,27 @@
+{
+  "name": "@gameriz/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/local-config.mjs && wrangler dev -c wrangler.local.jsonc --port 8787",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply gameriz --local",
+    "db:migrate:remote": "wrangler d1 migrations apply gameriz --remote",
+    "typecheck": "tsc --noEmit",
+    "dev:ai": "wrangler dev --port 8787"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@gameriz/shared": "*",
+    "hono": "^4.6.0",
+    "jose": "^5.9.0",
+    "sanitize-html": "^2.13.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241205.0",
+    "@types/sanitize-html": "^2.13.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

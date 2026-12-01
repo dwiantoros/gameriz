@@ -1,0 +1,27 @@
+---
+import { getData, popularPosts } from '../lib/data';
+import Ad from './Ad.astro';
+
+// Desktop sidebar: "Terpopuler" first, then a sticky 300x600 unit that stays on screen while the reader
+// scrolls the article. Viewability is what drives CPM, so this is one of the highest-value desktop units.
+const { adHtml } = Astro.props as { adHtml?: string };
+const popular = popularPosts(getData(), 5);
+---
+<aside class="sidebar">
+  <section class="popular">
+    <h2 class="rule"><span>Terpopuler</span></h2>
+    <ol>
+      {popular.map((p) => (
+        <li style={`--c:${p.category.color}`}>
+          <a class="kicker" href={p.category.url}>{p.category.name}</a>
+          <a class="popular__title" href={p.url}>{p.title}</a>
+        </li>
+      ))}
+    </ol>
+  </section>
+  {adHtml && (
+    <div class="sidebar__sticky">
+      <Ad html={adHtml} />
+    </div>
+  )}
+</aside>

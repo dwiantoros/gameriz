@@ -1,0 +1,21 @@
+---
+import { listAdAfter, type PageAds, type Post } from '../lib/data';
+import PostCard from './PostCard.astro';
+import Ad from './Ad.astro';
+
+interface Props {
+  posts: Post[];
+  /** In-feed ads: inserted every N items (repeat/max from the CMS slot). */
+  ads?: PageAds;
+  showCategory?: boolean;
+}
+const { posts, ads, showCategory = true } = Astro.props;
+---
+<div class="post-list">
+  {posts.map((p, i) => (
+    <>
+      <PostCard post={p} variant="row" showCategory={showCategory} />
+      {ads && listAdAfter(ads, i, posts.length) && <Ad html={ads.list!.html} />}
+    </>
+  ))}
+</div>

@@ -1,0 +1,95 @@
+---
+// One homepage section per channel. Each channel gets its own module so the front page has rhythm
+// instead of repeating the same grid:
+//   headline  : overlay feature + numbered headline list      (news)
+//   poster    : portrait "game library" cards + CTA tile        (gaming)
+//   spotlight : big overlay card + stacked side cards           (tech, finance)
+//   guide     : checklist-style numbered guides, no images      (public services)
+import { formatDateId } from '@gameriz/shared';
+import PostCard from './PostCard.astro';
+import type { Category, Module, Post } from '../lib/data';
+
+interface Props {
+  cat: Category;
+  posts: Post[];
+  module: Module;
+  /** Mirror the layout (used when the same module appears twice, so neighbours differ). */
+  flip?: boolean;
+}
+const { cat, posts, module, flip = false } = Astro.props;
+const [first, ...rest] = posts;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<section class={`channel channel--${module}${module === 'poster' ? ' band' : ''}${flip ? ' channel--flip' : ''}`} style={`--c:${cat.color}`} aria-labelledby={`kanal-${cat.slug}`}>
+  <div class="channel__head">
+    <h2 id={`kanal-${cat.slug}`} class="rule"><a href={cat.url}>{cat.name}</a></h2>
+    <a class="btn-more btn-more--sm" href={cat.url}>Lihat semua <span aria-hidden="true">→</span></a>
+  </div>
+
+  {module === 'headline' && (
+    <div class="m-headline">
+      <PostCard post={first} variant="overlay" showCategory={false} />
+      <ol class="m-headline__list">
+        {rest.map((p) => (
+          <li>
+            <a href={p.url} class="m-headline__title">{p.title}</a>
+            <time datetime={p.publishedAt}>{formatDateId(p.publishedAt, false)}</time>
+          </li>
+        ))}
+        {rest.length < 3 && (
+          <li class="m-headline__cta"><a href={cat.url}>Berita {cat.name} lainnya <span aria-hidden="true">→</span></a></li>
+        )}
+      </ol>
+    </div>
+  )}
+
+  {module === 'poster' && (
+    <div class="m-poster">
+      {posts.map((p) => <PostCard post={p} variant="poster" showCategory={false} />)}
+      <a class="m-poster__cta" href={cat.url}>
+        <span class="m-poster__cta-label">Semua artikel</span>
+        <span class="m-poster__cta-name">{cat.name}</span>
+        <span class="m-poster__cta-arrow" aria-hidden="true">→</span>
+      </a>
+    </div>
+  )}
+
+  {module === 'spotlight' && (
+    <div class="m-spotlight">
+      <PostCard post={first} variant="overlay" showCategory={false} />
+      <div class="m-spotlight__side">
+        {rest.map((p) => <PostCard post={p} variant="side" showCategory={false} />)}
+        {rest.length < 2 && (
+          <a class="m-spotlight__cta" href={cat.url}>Lihat semua {cat.name} <span aria-hidden="true">→</span></a>
+        )}
+      </div>
+    </div>
+  )}
+
+  {module === 'guide' && (
+    <ol class="m-guide">
+      {posts.map((p, i) => (
+        <li>
+          <a href={p.url} class="m-guide__item">
+            <span class="m-guide__num" aria-hidden="true">{pad(i + 1)}</span>
+            <span class="m-guide__body">
+              <span class="m-guide__label">Panduan</span>
+              <span class="m-guide__title">{p.title}</span>
+              <span class="m-guide__meta">Diperbarui {formatDateId(p.updatedAt, false)}</span>
+            </span>
+            <span class="m-guide__go" aria-hidden="true">→</span>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a href={cat.url} class="m-guide__item m-guide__item--cta">
+          <span class="m-guide__body">
+            <span class="m-guide__label">{cat.name}</span>
+            <span class="m-guide__title">Lihat semua panduan</span>
+          </span>
+          <span class="m-guide__go" aria-hidden="true">→</span>
+        </a>
+      </li>
+    </ol>
+  )}
+</section>

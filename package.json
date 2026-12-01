@@ -1,0 +1,22 @@
+{
+  "name": "gameriz",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @gameriz/api",
+    "dev:admin": "npm run dev -w @gameriz/admin",
+    "dev:web": "npm run dev -w @gameriz/web",
+    "db:migrate:local": "npm run db:migrate:local -w @gameriz/api",
+    "db:migrate:remote": "npm run db:migrate:remote -w @gameriz/api",
+    "build:admin": "npm run build -w @gameriz/admin",
+    "build:web": "npm run build -w @gameriz/web",
+    "deploy:api": "npm run build:admin && npm run deploy -w @gameriz/api",
+    "deploy:web": "npm run build:web && npm run deploy -w @gameriz/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:api:ai": "npm run dev:ai -w @gameriz/api"
+  }
+}

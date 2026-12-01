@@ -1,0 +1,11 @@
+# Copy to .dev.vars for local development.
+# Skips Cloudflare Access and logs in as this email. Never set this in production.
+DEV_USER_EMAIL=admin@example.com
+BOOTSTRAP_ADMIN_EMAIL=admin@example.com
+MEDIA_BASE_URL=http://localhost:8787/api/media/file
+# Optional: lets local saves trigger the GitHub Actions build
+# GITHUB_TOKEN=
+
+# Fitur "Tulis dengan AI" (opsional)
+# ANTHROPIC_API_KEY=
+# AI_DAILY_LIMIT=20

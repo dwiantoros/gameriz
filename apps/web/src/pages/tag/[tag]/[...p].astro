@@ -1,0 +1,30 @@
+---
+// Thin tag pages (1 article) are noindex to avoid low-value pages in Google.
+import Archive from '../../../components/Archive.astro';
+import { getData, paginate, type Post, type Tag } from '../../../lib/data';
+
+export function getStaticPaths() {
+  const d = getData();
+  return d.tags.flatMap((tag) => {
+    const pages = paginate(d.posts.filter((p) => p.tags.some((t) => t.id === tag.id)));
+    return pages.map((posts, i) => ({
+      params: { tag: tag.slug, p: i === 0 ? undefined : `page/${i + 1}` },
+      props: { tag, posts, page: i + 1, totalPages: pages.length, count: pages.flat().length },
+    }));
+  });
+}
+
+const { tag, posts, page, totalPages, count } = Astro.props as { tag: Tag; posts: Post[]; page: number; totalPages: number; count: number };
+---
+<Archive
+  base={tag.url}
+  title={`Artikel tentang ${tag.name}`}
+  heading={`#${tag.name}`}
+  description={`Kumpulan berita, panduan, dan artikel terbaru tentang ${tag.name} di ${getData().settings.site.name}.`}
+  posts={posts}
+  page={page}
+  totalPages={totalPages}
+  crumb={`Tag: ${tag.name}`}
+  noindex={count < 2}
+  label="Topik"
+/>

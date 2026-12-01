@@ -1,0 +1,80 @@
+// After `astro build` + Pagefind:
+//  - minify the hand-written CSS/JS in public/ (Astro does not process public/)
+//  - write _redirects and _headers (cache policy + Link preload headers for Cloudflare Early Hints)
+//  - write the IndexNow key file when INDEXNOW_KEY is set
+//  - run the on-page SEO + performance checks (fails the build on errors)
+//  - warn when the static file count approaches the Workers Static Assets limit
+//    (PRD: ~20,000 files per deploy on the free plan; verify).
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { transform } from 'esbuild';
+import { runSeoCheck } from './seo-check.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+const data = JSON.parse(await readFile(join(root, '.data', 'site.json'), 'utf8'));
+
+// --- minify public assets
+for (const [file, loader] of [['styles/site.css', 'css'], ['scripts/site.js', 'js']]) {
+  const path = join(dist, file);
+  const src = await readFile(path, 'utf8');
+  const { code } = await transform(src, { loader, minify: true, target: loader === 'css' ? ['chrome100', 'safari15', 'firefox100'] : 'es2018' });
+  await writeFile(path, code);
+  console.log(`[postbuild] ${file}: ${(src.length / 1024).toFixed(1)} KB -> ${(code.length / 1024).toFixed(1)} KB`);
+}
+
+// --- _redirects (301s created by slug changes in the CMS)
+const MAX_STATIC_REDIRECTS = 2000; // Cloudflare limit for static redirects; verify current number. The rest is served by the Worker from D1.
+const valid = data.redirects.filter((r) => /^\/\S*$/.test(r.from_path) && /^(\/|https?:\/\/)\S*$/.test(r.to_path));
+const lines = valid.slice(0, MAX_STATIC_REDIRECTS).map((r) => `${r.from_path} ${r.to_path} ${r.status_code || 301}`);
+await writeFile(join(dist, '_redirects'), lines.join('\n') + '\n');
+if (valid.length > MAX_STATIC_REDIRECTS) {
+  console.warn(`[postbuild] ${valid.length} redirect; hanya ${MAX_STATIC_REDIRECTS} ditulis ke _redirects, sisanya dilayani Worker dari D1.`);
+}
+
+// --- _headers
+// The Link header lets Cloudflare send 103 Early Hints (enable "Early Hints" in Speed settings), so the
+// browser starts fetching CSS and the headline font before the HTML arrives.
+await writeFile(
+  join(dist, '_headers'),
+  `/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/og/*
+  Cache-Control: public, max-age=604800
+/pagefind/*
+  Cache-Control: public, max-age=3600
+/styles/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/scripts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Link: </styles/site.css>; rel=preload; as=style, </fonts/barlow-condensed-700.woff2>; rel=preload; as=font; type=font/woff2; crossorigin
+`,
+);
+
+// --- IndexNow key file (Bing, Yandex, Seznam, Naver; Bing's index also feeds Copilot and ChatGPT search)
+const indexNowKey = process.env.INDEXNOW_KEY;
+if (indexNowKey) {
+  if (!/^[a-zA-Z0-9-]{8,128}$/.test(indexNowKey)) throw new Error('INDEXNOW_KEY harus 8-128 karakter huruf/angka/tanda minus.');
+  await writeFile(join(dist, `${indexNowKey}.txt`), indexNowKey);
+}
+
+// --- on-page SEO + performance checks
+const errors = await runSeoCheck(dist);
+
+// --- file count
+async function count(dir) {
+  let n = 0;
+  for (const e of await readdir(dir, { withFileTypes: true })) n += e.isDirectory() ? await count(join(dir, e.name)) : 1;
+  return n;
+}
+const files = await count(dist);
+const LIMIT = 20000;
+console.log(`[postbuild] ${files} file statis, ${lines.length} redirect.`);
+if (files > LIMIT * 0.8) console.warn(`[postbuild] PERINGATAN: ${files} file, mendekati batas ${LIMIT} file per deploy. Lihat bagian "Batas free tier" di README.`);
+if (files > LIMIT || errors > 0) process.exit(1);

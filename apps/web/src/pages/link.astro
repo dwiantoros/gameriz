@@ -1,0 +1,28 @@
+---
+// Own "link in bio" page (replaces Linktree), managed from CMS settings.
+// Use it in bios as /link?utm_source=tiktok&utm_medium=social&utm_campaign=bio
+import { formatDateId } from '@gameriz/shared';
+import Layout from '../layouts/Layout.astro';
+import { getData } from '../lib/data';
+
+const d = getData();
+const lp = d.settings.link_page;
+const latest = d.posts.slice(0, lp.latest_count);
+---
+<Layout title={lp.title} description={`${lp.intro} Kumpulan tautan dan artikel terbaru ${d.settings.site.name} untuk pembaca dari TikTok, Instagram, dan YouTube.`} path="/link">
+  <div class="link-page">
+    <h1>{lp.title}</h1>
+    {lp.intro && <p>{lp.intro}</p>}
+    <ul class="link-list">
+      {lp.items.map((it) => <li><a class="link-btn" href={it.url}>{it.label}</a></li>)}
+      {latest.map((p) => (
+        <li>
+          <a class="link-btn" href={p.url}>
+            <span class="kicker">{p.category.name} · {formatDateId(p.publishedAt, false)}</span>
+            {p.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Layout>

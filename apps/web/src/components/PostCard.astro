@@ -1,0 +1,57 @@
+---
+import { formatDateId } from '@gameriz/shared';
+import type { Post } from '../lib/data';
+
+// lead    : big image with the headline over it (front-page lead story)
+// card    : image on top, headline below
+// row     : headline first, thumbnail on the right (news river; scans fast on mobile)
+// compact : headline only
+// overlay : like lead, section-sized
+// poster  : portrait 3:4 with headline over the image
+// side    : thumbnail left, headline right
+interface Props {
+  post: Post;
+  variant?: 'lead' | 'card' | 'row' | 'compact' | 'overlay' | 'poster' | 'side';
+  eager?: boolean;
+  showCategory?: boolean;
+  showExcerpt?: boolean;
+  headingLevel?: 2 | 3;
+}
+const { post, variant = 'card', eager = false, showCategory = true, showExcerpt = false, headingLevel = 3 } = Astro.props;
+const Heading = `h${headingLevel}` as 'h2' | 'h3';
+const sizes =
+  variant === 'lead' || variant === 'overlay' ? '(max-width: 760px) 100vw, 760px'
+  : variant === 'row' || variant === 'side' ? '160px'
+  : variant === 'poster' ? '(max-width: 760px) 60vw, 260px'
+  : '(max-width: 760px) 100vw, 400px';
+---
+<article class={`card card--${variant}`} style={`--c:${post.category.color}`}>
+  {variant !== 'compact' && (
+    <a href={post.url} class="card__media" tabindex="-1" aria-hidden="true">
+      {post.image ? (
+        <img
+          src={post.image.src}
+          srcset={post.image.srcset}
+          sizes={sizes}
+          width={post.image.width}
+          height={post.image.height}
+          alt=""
+          loading={eager ? 'eager' : 'lazy'}
+          fetchpriority={eager ? 'high' : undefined}
+          decoding="async"
+        />
+      ) : (
+        <span class="ph"><span>{post.category.name}</span></span>
+      )}
+    </a>
+  )}
+  <div class="card__body">
+    {showCategory && <a class="kicker" href={post.category.url}>{post.category.name}</a>}
+    <Heading class="card__title"><a href={post.url}>{post.title}</a></Heading>
+    {showExcerpt && post.excerpt && <p class="card__excerpt">{post.excerpt}</p>}
+    <p class="card__meta">
+      {(variant === 'lead' || variant === 'overlay') && <span>{post.author.name}</span>}
+      <time datetime={post.publishedAt}>{formatDateId(post.publishedAt, false)}</time>
+    </p>
+  </div>
+</article>
