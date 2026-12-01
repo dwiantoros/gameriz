@@ -5,9 +5,11 @@
   "name": "gameriz-web",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
-  // Canonical host is www.gameriz.com. Redirect the bare domain with a Cloudflare Redirect Rule (free):
-  // gameriz.com/* -> https://www.gameriz.com/$1 (301), so the bare domain never serves duplicate pages.
-  "routes": [{ "pattern": "www.gameriz.com", "custom_domain": true }],
+  // Phase 1 (now): served on the free *.workers.dev address, noindex, until gameriz.com is active in Cloudflare.
+  // Phase 2: replace "workers_dev" with the line below. Canonical host is www.gameriz.com; redirect the bare
+  // domain with a Cloudflare Redirect Rule: gameriz.com/* -> https://www.gameriz.com/$1 (301).
+  //   "routes": [{ "pattern": "www.gameriz.com", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -15,10 +17,10 @@
     "not_found_handling": "404-page"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "gameriz", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+    { "binding": "DB", "database_name": "gameriz", "database_id": "27b3c313-8b6d-4257-a833-976d13eaa717" }
   ],
   "vars": {
-    "MEDIA_BASE_URL": "https://media.gameriz.com",
-    "SITE_URL": "https://www.gameriz.com"
+    "MEDIA_BASE_URL": "https://pub-a361749a4f674615998fd48234a72312.r2.dev",
+    "SITE_URL": "https://gameriz-web.dwiantorosk.workers.dev"
   }
 }

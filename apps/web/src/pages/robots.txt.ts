@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { absolute, getData } from '../lib/data';
+import { absolute, getData, isPreviewHost } from '../lib/data';
 
 // Search engines and AI answer engines are explicitly welcome, so articles can be indexed and cited.
 // Content-Signal (contentsignals.org) states the preference: search and AI answers (ai-input) yes.
@@ -13,6 +13,12 @@ const AI_AND_SEARCH_BOTS = [
 
 export const GET: APIRoute = () => {
   const d = getData();
+  // Temporary host (e.g. *.workers.dev before the real domain is live): keep every crawler out.
+  if (isPreviewHost(d.settings.site.url)) {
+    return new Response('# Alamat sementara: jangan diindeks. Situs asli: www.gameriz.com\nUser-agent: *\nDisallow: /\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
   const disallow = ['Disallow: /cari', 'Disallow: /pagefind/'];
   const lines = [
     '# Gameriz: konten boleh diindeks mesin pencari dan dikutip mesin jawaban AI dengan tautan ke sumber.',

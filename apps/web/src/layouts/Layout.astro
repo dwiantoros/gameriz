@@ -1,5 +1,5 @@
 ---
-import { getData, organizationLd, type PageAds } from '../lib/data';
+import { getData, isPreviewHost, organizationLd, type PageAds } from '../lib/data';
 import Ad from '../components/Ad.astro';
 
 interface Props {
@@ -62,7 +62,7 @@ const shortTime = (iso: string) =>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="robots" content={p.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
+    <meta name="robots" content={p.noindex || isPreviewHost(siteUrl) ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     {s.seo.google_site_verification && <meta name="google-site-verification" content={s.seo.google_site_verification} />}
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

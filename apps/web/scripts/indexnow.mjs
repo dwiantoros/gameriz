@@ -22,6 +22,11 @@ if (data.source !== 'd1') {
 const settings = Object.fromEntries(data.settings.map((r) => [r.key, JSON.parse(r.value)]));
 const site = (settings.site?.url || process.env.SITE_URL || 'https://www.gameriz.com').replace(/\/$/, '');
 const host = new URL(site).host;
+// Temporary host (*.workers.dev before the real domain is live): never submit it to search engines.
+if (/\.(workers|pages)\.dev$/.test(host)) {
+  console.log('[indexnow] alamat sementara (' + host + '), dilewati.');
+  process.exit(0);
+}
 const cats = new Map(data.categories.map((c) => [c.id, c.slug]));
 const since = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
 

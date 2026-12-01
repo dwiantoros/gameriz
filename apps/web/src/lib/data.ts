@@ -302,6 +302,15 @@ export function listAdAfter(ads: PageAds, i: number, total: number): boolean {
   return n % l.every === 0 && n / l.every <= l.max && n < total;
 }
 
+/**
+ * Temporary hosts (*.workers.dev, *.pages.dev, localhost) must never be indexed: when the site moves to its
+ * real domain, Google would otherwise see two copies of every article.
+ */
+export function isPreviewHost(siteUrl: string): boolean {
+  const host = new URL(siteUrl).hostname;
+  return /\.(workers|pages)\.dev$/.test(host) || host === 'localhost' || host === '127.0.0.1';
+}
+
 export function absolute(d: SiteData, path: string): string {
   return d.settings.site.url.replace(/\/$/, '') + path;
 }

@@ -5,7 +5,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "admin.gameriz.com", "custom_domain": true }],
+  // Phase 1 (now): *.workers.dev address, protected by Cloudflare Access (Worker settings → Domains & Routes →
+  // workers.dev → enable Cloudflare Access). Phase 2: replace "workers_dev" with the line below.
+  //   "routes": [{ "pattern": "admin.gameriz.com", "custom_domain": true }],
+  "workers_dev": true,
   // The admin SPA (apps/admin/dist) is served as static assets; only /api/* runs the Worker.
   "assets": {
     "directory": "../admin/dist",
@@ -16,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "gameriz",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "27b3c313-8b6d-4257-a833-976d13eaa717",
       "migrations_dir": "migrations"
     }
   ],
@@ -26,15 +29,15 @@
   // Publishes scheduled posts every 5 minutes (CMS-3).
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "MEDIA_BASE_URL": "https://media.gameriz.com",
-    "SITE_URL": "https://www.gameriz.com",
+    "MEDIA_BASE_URL": "https://pub-a361749a4f674615998fd48234a72312.r2.dev",
+    "SITE_URL": "https://gameriz-web.dwiantorosk.workers.dev",
     "ACCESS_TEAM_DOMAIN": "REPLACE.cloudflareaccess.com",
     "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD",
-    "GITHUB_REPO": "OWNER/gameriz",
-    "BOOTSTRAP_ADMIN_EMAIL": "",
+    "GITHUB_REPO": "dwiantoros/gameriz",
     // Max AI drafts per user per 24 hours ("Tulis dengan AI").
     "AI_DAILY_LIMIT": "20"
   }
-  // Secrets (wrangler secret put): GITHUB_TOKEN, ANTHROPIC_API_KEY (enables "Tulis dengan AI")
+  // Secrets (wrangler secret put): BOOTSTRAP_ADMIN_EMAIL (first admin; kept out of the repo), GITHUB_TOKEN,
+  // ANTHROPIC_API_KEY (optional, premium AI writer)
   // Local dev (.dev.vars): DEV_USER_EMAIL=you@example.com  -> skips Cloudflare Access
 }
