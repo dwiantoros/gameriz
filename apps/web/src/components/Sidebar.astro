@@ -8,6 +8,7 @@ const { adHtml } = Astro.props as { adHtml?: string };
 const popular = popularPosts(getData(), 5);
 ---
 <aside class="sidebar">
+  {popular.length > 0 && (
   <section class="popular">
     <h2 class="rule"><span>Terpopuler</span></h2>
     <ol>
@@ -19,6 +20,7 @@ const popular = popularPosts(getData(), 5);
       ))}
     </ol>
   </section>
+  )}
   {adHtml && (
     <div class="sidebar__sticky">
       <Ad html={adHtml} />

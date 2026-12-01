@@ -1,0 +1,41 @@
+---
+// Homepage before the first article is published: a branded "launching soon" state that still links every
+// channel and the editorial pages, so the site never looks broken or bare.
+import { getData } from '../lib/data';
+
+const d = getData();
+const s = d.settings.site;
+const trust = ['tentang', 'redaksi', 'pedoman-media-siber', 'kontak']
+  .map((slug) => d.pages.find((p) => p.slug === slug))
+  .filter((p): p is NonNullable<typeof p> => !!p);
+---
+<section class="launch" aria-labelledby="launch-title">
+  <div class="launch__hero">
+    <span class="launch__chip">Segera terbit</span>
+    <h2 id="launch-title" class="launch__title">{s.tagline}</h2>
+    <p class="launch__lead">
+      Redaksi {s.name} sedang menyiapkan artikel pertama. Sambil menunggu, jelajahi kanal yang akan kami isi setiap hari.
+    </p>
+    <div class="launch__stripes" aria-hidden="true">
+      {d.categories.map((c) => <span style={`--c:${c.color}`} />)}
+    </div>
+  </div>
+
+  <div class="launch__channels">
+    {d.categories.map((c, i) => (
+      <a href={c.url} class="launch-card" style={`--c:${c.color}`}>
+        <span class="launch-card__num">{String(i + 1).padStart(2, '0')}</span>
+        <span class="launch-card__name">{c.name}</span>
+        <span class="launch-card__desc">{c.description}</span>
+        <span class="launch-card__go">Jelajahi kanal <span aria-hidden="true">→</span></span>
+      </a>
+    ))}
+  </div>
+
+  {trust.length > 0 && (
+    <div class="launch__trust">
+      <span>Kenali kami:</span>
+      {trust.map((p) => <a href={p.url}>{p.title}</a>)}
+    </div>
+  )}
+</section>

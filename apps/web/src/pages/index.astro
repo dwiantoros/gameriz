@@ -4,6 +4,7 @@ import PostCard from '../components/PostCard.astro';
 import Sidebar from '../components/Sidebar.astro';
 import Ad from '../components/Ad.astro';
 import ChannelBlock from '../components/ChannelBlock.astro';
+import EmptyHome from '../components/EmptyHome.astro';
 import { adsFor, getData, listAdAfter, type Module, type Post } from '../lib/data';
 
 // Home (PRD B): lead story + 4 picks, a "Terkini" river, then 5 latest per channel, plus "Terpopuler".
@@ -42,7 +43,7 @@ const ads = adsFor(d, 'home');
 ---
 <Layout title={d.settings.site.name} description={d.settings.site.description} path="/" ads={ads} ticker preloadImage={lead?.image ? { src: lead.image.src, srcset: lead.image.srcset } : null}>
   <h1 class="visually-hidden">{d.settings.site.name}: {d.settings.site.tagline}</h1>
-  {!lead && <p class="empty">Belum ada artikel terbit.</p>}
+  {!lead && <EmptyHome />}
 
   {lead && (
     <section class="front" aria-label="Berita utama">

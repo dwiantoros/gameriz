@@ -48,7 +48,17 @@ const breadcrumbLd = {
         {p.page === 1 && <slot name="intro" />}
         {p.page === 1 && p.intro && <p>{p.intro}</p>}
       </header>
-      {p.posts.length ? <PostList posts={p.posts} ads={ads} showCategory={p.showCategory} /> : <p class="empty">Belum ada artikel.</p>}
+      {p.posts.length ? <PostList posts={p.posts} ads={ads} showCategory={p.showCategory} /> : (
+        <div class="empty-card">
+          <span class="empty-card__icon" aria-hidden="true"></span>
+          <h2>Belum ada artikel di sini</h2>
+          <p>Artikel pertama sedang disiapkan redaksi. Sementara itu, coba kanal lain:</p>
+          <div class="empty-card__links">
+            {d.categories.filter((c) => c.url !== p.base).map((c) => <a href={c.url} style={`--c:${c.color}`}>{c.name}</a>)}
+          </div>
+          <a class="btn-more btn-more--sm" href="/">Ke beranda <span aria-hidden="true">→</span></a>
+        </div>
+      )}
       <Pagination base={p.base} current={p.page} total={p.totalPages} />
     </div>
     <Sidebar adHtml={ads.slots.sidebar} />
