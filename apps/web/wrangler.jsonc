@@ -5,8 +5,9 @@
   "name": "gameriz-web",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
-  // www -> apex: use a Cloudflare Redirect Rule (free) so www never serves duplicate pages.
-  "routes": [{ "pattern": "gameriz.com", "custom_domain": true }],
+  // Canonical host is www.gameriz.com. Redirect the bare domain with a Cloudflare Redirect Rule (free):
+  // gameriz.com/* -> https://www.gameriz.com/$1 (301), so the bare domain never serves duplicate pages.
+  "routes": [{ "pattern": "www.gameriz.com", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -18,6 +19,6 @@
   ],
   "vars": {
     "MEDIA_BASE_URL": "https://media.gameriz.com",
-    "SITE_URL": "https://gameriz.com"
+    "SITE_URL": "https://www.gameriz.com"
   }
 }

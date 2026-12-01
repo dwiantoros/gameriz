@@ -38,7 +38,7 @@ jobs:
         run: npm run build -w @gameriz/web
         env:
           MEDIA_BASE_URL: ${{ vars.MEDIA_BASE_URL || 'https://media.gameriz.com' }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://gameriz.com' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.gameriz.com' }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
       - name: Deploy site
         run: npx wrangler deploy
@@ -47,7 +47,7 @@ jobs:
         run: node apps/web/scripts/indexnow.mjs
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-          SITE_URL: ${{ vars.SITE_URL || 'https://gameriz.com' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.gameriz.com' }}
 
   admin:
     # Code changes only: migrate D1 and deploy the CMS (API + admin SPA).

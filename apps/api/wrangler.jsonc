@@ -27,7 +27,7 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "MEDIA_BASE_URL": "https://media.gameriz.com",
-    "SITE_URL": "https://gameriz.com",
+    "SITE_URL": "https://www.gameriz.com",
     "ACCESS_TEAM_DOMAIN": "REPLACE.cloudflareaccess.com",
     "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD",
     "GITHUB_REPO": "OWNER/gameriz",

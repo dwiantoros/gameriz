@@ -20,7 +20,7 @@ if (data.source !== 'd1') {
 }
 
 const settings = Object.fromEntries(data.settings.map((r) => [r.key, JSON.parse(r.value)]));
-const site = (settings.site?.url || process.env.SITE_URL || 'https://gameriz.com').replace(/\/$/, '');
+const site = (settings.site?.url || process.env.SITE_URL || 'https://www.gameriz.com').replace(/\/$/, '');
 const host = new URL(site).host;
 const cats = new Map(data.categories.map((c) => [c.id, c.slug]));
 const since = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();

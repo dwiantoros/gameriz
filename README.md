@@ -11,7 +11,7 @@ Penulis ──► admin.gameriz.com (Cloudflare Access: login + 2FA)
               │                     │ cron 5 menit: terbitkan artikel terjadwal
               │                     └─► GitHub Actions (repository_dispatch, debounce 2 menit)
               │                              └─► fetch D1 → astro build → pagefind → wrangler deploy
-Pembaca ──► gameriz.com
+Pembaca ──► www.gameriz.com (gameriz.com → 301 ke www)
               apps/web : file statis (tidak memakai kuota Worker)
                          + Worker kecil yang hanya jalan jika file tidak ada:
                            artikel baru sebelum build selesai, redirect baru, log 404
@@ -52,7 +52,7 @@ npm run dev:web      # Situs publik di http://localhost:4321 (pakai data contoh)
    `npx wrangler secret put GITHUB_TOKEN` di `apps/api`, dan isi `GITHUB_REPO` (`owner/repo`).
 6. **Secret GitHub Actions:** `CLOUDFLARE_API_TOKEN` (izin Workers Scripts edit, D1 edit),
    `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`. Opsional *variables*: `SITE_URL`, `MEDIA_BASE_URL`.
-7. **www → apex:** buat Redirect Rule di dashboard Cloudflare (`www.gameriz.com/*` → `https://gameriz.com/$1`, 301).
+7. **Domain utama `www.gameriz.com`:** buat Redirect Rule di dashboard Cloudflare (`gameriz.com/*` → `https://www.gameriz.com/$1`, 301) dan pastikan ada record DNS proxied untuk `gameriz.com` (mis. `A 192.0.2.1`, ikon oranye) agar redirect bisa jalan.
 8. Push ke `main`: workflow menjalankan migrasi D1, deploy CMS, lalu build + deploy situs.
 
 ## Iklan (AdSense): penempatan untuk pendapatan
@@ -132,7 +132,7 @@ Umum: batas `AI_DAILY_LIMIT` draf per pengguna per 24 jam (default 20); token di
 1. Cloudflare → *Security → Bots*: matikan **Block AI bots** dan **Manage robots.txt** bawaan Cloudflare jika aktif.
    Zona baru di Cloudflare bisa memblokir crawler AI secara default; jika begitu, situs tidak akan bisa dikutip AI apa pun isi `robots.txt`.
 2. Cloudflare → *Speed → Optimization*: aktifkan **Early Hints**. Brotli aktif otomatis.
-3. Google Search Console: verifikasi domain, kirim `https://gameriz.com/sitemap.xml` dan `/news-sitemap.xml`.
+3. Google Search Console: verifikasi domain, kirim `https://www.gameriz.com/sitemap.xml` dan `/news-sitemap.xml`.
    Isi kode verifikasi di CMS → Pengaturan → SEO.
 4. Bing Webmaster Tools: impor dari Search Console, kirim sitemap yang sama.
 5. IndexNow: buat kunci acak (mis. `openssl rand -hex 16`) dan simpan sebagai secret GitHub `INDEXNOW_KEY`.

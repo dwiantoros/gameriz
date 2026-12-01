@@ -119,7 +119,7 @@ export const DEFAULT_SETTINGS: AllSettings = {
     name: 'Gameriz',
     tagline: 'Berita, gaming, teknologi, dan info praktis',
     description: 'Gameriz menyajikan berita, gaming, teknologi, panduan layanan publik, dan finansial dalam bahasa Indonesia.',
-    url: 'https://gameriz.com',
+    url: 'https://www.gameriz.com',
     logo_url: '',
     organization_name: 'Gameriz',
     locale: 'id_ID',
