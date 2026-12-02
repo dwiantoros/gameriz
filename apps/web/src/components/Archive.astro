@@ -26,6 +26,8 @@ interface Props {
   label?: string;
   /** Base path of the same listing in the other language (hreflang on page 1; later pages differ per edition). */
   alternate?: string | null;
+  /** Language-switch target when there is no real equivalent (see Layout `switchTo`). */
+  switchTo?: string | null;
 }
 const p = Astro.props;
 const d = getData(langOf(Astro.url));
@@ -42,7 +44,8 @@ const breadcrumbLd = {
 };
 ---
 <Layout title={title} description={p.description} path={path} ads={ads} jsonLd={[breadcrumbLd, ...(p.jsonLd ?? [])]} rss={p.rss} noindex={p.noindex}
-  alternates={p.alternate && p.page === 1 ? { [d.lang === 'id' ? 'en' : 'id']: p.alternate } : undefined}>
+  alternates={p.alternate && p.page === 1 ? { [d.lang === 'id' ? 'en' : 'id']: p.alternate } : undefined}
+  switchTo={p.switchTo ?? p.alternate}>
   <div class="with-sidebar" style={p.color ? `--c:${p.color}` : undefined}>
     <div>
       <Breadcrumb items={[{ name: t.home, url: d.paths.home }, { name: p.crumb }]} />

@@ -23,9 +23,14 @@ interface Props {
   ticker?: boolean;
   /**
    * The same page in each language (site paths). Only real equivalents belong here: they become hreflang links.
-   * The language switch falls back to the other edition's home page when the other language is missing.
+   * The language switch falls back to `switchTo`, then to the other edition's home page.
    */
   alternates?: { id?: string | null; en?: string | null };
+  /**
+   * Where the language switch goes when there is no real translation (no hreflang): the closest page that does
+   * exist in the other edition, e.g. the same channel. Keeps readers in place instead of dropping them on the home page.
+   */
+  switchTo?: string | null;
 }
 
 const lang = langOf(Astro.url);
@@ -65,7 +70,7 @@ const shortTime = (iso: string) =>
 const alt = { [lang]: p.path, ...(p.alternates ?? {}) } as { id?: string | null; en?: string | null };
 const hreflang = (['id', 'en'] as const).filter((l) => alt[l]).map((l) => ({ lang: l, href: siteUrl + alt[l] }));
 const other = lang === 'id' ? 'en' : 'id';
-const switchHref = alt[other] ?? getData(other).paths.home;
+const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
 ---
 <!doctype html>
 <html lang={lang}>

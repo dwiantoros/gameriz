@@ -30,6 +30,7 @@ const altCat = props.kind === 'category' && enPosts(props.cat.id) ? props.cat.al
     label={t.sectionLabel}
     noindex={props.posts.length === 0}
     alternate={altCat}
+    switchTo={props.cat.alternate}
     rss={d.lang === 'id' ? { title: t.rssOf(props.cat.name), href: `${props.cat.url}/rss.xml` } : { title: t.rssOf(d.settings.site.name), href: d.paths.rss }}
   />
 ) : (

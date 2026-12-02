@@ -84,6 +84,7 @@ const jsonLd = [
   ads={ads}
   needsScript={hasEmbed}
   alternates={altPath ? { [otherLang]: altPath } : undefined}
+  switchTo={post.category.alternate}
   preloadImage={post.image ? { src: post.image.src, srcset: post.image.srcset } : null}
   article={{ publishedAt: post.publishedAt, updatedAt: post.updatedAt, section: post.category.name, tags: lang === 'id' ? post.tags.map((x) => x.name) : [], author: post.author.name }}
 >
