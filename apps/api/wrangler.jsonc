@@ -5,10 +5,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Phase 1 (now): *.workers.dev address, protected by Cloudflare Access (Worker settings → Domains & Routes →
-  // workers.dev → enable Cloudflare Access). Phase 2: replace "workers_dev" with the line below.
-  //   "routes": [{ "pattern": "admin.gameriz.com", "custom_domain": true }],
-  "workers_dev": true,
+  // CMS at admin.gameriz.com, protected by a Cloudflare Access application (only invited emails get in).
+  "routes": [{ "pattern": "admin.gameriz.com", "custom_domain": true }],
+  "workers_dev": false,
   // The admin SPA (apps/admin/dist) is served as static assets; only /api/* runs the Worker.
   "assets": {
     "directory": "../admin/dist",
@@ -29,9 +28,9 @@
   // Publishes scheduled posts every 5 minutes (CMS-3).
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "MEDIA_BASE_URL": "https://pub-a361749a4f674615998fd48234a72312.r2.dev",
-    "SITE_URL": "https://gameriz-web.dwiantorosk.workers.dev",
-    "ACCESS_TEAM_DOMAIN": "REPLACE.cloudflareaccess.com",
+    "MEDIA_BASE_URL": "https://media.gameriz.com",
+    "SITE_URL": "https://www.gameriz.com",
+    "ACCESS_TEAM_DOMAIN": "dastudios-pages.cloudflareaccess.com",
     "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD",
     "GITHUB_REPO": "dwiantoros/gameriz",
     // Max AI drafts per user per 24 hours ("Tulis dengan AI").

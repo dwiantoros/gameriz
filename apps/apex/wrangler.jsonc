@@ -1,0 +1,12 @@
+// Redirects the bare domain to the canonical host: gameriz.com/* -> https://www.gameriz.com/* (301).
+// A tiny Worker instead of a dashboard Redirect Rule, so the whole go-live can be done from the CLI.
+// Almost all links point to www, so this uses very few of the free Worker requests.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gameriz-apex",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "gameriz.com", "custom_domain": true }],
+  "vars": { "CANONICAL_ORIGIN": "https://www.gameriz.com" }
+}

@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { absolute, getData, isPreviewHost } from '../lib/data';
 
 // Search engines and AI answer engines are explicitly welcome, so articles can be indexed and cited.
-// Content-Signal (contentsignals.org) states the preference: search and AI answers (ai-input) yes.
+// Content-Signal (contentsignals.org) states the preference: search and AI answers (ai-input) yes, model training (ai-train) no.
 // Training (ai-train) is left unstated on purpose: that is a business decision for the redaksi.
 // NOTE: Cloudflare can block AI crawlers at the edge regardless of this file. Check
 // Security → Bots → "Block AI bots" and "Manage robots.txt" in the dashboard (see README).
@@ -24,7 +24,7 @@ export const GET: APIRoute = () => {
     '# Gameriz: konten boleh diindeks mesin pencari dan dikutip mesin jawaban AI dengan tautan ke sumber.',
     '',
     'User-agent: *',
-    'Content-Signal: search=yes, ai-input=yes',
+    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
     'Allow: /',
     ...disallow,
     '',
