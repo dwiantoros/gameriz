@@ -31,7 +31,7 @@
     "MEDIA_BASE_URL": "https://media.gameriz.com",
     "SITE_URL": "https://www.gameriz.com",
     "ACCESS_TEAM_DOMAIN": "dastudios-pages.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD",
+    "ACCESS_AUD": "44013a4c79a4754089ed5e1e720d86692aa7e10e66c85c127bf1e71399343c7b",
     "GITHUB_REPO": "dwiantoros/gameriz",
     // Max AI drafts per user per 24 hours ("Tulis dengan AI").
     "AI_DAILY_LIMIT": "20"
