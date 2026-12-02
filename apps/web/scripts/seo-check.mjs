@@ -12,7 +12,7 @@ import { join, relative, sep } from 'node:path';
 
 const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, and Pagefind on /cari only.
-const ALLOWED_SCRIPTS = [/^\/scripts\/(site|search)\.js$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
+const ALLOWED_SCRIPTS = [/^\/scripts\/(site|search)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
   const out = [];

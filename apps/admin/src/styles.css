@@ -146,7 +146,7 @@ button.link.danger { color: var(--danger); }
 
 /* status pills (new) + badges (older screens) */
 .pill, .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: var(--soft); color: #4b5563; white-space: nowrap; }
-.pill--published, .badge.published, .badge.dispatched, .pill--dispatched { background: #dcfce7; color: #166534; }
+.pill--published, .badge.published, .badge.dispatched, .badge.purged, .pill--dispatched { background: #dcfce7; color: #166534; }
 .pill--review, .badge.review { background: #fef3c7; color: #92400e; }
 .pill--scheduled, .badge.scheduled { background: #dbeafe; color: #1e40af; }
 .pill--draft { background: var(--soft); color: #4b5563; }

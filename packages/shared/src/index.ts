@@ -72,7 +72,8 @@ export const AD_POSITION_VALUE: Record<AdPosition, { value: 'tinggi' | 'sedang' 
 export const RESERVED_SLUGS = [
   'tag', 'penulis', 'cari', 'link', 'og', 'rss.xml', 'sitemap.xml', 'sitemaps', 'news-sitemap.xml',
   'robots.txt', 'ads.txt', 'pagefind', 'styles', 'scripts', 'page', '404', 'api', 'admin', 'media', 'en', 'fonts',
-  'favicon.svg', 'llms.txt', '_astro', 'cdn-cgi',
+  'favicon.svg', 'favicon.ico', 'favicon-48.png', 'favicon-96.png', 'favicon-192.png', 'favicon-512.png',
+  'apple-touch-icon.png', 'site.webmanifest', 'llms.txt', '_astro', 'cdn-cgi',
 ];
 
 /** Paths under /en that an English channel or page slug must never take. */

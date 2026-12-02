@@ -8,6 +8,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { transform } from 'esbuild';
 import { runSeoCheck } from './seo-check.mjs';
 
@@ -16,13 +17,34 @@ const dist = join(root, 'dist');
 const data = JSON.parse(await readFile(join(root, '.data', 'site.json'), 'utf8'));
 
 // --- minify public assets
+const versions = {};
 for (const [file, loader] of [['styles/site.css', 'css'], ['scripts/site.js', 'js'], ['scripts/search.js', 'js']]) {
   const path = join(dist, file);
   const src = await readFile(path, 'utf8');
   const { code } = await transform(src, { loader, minify: true, target: loader === 'css' ? ['chrome100', 'safari15', 'firefox100'] : 'es2018' });
   await writeFile(path, code);
   console.log(`[postbuild] ${file}: ${(src.length / 1024).toFixed(1)} KB -> ${(code.length / 1024).toFixed(1)} KB`);
+  versions[`/${file}`] = `/${file}?v=${createHash('sha256').update(code).digest('hex').slice(0, 10)}`;
 }
+
+// --- cache busting: public/ files keep their names, so every page links them with ?v=<content hash>.
+// A new deploy changes the URL whenever the file changes, so browsers never keep an old stylesheet and the
+// files can be cached for a year. The fallback Worker reads the same map from /assets.json.
+async function htmlFiles(dir) {
+  const out = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) out.push(...(await htmlFiles(join(dir, e.name))));
+    else if (e.name.endsWith('.html')) out.push(join(dir, e.name));
+  }
+  return out;
+}
+for (const file of await htmlFiles(dist)) {
+  const html = await readFile(file, 'utf8');
+  let next = html;
+  for (const [plain, versioned] of Object.entries(versions)) next = next.replaceAll(`"${plain}"`, `"${versioned}"`);
+  if (next !== html) await writeFile(file, next);
+}
+await writeFile(join(dist, 'assets.json'), JSON.stringify(versions));
 
 // --- _redirects (301s created by slug changes in the CMS)
 const MAX_STATIC_REDIRECTS = 2000; // Cloudflare limit for static redirects; verify current number. The rest is served by the Worker from D1.
@@ -64,12 +86,14 @@ await writeFile(
 /pagefind/*
   Cache-Control: public, max-age=3600
 /styles/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=31536000, immutable
 /scripts/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=31536000, immutable
+/assets.json
+  Cache-Control: no-cache
 /*
 ${SECURITY_HEADERS.map(([k, v]) => `  ${k}: ${v}`).join('\n')}
-  Link: </styles/site.css>; rel=preload; as=style, </fonts/barlow-condensed-700.woff2>; rel=preload; as=font; type=font/woff2; crossorigin
+  Link: <${versions['/styles/site.css']}>; rel=preload; as=style, </fonts/barlow-condensed-700.woff2>; rel=preload; as=font; type=font/woff2; crossorigin
 `,
 );
 

@@ -66,7 +66,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     title: 'Sistem',
     items: [
       { path: 'redirects', label: 'Redirect & 404', icon: 'redirect', min: 'editor' },
-      { path: 'builds', label: 'Build situs', icon: 'build', min: 'editor' },
+      { path: 'builds', label: 'Build & cache', icon: 'build', min: 'editor' },
       { path: 'users', label: 'Pengguna', icon: 'users', min: 'writer' },
     ],
   },

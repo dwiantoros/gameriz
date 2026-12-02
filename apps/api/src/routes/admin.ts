@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { isValidSlug, safeHttpUrl, slugify, type Role } from '@gameriz/shared';
 import type { AppEnv } from '../env';
 import { requireRole } from '../auth';
-import { triggerBuild } from '../build';
+import { purgeCache, triggerBuild } from '../build';
 import { addRedirect, uniqueSlug } from '../db';
 import { cleanText } from '../sanitize';
 
@@ -169,6 +169,16 @@ admin.get('/builds', requireRole('editor'), async (c) => {
 admin.post('/builds', requireRole('editor'), async (c) => {
   await triggerBuild(c.env, `manual oleh ${c.get('user').name}`);
   return c.json({ ok: true });
+});
+
+// Clear the Cloudflare cache; optionally rebuild the site too (fresh data from D1, new asset versions).
+admin.post('/cache/purge', requireRole('editor'), async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { rebuild?: boolean };
+  const name = c.get('user').name;
+  const result = await purgeCache(c.env, `bersihkan cache oleh ${name}`);
+  if (body.rebuild) await triggerBuild(c.env, `rebuild + bersihkan cache oleh ${name}`);
+  if (!result.ok) throw new HTTPException(c.env.CLOUDFLARE_PURGE_TOKEN ? 502 : 400, { message: result.message });
+  return c.json({ ok: true, message: body.rebuild ? `${result.message} Rebuild dijadwalkan.` : result.message });
 });
 
 export default admin;

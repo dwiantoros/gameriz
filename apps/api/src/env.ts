@@ -9,6 +9,13 @@ export interface Env {
   ACCESS_AUD: string;
   GITHUB_REPO: string;
   GITHUB_TOKEN?: string;
+  /**
+   * Optional secret for the "Bersihkan cache" button: a Cloudflare API token with Zone > Cache Purge
+   * (and Zone > Zone > Read when CLOUDFLARE_ZONE_ID is not set), limited to the gameriz.com zone.
+   */
+  CLOUDFLARE_PURGE_TOKEN?: string;
+  /** Optional zone id; looked up from SITE_URL's domain when empty. */
+  CLOUDFLARE_ZONE_ID?: string;
   BOOTSTRAP_ADMIN_EMAIL?: string;
   DEV_USER_EMAIL?: string;
   /** Workers AI binding: free AI writer (Workers Free includes 10,000 Neurons per day). */

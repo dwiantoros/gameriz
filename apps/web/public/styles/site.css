@@ -97,6 +97,23 @@ button { font: inherit; }
 .masthead__lang:hover { background: var(--ink); color: var(--volt); }
 .lang-note { font-size: 0.9rem; color: var(--muted, #5b6070); border-left: 3px solid var(--volt); padding: 4px 0 4px 10px; margin: 12px 0; }
 .lang-note a { text-decoration: underline; }
+/* Mobile: a 56px top row (logo, EN, search vertically centred) over a swipeable channel row.
+   The fade on the right edge shows there are more channels to swipe to. */
+@media (max-width: 899px) {
+  .masthead__bar { grid-template-rows: 56px auto; gap: 0 8px; min-height: 0; }
+  .logo { align-self: center; }
+  .logo__word { font-size: 1.75rem; }
+  .masthead__lang, .masthead__search { height: 36px; }
+  .masthead__search { width: 36px; }
+  .masthead__lang { min-width: 36px; }
+  .channels {
+    padding: 0 28px 4px 10px; scroll-snap-type: x proximity; scroll-padding-inline: 10px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  }
+  .channels a { scroll-snap-align: start; padding: 10px 8px 12px; font-size: 1rem; }
+  .channels a::after { left: 8px; right: 8px; bottom: 4px; }
+}
 @media (min-width: 900px) {
   .masthead__bar { min-height: 64px; }
   .channels { grid-column: 2; grid-row: 1; margin: 0; padding: 0; justify-content: flex-start; }

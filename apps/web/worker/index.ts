@@ -112,7 +112,19 @@ const TEXT = {
   en: { home: 'Home', by: 'By', published: 'Published', other: 'Baca dalam Bahasa Indonesia', share: 'WhatsApp' },
 };
 
-async function renderArticle(env: Env, lang: Lang, p: Row): Promise<Response> {
+/** Versioned URLs of the public/ CSS and JS (written by scripts/postbuild.mjs), read once per isolate. */
+let assetMap: Promise<Record<string, string>> | null = null;
+function assetUrls(env: Env, origin: string): Promise<Record<string, string>> {
+  assetMap ??= env.ASSETS.fetch(new Request(origin + '/assets.json'))
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : {}))
+    .catch(() => ({}));
+  return assetMap;
+}
+
+async function renderArticle(env: Env, lang: Lang, p: Row, origin: string): Promise<Response> {
+  const assets = await assetUrls(env, origin);
+  const css = assets['/styles/site.css'] ?? '/styles/site.css';
+  const siteJs = assets['/scripts/site.js'] ?? '/scripts/site.js';
   const site = env.SITE_URL.replace(/\/$/, '');
   const name = await siteName(env);
   const e = escapeHtml;
@@ -157,11 +169,11 @@ async function renderArticle(env: Env, lang: Lang, p: Row): Promise<Response> {
 <meta property="og:type" content="article"><meta property="og:title" content="${e(p.title)}">
 <meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(url)}"><meta property="og:image" content="${e(ogImage)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles/site.css">
+<link rel="stylesheet" href="${css}">
 <script type="application/ld+json">${jsonForScript(ld)}</script>
-${body.includes('data-embed-provider') ? '<script defer src="/scripts/site.js"></script>' : ''}
+${body.includes('data-embed-provider') ? `<script defer src="${siteJs}"></script>` : ''}
 </head><body>
 <header class="masthead"><div class="wrap masthead__bar"><a href="${home}" class="logo"><span class="logo__word">${e(name)}</span><span class="logo__dot"></span></a></div></header>
 <main class="wrap"><article class="article">
@@ -232,7 +244,7 @@ export default {
     if (en && en[1] !== 'author') row = await findEn(env, en[1], en[2]);
     else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en') row = await findId(env, id[1], id[2]);
     if (row) {
-      const res = secure(await renderArticle(env, en ? 'en' : 'id', row));
+      const res = secure(await renderArticle(env, en ? 'en' : 'id', row, url.origin));
       ctx.waitUntil(cache.put(cacheKey, res.clone()));
       return res;
     }
