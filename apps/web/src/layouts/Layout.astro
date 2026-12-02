@@ -62,7 +62,8 @@ const jsonLd = { '@context': 'https://schema.org', '@graph': [organizationLd(d),
 const speculation = { prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/cari', '/en/search', '/*.xml', '/*.txt'] } }] }, eagerness: 'moderate' }] };
 const socials = Object.entries(s.social).filter(([, v]) => v);
 const needsScript = p.needsScript || !!ads?.script;
-const current = Astro.url.pathname;
+// build.format 'file' renders /berita as "/berita.html": strip it so the active channel is marked.
+const current = Astro.url.pathname.replace(/\.html$/, '').replace(/\/index$/, '') || '/';
 const latest = d.posts.slice(0, 6);
 const shortTime = (iso: string) =>
   new Intl.DateTimeFormat(LANG_TAG[lang], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date(iso));
