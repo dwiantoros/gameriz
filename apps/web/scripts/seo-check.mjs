@@ -2,7 +2,7 @@
 // Errors fail the build so a broken page never reaches Google; warnings are printed for the redaksi.
 //
 // Checked on every HTML page:
-//  - <html lang="id">, exactly one <h1>, non-empty <title> and meta description, absolute canonical,
+//  - <html lang="id"> (or "en" under /en), hreflang pairs, exactly one <h1>, non-empty <title> and meta description, absolute canonical,
 //    og:image, robots meta, valid JSON-LD
 //  - every <img> has alt and width/height (CLS), no internal link points to a page that does not exist
 //  - performance budget: HTML size, render-blocking resources, executable scripts
@@ -12,7 +12,7 @@ import { join, relative, sep } from 'node:path';
 
 const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, and Pagefind on /cari only.
-const ALLOWED_SCRIPTS = [/^\/scripts\/site\.js$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
+const ALLOWED_SCRIPTS = [/^\/scripts\/(site|search)\.js$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
   const out = [];
@@ -58,7 +58,12 @@ export async function runSeoCheck(dist) {
     if (kb > maxHtml.kb) maxHtml = { kb, page };
     if (kb > BUDGET.htmlKB) warn(`HTML ${kb.toFixed(0)} KB melebihi anggaran ${BUDGET.htmlKB} KB`);
 
-    if (!/<html[^>]*\slang="id"/i.test(html)) err('tidak ada <html lang="id">');
+    const wantLang = page === '/en' || page.startsWith('/en/') ? 'en' : 'id';
+    if (!new RegExp(`<html[^>]*\\slang="${wantLang}"`, 'i').test(html)) err(`tidak ada <html lang="${wantLang}">`);
+    // hreflang links must be absolute and come in pairs (a page and its translation).
+    const hreflangs = html.match(/<link rel="alternate" hreflang="[^"]+"[^>]*>/gi) ?? [];
+    if (hreflangs.length === 1) err('hreflang tanpa pasangan bahasa');
+    for (const l of hreflangs) if (!/href="https:\/\//.test(l)) err(`hreflang harus URL absolut: ${l}`);
     const h1 = (html.match(/<h1[\s>]/gi) ?? []).length;
     if (h1 !== 1) err(`harus tepat 1 <h1>, ditemukan ${h1}`);
     const title = html.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? '';
@@ -98,7 +103,7 @@ export async function runSeoCheck(dist) {
     }
 
     const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
-    if (blocking > 1 && page !== '/cari') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    if (blocking > 1 && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
     for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
       const src = attr(s, 'src');
       if (!ALLOWED_SCRIPTS.some((re) => re.test(src))) err(`skrip tidak diizinkan di halaman publik: ${src}`);

@@ -1,5 +1,5 @@
 ---
-import { pageUrl } from '../lib/data';
+import { getData, langOf, pageUrl } from '../lib/data';
 
 interface Props {
   base: string;
@@ -7,17 +7,18 @@ interface Props {
   total: number;
 }
 const { base, current, total } = Astro.props;
+const t = getData(langOf(Astro.url)).t;
 const nums = Array.from({ length: total }, (_, i) => i + 1).filter((n) => n === 1 || n === total || Math.abs(n - current) <= 2);
 ---
 {total > 1 && (
-  <nav class="pagination" aria-label="Halaman">
-    {current > 1 && <a href={pageUrl(base, current - 1)} rel="prev">← Sebelumnya</a>}
+  <nav class="pagination" aria-label={t.pages}>
+    {current > 1 && <a href={pageUrl(base, current - 1)} rel="prev">{t.prev}</a>}
     {nums.map((n, i) => (
       <>
         {i > 0 && n - nums[i - 1] > 1 && <span>…</span>}
         {n === current ? <span aria-current="page">{n}</span> : <a href={pageUrl(base, n)}>{n}</a>}
       </>
     ))}
-    {current < total && <a href={pageUrl(base, current + 1)} rel="next">Berikutnya →</a>}
+    {current < total && <a href={pageUrl(base, current + 1)} rel="next">{t.next}</a>}
   </nav>
 )}

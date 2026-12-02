@@ -1,32 +1,66 @@
 import type { APIRoute } from 'astro';
 import { absolute, getData, paginate } from '../../lib/data';
-import { monthKey, urlset, xmlResponse } from '../../lib/feeds';
+import { monthKey, pairAlternates, urlset, xmlResponse, type UrlEntry } from '../../lib/feeds';
 
+// Both editions in one sitemap set: every URL lists its language twin (hreflang) when one exists.
 export function getStaticPaths() {
-  const d = getData();
+  const d = getData('id');
   const months = [...new Set(d.posts.filter((p) => !p.noindex).map((p) => monthKey(p.publishedAt)))];
   return [{ params: { name: 'pages' } }, ...months.map((m) => ({ params: { name: `posts-${m}` } }))];
 }
 
 export const GET: APIRoute = ({ params }) => {
-  const d = getData();
+  const id = getData('id');
+  const en = getData('en');
   const name = params.name!;
+  const enHas = (catId: number) => en.posts.some((p) => p.category.id === catId);
+  const enAuthor = (authorId: number) => en.posts.some((p) => p.author.id === authorId);
+  const abs = (path: string) => absolute(id, path);
+
   if (name === 'pages') {
-    const latest = d.posts[0]?.updatedAt;
-    const entries = [
-      { loc: absolute(d, '/'), lastmod: latest },
-      ...d.categories.map((c) => ({ loc: absolute(d, c.url), lastmod: d.posts.find((p) => p.category.id === c.id)?.updatedAt })),
-      ...d.pages.map((p) => ({ loc: absolute(d, p.url), lastmod: p.updatedAt })),
-      ...d.authors
-        .filter((a) => d.posts.some((p) => p.author.id === a.id))
-        .map((a) => ({ loc: absolute(d, a.url) })),
-      ...d.tags
-        .filter((t) => paginate(d.posts.filter((p) => p.tags.some((x) => x.id === t.id))).flat().length >= 2)
-        .map((t) => ({ loc: absolute(d, t.url) })),
+    const homePair = en.posts.length ? pairAlternates(abs('/'), abs('/en')) : undefined;
+    const entries: UrlEntry[] = [
+      { loc: abs('/'), lastmod: id.posts[0]?.updatedAt, alternates: homePair },
+      ...(en.posts.length ? [{ loc: abs('/en'), lastmod: en.posts[0]?.updatedAt, alternates: homePair }] : []),
+      // Channels with articles (empty channel pages are noindex).
+      ...id.categories
+        .filter((c) => id.posts.some((p) => p.category.id === c.id))
+        .map((c) => ({
+          loc: abs(c.url),
+          lastmod: id.posts.find((p) => p.category.id === c.id)?.updatedAt,
+          alternates: enHas(c.id) ? pairAlternates(abs(c.url), abs(c.alternate)) : undefined,
+        })),
+      ...en.categories
+        .filter((c) => enHas(c.id))
+        .map((c) => ({
+          loc: abs(c.url),
+          lastmod: en.posts.find((p) => p.category.id === c.id)?.updatedAt,
+          alternates: pairAlternates(abs(c.alternate), abs(c.url)),
+        })),
+      ...id.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.url), p.alternate && abs(p.alternate)) })),
+      ...en.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.alternate!), abs(p.url)) })),
+      ...id.authors
+        .filter((a) => id.posts.some((p) => p.author.id === a.id))
+        .map((a) => ({ loc: abs(a.url), alternates: enAuthor(a.id) ? pairAlternates(abs(a.url), abs(a.alternate)) : undefined })),
+      ...en.authors
+        .filter((a) => enAuthor(a.id))
+        .map((a) => ({ loc: abs(a.url), alternates: pairAlternates(abs(a.alternate), abs(a.url)) })),
+      ...id.tags
+        .filter((t) => paginate(id.posts.filter((p) => p.tags.some((x) => x.id === t.id))).flat().length >= 2)
+        .map((t) => ({ loc: abs(t.url) })),
     ];
     return xmlResponse(urlset(entries));
   }
+
   const month = name.replace('posts-', '');
-  const posts = d.posts.filter((p) => !p.noindex && monthKey(p.publishedAt) === month);
-  return xmlResponse(urlset(posts.map((p) => ({ loc: p.absUrl, lastmod: p.updatedAt, image: p.image?.large }))));
+  const inMonth = (p: { noindex: boolean; publishedAt: string }) => !p.noindex && monthKey(p.publishedAt) === month;
+  const entries: UrlEntry[] = [
+    ...id.posts.filter(inMonth).map((p) => ({
+      loc: p.absUrl, lastmod: p.updatedAt, image: p.image?.large, alternates: pairAlternates(p.absUrl, p.alternate),
+    })),
+    ...en.posts.filter(inMonth).map((p) => ({
+      loc: p.absUrl, lastmod: p.updatedAt, image: p.image?.large, alternates: pairAlternates(p.alternate!, p.absUrl),
+    })),
+  ];
+  return xmlResponse(urlset(entries));
 };

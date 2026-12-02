@@ -4,7 +4,7 @@ import PostList from './PostList.astro';
 import Pagination from './Pagination.astro';
 import Sidebar from './Sidebar.astro';
 import Breadcrumb from './Breadcrumb.astro';
-import { absolute, adsFor, getData, pageUrl, type Post } from '../lib/data';
+import { absolute, adsFor, getData, langOf, pageUrl, type Post } from '../lib/data';
 
 // Shared template for category, tag, and author listings with pagination.
 // Paginated pages are canonical to themselves (PRD SEO), not to page 1.
@@ -24,39 +24,43 @@ interface Props {
   noindex?: boolean;
   color?: string;
   label?: string;
+  /** Base path of the same listing in the other language (hreflang on page 1; later pages differ per edition). */
+  alternate?: string | null;
 }
 const p = Astro.props;
-const d = getData();
+const d = getData(langOf(Astro.url));
+const t = d.t;
 const ads = adsFor(d, 'category');
 const path = pageUrl(p.base, p.page);
-const title = p.page > 1 ? `${p.title} — Halaman ${p.page}` : p.title;
+const title = p.page > 1 ? `${p.title} — ${t.pageN(p.page)}` : p.title;
 const breadcrumbLd = {
   '@type': 'BreadcrumbList',
   itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+    { '@type': 'ListItem', position: 1, name: t.home, item: absolute(d, d.paths.home) },
     { '@type': 'ListItem', position: 2, name: p.crumb, item: absolute(d, p.base) },
   ],
 };
 ---
-<Layout title={title} description={p.description} path={path} ads={ads} jsonLd={[breadcrumbLd, ...(p.jsonLd ?? [])]} rss={p.rss} noindex={p.noindex}>
+<Layout title={title} description={p.description} path={path} ads={ads} jsonLd={[breadcrumbLd, ...(p.jsonLd ?? [])]} rss={p.rss} noindex={p.noindex}
+  alternates={p.alternate && p.page === 1 ? { [d.lang === 'id' ? 'en' : 'id']: p.alternate } : undefined}>
   <div class="with-sidebar" style={p.color ? `--c:${p.color}` : undefined}>
     <div>
-      <Breadcrumb items={[{ name: 'Beranda', url: '/' }, { name: p.crumb }]} />
+      <Breadcrumb items={[{ name: t.home, url: d.paths.home }, { name: p.crumb }]} />
       <header class="archive-header">
         {p.label && <p class="kicker">{p.label}</p>}
-        <h1>{p.heading}{p.page > 1 && <small> · Halaman {p.page}</small>}</h1>
+        <h1>{p.heading}{p.page > 1 && <small> · {t.pageN(p.page)}</small>}</h1>
         {p.page === 1 && <slot name="intro" />}
         {p.page === 1 && p.intro && <p>{p.intro}</p>}
       </header>
       {p.posts.length ? <PostList posts={p.posts} ads={ads} showCategory={p.showCategory} /> : (
         <div class="empty-card">
           <span class="empty-card__icon" aria-hidden="true"></span>
-          <h2>Belum ada artikel di sini</h2>
-          <p>Artikel pertama sedang disiapkan redaksi. Sementara itu, coba kanal lain:</p>
+          <h2>{t.emptyTitle}</h2>
+          <p>{t.emptyText}</p>
           <div class="empty-card__links">
             {d.categories.filter((c) => c.url !== p.base).map((c) => <a href={c.url} style={`--c:${c.color}`}>{c.name}</a>)}
           </div>
-          <a class="btn-more btn-more--sm" href="/">Ke beranda <span aria-hidden="true">→</span></a>
+          <a class="btn-more btn-more--sm" href={d.paths.home}>{t.toHome} <span aria-hidden="true">→</span></a>
         </div>
       )}
       <Pagination base={p.base} current={p.page} total={p.totalPages} />

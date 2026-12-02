@@ -1,0 +1,15 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getData, langOf } from '../../lib/data';
+// Search without a server: Pagefind builds one index per language (from <html lang>) after `astro build`,
+// and the UI on /cari or /en/search loads the index of its own language.
+const d = getData(langOf(Astro.url));
+const t = d.t;
+---
+<Layout title={t.search} description={t.searchDesc} path={d.paths.search} noindex alternates={{ id: '/cari', en: '/en/search' }}>
+  <h1>{t.search}</h1>
+  <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <div id="search"></div>
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline defer src="/scripts/search.js"></script>
+</Layout>

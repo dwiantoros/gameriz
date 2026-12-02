@@ -6,5 +6,5 @@ dist/
 .env
 apps/web/.data/
 *.log
-apps/api/wrangler.local.jsonc
+apps/api/wrangler.local*.jsonc
 .cloudflare-token

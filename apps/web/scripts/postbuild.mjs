@@ -16,7 +16,7 @@ const dist = join(root, 'dist');
 const data = JSON.parse(await readFile(join(root, '.data', 'site.json'), 'utf8'));
 
 // --- minify public assets
-for (const [file, loader] of [['styles/site.css', 'css'], ['scripts/site.js', 'js']]) {
+for (const [file, loader] of [['styles/site.css', 'css'], ['scripts/site.js', 'js'], ['scripts/search.js', 'js']]) {
   const path = join(dist, file);
   const src = await readFile(path, 'utf8');
   const { code } = await transform(src, { loader, minify: true, target: loader === 'css' ? ['chrome100', 'safari15', 'firefox100'] : 'es2018' });
@@ -26,7 +26,8 @@ for (const [file, loader] of [['styles/site.css', 'css'], ['scripts/site.js', 'j
 
 // --- _redirects (301s created by slug changes in the CMS)
 const MAX_STATIC_REDIRECTS = 2000; // Cloudflare limit for static redirects; verify current number. The rest is served by the Worker from D1.
-const valid = data.redirects.filter((r) => /^\/\S*$/.test(r.from_path) && /^(\/|https?:\/\/)\S*$/.test(r.to_path));
+// Same rules as the CMS: a site path with one leading "/" (never "//host"), or an absolute http(s) URL.
+const valid = data.redirects.filter((r) => /^\/(?![/\\])\S*$/.test(r.from_path) && /^(\/(?![/\\])|https?:\/\/)\S*$/.test(r.to_path));
 const lines = valid.slice(0, MAX_STATIC_REDIRECTS).map((r) => `${r.from_path} ${r.to_path} ${r.status_code || 301}`);
 await writeFile(join(dist, '_redirects'), lines.join('\n') + '\n');
 if (valid.length > MAX_STATIC_REDIRECTS) {
@@ -34,6 +35,22 @@ if (valid.length > MAX_STATIC_REDIRECTS) {
 }
 
 // --- _headers
+// Security headers for every static file. The same list is applied by the fallback Worker (worker/index.ts),
+// which keeps its own copy because _headers does not apply to Worker responses.
+//  - HSTS: browsers only ever use HTTPS for www.gameriz.com.
+//  - CSP: no <base> hijacking, no plugins, no framing by other sites, forms only post to this site, and any
+//    stray http:// subresource is upgraded. script-src is intentionally not restricted: AdSense loads scripts
+//    from many rotating Google domains, and article HTML is already sanitized on save (no user scripts exist).
+//  - Permissions-Policy: the site never needs camera, microphone, location, USB, or payment APIs.
+const SECURITY_HEADERS = [
+  ['Strict-Transport-Security', 'max-age=63072000; includeSubDomains'],
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-Frame-Options', 'SAMEORIGIN'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+  ['Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"],
+  ['Permissions-Policy', 'camera=(), microphone=(), geolocation=(), usb=(), payment=(), serial=(), hid=()'],
+  ['Cross-Origin-Opener-Policy', 'same-origin-allow-popups'],
+];
 // The Link header lets Cloudflare send 103 Early Hints (enable "Early Hints" in Speed settings), so the
 // browser starts fetching CSS and the headline font before the HTML arrives.
 await writeFile(
@@ -51,8 +68,7 @@ await writeFile(
 /scripts/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+${SECURITY_HEADERS.map(([k, v]) => `  ${k}: ${v}`).join('\n')}
   Link: </styles/site.css>; rel=preload; as=style, </fonts/barlow-condensed-700.woff2>; rel=preload; as=font; type=font/woff2; crossorigin
 `,
 );

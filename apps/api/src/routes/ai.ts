@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv, Env } from '../env';
+import { isPublicWebUrl } from '../net';
 import { hasRole } from '../auth';
 import { saveDraft, type Category, type GenerateBody, type GenerateContext, type Provider } from '../ai/common';
 import { DEFAULT_WORKERS_AI_MODEL, generateWithWorkersAi } from '../ai/workers-ai';
@@ -20,14 +21,16 @@ import { CLAUDE_MODEL, generateWithClaude } from '../ai/claude';
 const ai = new Hono<AppEnv>();
 const DEFAULT_DAILY_LIMIT = 20;
 
-function providers(env: Env) {
+export function providers(env: Env) {
   return {
     'workers-ai': { available: !!env.AI, model: env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL, free: true, web_research: false },
     claude: { available: !!env.ANTHROPIC_API_KEY, model: CLAUDE_MODEL, free: false, web_research: true },
   };
 }
 
-async function dailyCount(env: Env, userId: number): Promise<number> {
+export const dailyLimit = (env: Env) => Number(env.AI_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT;
+
+export async function dailyCount(env: Env, userId: number): Promise<number> {
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_jobs WHERE user_id = ? AND created_at >= ? AND status != 'failed'")
     .bind(userId, since).first<{ n: number }>();
@@ -65,7 +68,7 @@ ai.post('/generate', async (c) => {
     } catch {
       throw new HTTPException(400, { message: 'URL referensi tidak valid.' });
     }
-    if (!/^https?:$/.test(u.protocol)) throw new HTTPException(400, { message: 'URL harus diawali http:// atau https://.' });
+    if (!isPublicWebUrl(u)) throw new HTTPException(400, { message: 'URL harus halaman web publik (http/https), bukan alamat IP, localhost, atau situs ini sendiri.' });
   }
   const limit = Number(env.AI_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT;
   if ((await dailyCount(env, user.id)) >= limit) throw new HTTPException(429, { message: `Batas ${limit} draf AI per 24 jam sudah tercapai.` });

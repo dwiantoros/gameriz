@@ -1,0 +1,44 @@
+---
+import Archive from '../Archive.astro';
+import { absolute, getData } from '../../lib/data';
+import type { AuthorProps } from '../../lib/routes';
+
+const { lang, author, posts, page, totalPages } = Astro.props as AuthorProps;
+const d = getData(lang);
+const t = d.t;
+const personLd = {
+  '@type': 'Person',
+  '@id': `${absolute(d, `/penulis/${author.slug}`)}#person`,
+  name: author.name,
+  url: absolute(d, author.url),
+  description: author.bio || undefined,
+  jobTitle: author.expertise || undefined,
+  image: author.avatar || undefined,
+  sameAs: Object.values(author.social).filter(Boolean),
+  worksFor: { '@id': `${absolute(d, '/')}#organization` },
+};
+const hasEn = getData('en').posts.some((p) => p.author.id === author.id);
+---
+<Archive
+  base={author.url}
+  title={t.authorTitle(author.name, d.settings.site.name)}
+  heading={author.name}
+  description={`${author.name}${author.expertise ? ` (${author.expertise})` : ''}: ${author.bio || t.authorDesc(author.name, d.settings.site.name)}`.slice(0, 160)}
+  posts={posts}
+  page={page}
+  totalPages={totalPages}
+  crumb={author.name}
+  jsonLd={[{ '@type': 'ProfilePage', mainEntity: personLd }]}
+  noindex={posts.length === 0}
+  label={t.authorLabel}
+  alternate={hasEn ? author.alternate : null}
+>
+  <div slot="intro" class="author-profile">
+    {author.avatar && <img src={author.avatar} alt={author.name} width="96" height="96" />}
+    <div>
+      {author.expertise && <p class="meta">{author.expertise}</p>}
+      {author.bio && <p>{author.bio}</p>}
+      {Object.entries(author.social).filter(([, v]) => v).map(([k, v]) => <a href={v} rel="noopener noreferrer me" target="_blank">{k} </a>)}
+    </div>
+  </div>
+</Archive>

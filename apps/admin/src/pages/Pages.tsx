@@ -17,6 +17,12 @@ interface PageFull extends PageRow {
   content_json: Record<string, unknown>;
   content_html: string;
   meta_description: string;
+  title_en: string;
+  slug_en: string;
+  content_json_en: Record<string, unknown>;
+  content_html_en: string;
+  meta_description_en: string;
+  published_en: number;
 }
 
 export function PagesList() {
@@ -67,7 +73,7 @@ export function PageEdit({ id }: { id: number }) {
   async function save() {
     if (!page) return;
     try {
-      const r = await api.put<{ slug: string }>(`/pages/${id}`, { ...page, published: !!page.published, in_footer: !!page.in_footer });
+      const r = await api.put<{ slug: string }>(`/pages/${id}`, { ...page, published: !!page.published, in_footer: !!page.in_footer, published_en: !!page.published_en });
       setPage({ ...page, slug: r.slug });
       setMsg('Tersimpan. Situs akan diperbarui dalam beberapa menit.');
     } catch (e) {
@@ -92,6 +98,18 @@ export function PageEdit({ id }: { id: number }) {
         initial={page.content_json && Object.keys(page.content_json).length ? page.content_json : page.content_html}
         onChange={(v) => setPage((p) => (p ? { ...p, content_json: v.json, content_html: v.html } : p))}
       />
+      <details className="box" open={!!page.published_en || !!page.title_en}>
+        <summary>🌐 Versi bahasa Inggris (/en/{page.slug_en || '…'})</summary>
+        <p className="muted small">Opsional. Halaman tampil di footer edisi Inggris hanya jika versi ini diterbitkan.</p>
+        <label>Judul (English)<input value={page.title_en ?? ''} onChange={(e) => setPage({ ...page, title_en: e.target.value })} /></label>
+        <label>Slug (English)<input value={page.slug_en ?? ''} placeholder="about" onChange={(e) => setPage({ ...page, slug_en: e.target.value })} /></label>
+        <label>Meta description (English)<textarea rows={2} value={page.meta_description_en ?? ''} onChange={(e) => setPage({ ...page, meta_description_en: e.target.value })} /></label>
+        <RichEditor
+          initial={page.content_json_en && Object.keys(page.content_json_en).length ? page.content_json_en : page.content_html_en ?? ''}
+          onChange={(v) => setPage((p) => (p ? { ...p, content_json_en: v.json, content_html_en: v.html } : p))}
+        />
+        <label className="check"><input type="checkbox" checked={!!page.published_en} onChange={(e) => setPage({ ...page, published_en: e.target.checked ? 1 : 0 })} /> Terbitkan versi Inggris</label>
+      </details>
       <div className="row">
         <label className="check"><input type="checkbox" checked={!!page.published} onChange={(e) => setPage({ ...page, published: e.target.checked ? 1 : 0 })} /> Terbit</label>
         <label className="check"><input type="checkbox" checked={!!page.in_footer} onChange={(e) => setPage({ ...page, in_footer: e.target.checked ? 1 : 0 })} /> Tampil di footer</label>

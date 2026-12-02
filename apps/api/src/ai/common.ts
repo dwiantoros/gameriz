@@ -168,6 +168,20 @@ function markdownToHtml(md: string): string {
   return out.join('');
 }
 
+/** Splits "===NAME===" sections of a model answer into { NAME: text }. */
+export function splitSections(raw: string): Record<string, string> {
+  const text = raw.replace(/^```[a-z]*\n?|```\s*$/gim, '');
+  const parts: Record<string, string> = {};
+  const re = /^\s*={2,}\s*([A-Z_]+)\s*={2,}\s*$/gm;
+  const marks = [...text.matchAll(re)];
+  marks.forEach((m, i) => {
+    const start = m.index! + m[0].length;
+    const end = i + 1 < marks.length ? marks[i + 1].index! : text.length;
+    parts[m[1]] = text.slice(start, end).trim();
+  });
+  return parts;
+}
+
 export function parseSections(raw: string, categorySlugs: string[], fallbackTitle: string): ArticleOutput {
   const text = raw.replace(/^```[a-z]*\n?|```\s*$/gim, '');
   const parts: Record<string, string> = {};

@@ -7,6 +7,22 @@ export type AdKind = 'display' | 'in-article' | 'in-feed' | 'multiplex' | 'half-
 export type AdPage = 'home' | 'article' | 'category';
 export type AdDevice = 'all' | 'mobile' | 'desktop';
 
+// ---------------------------------------------------------------------------
+// Languages. Indonesian is the main edition at the site root; English lives under /en.
+
+export type Lang = 'id' | 'en';
+export const LANGS: Lang[] = ['id', 'en'];
+export const LANG_PREFIX: Record<Lang, string> = { id: '', en: '/en' };
+export const LANG_LABELS: Record<Lang, string> = { id: 'Bahasa Indonesia', en: 'English' };
+/** BCP 47 tag for Intl, html lang and schema.org inLanguage. */
+export const LANG_TAG: Record<Lang, string> = { id: 'id-ID', en: 'en-US' };
+export const OG_LOCALE: Record<Lang, string> = { id: 'id_ID', en: 'en_US' };
+
+/** Language of a site path: "/en" and "/en/..." are English, everything else Indonesian. */
+export function langOfPath(path: string): Lang {
+  return path === '/en' || path.startsWith('/en/') ? 'en' : 'id';
+}
+
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
   editor: 'Editor',
@@ -55,8 +71,12 @@ export const AD_POSITION_VALUE: Record<AdPosition, { value: 'tinggi' | 'sedang' 
 /** Top-level paths that a category or static page slug must never take. */
 export const RESERVED_SLUGS = [
   'tag', 'penulis', 'cari', 'link', 'og', 'rss.xml', 'sitemap.xml', 'sitemaps', 'news-sitemap.xml',
-  'robots.txt', 'ads.txt', 'pagefind', 'styles', 'scripts', 'page', '404', 'api', 'admin', 'media',
+  'robots.txt', 'ads.txt', 'pagefind', 'styles', 'scripts', 'page', '404', 'api', 'admin', 'media', 'en', 'fonts',
+  'favicon.svg', 'llms.txt', '_astro', 'cdn-cgi',
 ];
+
+/** Paths under /en that an English channel or page slug must never take. */
+export const RESERVED_SLUGS_EN = ['author', 'search', 'page', 'rss.xml', '404', 'tag'];
 
 export const MEDIA_WIDTHS = [400, 800, 1600] as const;
 
@@ -64,6 +84,9 @@ export interface SiteSettings {
   name: string;
   tagline: string;
   description: string;
+  /** English edition (/en). */
+  tagline_en: string;
+  description_en: string;
   url: string;
   logo_url: string;
   organization_name: string;
@@ -119,6 +142,8 @@ export const DEFAULT_SETTINGS: AllSettings = {
     name: 'Gameriz',
     tagline: 'Berita, gaming, teknologi, dan info praktis',
     description: 'Gameriz menyajikan berita, gaming, teknologi, panduan layanan publik, dan finansial dalam bahasa Indonesia.',
+    tagline_en: 'News, gaming, tech, and practical guides from Indonesia',
+    description_en: 'Gameriz covers news, gaming, technology, public service guides, and personal finance from Indonesia, in English.',
     url: 'https://www.gameriz.com',
     logo_url: '',
     organization_name: 'Gameriz',
@@ -178,6 +203,56 @@ export function escapeHtml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * JSON for an inline <script> (JSON-LD, speculation rules). JSON.stringify alone does not escape "<", so a title
+ * such as "</script><script>..." would end the script element early (XSS). The \u escapes keep the JSON valid.
+ */
+export function jsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .split(String.fromCharCode(0x2028)).join(String.fromCharCode(92) + 'u2028')
+    .split(String.fromCharCode(0x2029)).join(String.fromCharCode(92) + 'u2029');
+}
+
+/** Returns the URL if it is an absolute http(s) URL (optionally https only), otherwise ''. */
+export function safeHttpUrl(input: unknown, opts: { httpsOnly?: boolean } = {}): string {
+  const s = String(input ?? '').trim();
+  if (!s || s.length > 2000 || /[\s<>"'`\\]/.test(s)) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' && (opts.httpsOnly || u.protocol !== 'http:')) return '';
+    if (u.username || u.password) return '';
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
+/** A link for menus/buttons: a site path ("/kanal", never "//host") or an absolute http(s) URL. Otherwise ''. */
+export function safeLinkUrl(input: unknown): string {
+  const s = String(input ?? '').trim();
+  if (s.length <= 500 && /^\/(?!\/)[^\s<>"'`\\]*$/.test(s)) return s;
+  return safeHttpUrl(s);
+}
+
+/** Embeds are only allowed from these hosts (and their subdomains), over https. */
+const EMBED_HOSTS: Record<string, string[]> = {
+  youtube: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
+  tiktok: ['tiktok.com'],
+  instagram: ['instagram.com'],
+};
+
+/** The embed URL if it is on the provider's own domain, otherwise ''. Blocks javascript: and look-alike hosts. */
+export function safeEmbedUrl(provider: string, url: string): string {
+  const hosts = EMBED_HOSTS[provider];
+  const safe = safeHttpUrl(url, { httpsOnly: true });
+  if (!hosts || !safe) return '';
+  const host = new URL(safe).hostname.toLowerCase();
+  return hosts.some((h) => host === h || host.endsWith('.' + h)) ? safe : '';
 }
 
 export function countWords(html: string): number {
@@ -246,12 +321,12 @@ function insAttributes(slot: AdSlot): { style: string; attrs: string } {
 }
 
 /** HTML for one manual ad unit. Space is reserved with min-height so the layout does not shift (ADS-7). */
-export function adUnitHtml(slot: AdSlot, publisherId: string): string {
+export function adUnitHtml(slot: AdSlot, publisherId: string, lang: Lang = 'id'): string {
   const h = Math.max(0, Math.round(slot.min_height || 0));
   const { style, attrs } = insAttributes(slot);
   return (
-    `<div class="ad ad--${slot.position} ad--${slot.kind}" data-devices="${slot.devices}" style="min-height:${h}px">` +
-    `<span class="ad__label">Iklan</span>` +
+    `<div class="ad ad--${escapeHtml(slot.position)} ad--${escapeHtml(slot.kind)}" data-devices="${escapeHtml(slot.devices)}" style="min-height:${h}px">` +
+    `<span class="ad__label">${lang === 'en' ? 'Advertisement' : 'Iklan'}</span>` +
     `<ins class="adsbygoogle" style="${style}" data-ad-client="${escapeHtml(publisherId)}" ` +
     `data-ad-slot="${escapeHtml(slot.ad_slot)}" ${attrs}></ins></div>`
   );
@@ -330,26 +405,31 @@ export function insertAfterParagraph(html: string, n: number, insert: string): s
 export interface RenderOptions {
   mediaBase: string;
   inArticleAds?: { paragraph: number; html: string }[];
+  lang?: Lang;
 }
 
 const YT_RE = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
 
-function embedFacade(provider: string, url: string): string {
-  const safeUrl = escapeHtml(url);
+function embedFacade(provider: string, rawUrl: string, lang: Lang): string {
+  // Only real YouTube/TikTok/Instagram URLs become embeds; anything else (javascript:, other hosts) is dropped.
+  const url = safeEmbedUrl(provider, rawUrl);
+  if (!url) return '';
+  const en = lang === 'en';
   if (provider === 'youtube') {
     const id = url.match(YT_RE)?.[1];
     if (!id) return '';
     return (
       `<div class="embed embed--youtube" data-embed-provider="youtube" data-embed-id="${id}">` +
-      `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="Thumbnail video YouTube" loading="lazy" width="480" height="360">` +
-      `<button type="button" class="embed__play">Putar video</button></div>`
+      `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${en ? 'YouTube video thumbnail' : 'Thumbnail video YouTube'}" loading="lazy" width="480" height="360">` +
+      `<button type="button" class="embed__play">${en ? 'Play video' : 'Putar video'}</button></div>`
     );
   }
-  const label = provider === 'tiktok' ? 'TikTok' : provider === 'instagram' ? 'Instagram' : 'tautan';
+  const label = provider === 'tiktok' ? 'TikTok' : 'Instagram';
+  const safeUrl = escapeHtml(url);
   return (
-    `<div class="embed embed--${escapeHtml(provider)}" data-embed-provider="${escapeHtml(provider)}" data-embed-url="${safeUrl}">` +
-    `<a href="${safeUrl}" target="_blank" rel="noopener nofollow">Lihat di ${label}</a>` +
-    `<button type="button" class="embed__play">Muat konten ${label}</button></div>`
+    `<div class="embed embed--${provider}" data-embed-provider="${provider}" data-embed-url="${safeUrl}">` +
+    `<a href="${safeUrl}" target="_blank" rel="noopener nofollow">${en ? 'View on' : 'Lihat di'} ${label}</a>` +
+    `<button type="button" class="embed__play">${en ? `Load ${label} content` : `Muat konten ${label}`}</button></div>`
   );
 }
 
@@ -359,7 +439,7 @@ export function renderArticleBody(html: string, opts: RenderOptions): string {
   // Embeds stored by the editor as <div data-embed="youtube" data-url="..."></div> become click-to-load facades.
   out = out.replace(
     /<div[^>]*data-embed="([a-z]+)"[^>]*data-url="([^"]*)"[^>]*>(?:[\s\S]*?)<\/div>/g,
-    (_m, provider: string, url: string) => embedFacade(provider, url.replace(/&amp;/g, '&')),
+    (_m, provider: string, url: string) => embedFacade(provider, url.replace(/&amp;/g, '&'), opts.lang ?? 'id'),
   );
 
   // Images from the media library get srcset, lazy loading, and async decoding.
@@ -388,6 +468,18 @@ export function renderArticleBody(html: string, opts: RenderOptions): string {
   for (const ad of ads) out = insertAfterParagraph(out, Math.max(1, ad.paragraph), ad.html);
 
   return out;
+}
+
+/** Date in the reader's language, always in Jakarta time (the newsroom's time zone). */
+export function formatDate(iso: string, lang: Lang, withTime = true): string {
+  if (lang === 'id') return formatDateId(iso, withTime);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(iso)) + (withTime ? ' (GMT+7)' : '');
 }
 
 export function formatDateId(iso: string, withTime = true): string {

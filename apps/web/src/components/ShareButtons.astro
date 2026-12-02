@@ -1,6 +1,8 @@
 ---
 // WhatsApp first and widest: the main sharing channel for Indonesian readers. Plain links, no JavaScript.
+import { getData, langOf } from '../lib/data';
 const { url, title, compact = false } = Astro.props as { url: string; title: string; compact?: boolean };
+const tr = getData(langOf(Astro.url)).t;
 const withUtm = (src: string) => `${url}${url.includes('?') ? '&' : '?'}utm_source=${src}&utm_medium=social`;
 const t = encodeURIComponent(title);
 const icons = {
@@ -10,15 +12,15 @@ const icons = {
   tg: 'M21.4 3.6 2.9 10.7c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.5zm-3 3.4-8.6 7.8-.3 3.3-1.5-4.8 10-6.3c.5-.3.9 0 .4 0z',
 };
 const links = [
-  { name: 'WhatsApp', cls: 'wa', label: 'Bagikan ke WhatsApp', href: `https://wa.me/?text=${t}%20${encodeURIComponent(withUtm('whatsapp'))}` },
+  { name: 'WhatsApp', cls: 'wa', label: tr.shareWa, href: `https://wa.me/?text=${t}%20${encodeURIComponent(withUtm('whatsapp'))}` },
   { name: 'Facebook', cls: 'fb', label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(withUtm('facebook'))}` },
   { name: 'X', cls: 'x', label: 'X', href: `https://x.com/intent/post?text=${t}&url=${encodeURIComponent(withUtm('x'))}` },
   { name: 'Telegram', cls: 'tg', label: 'Telegram', href: `https://t.me/share/url?url=${encodeURIComponent(withUtm('telegram'))}&text=${t}` },
 ] as const;
 ---
-<div class={compact ? 'share share--compact' : 'share'} aria-label="Bagikan artikel">
+<div class={compact ? 'share share--compact' : 'share'} aria-label={tr.shareArticle}>
   {links.map((l) => (
-    <a class={`share__btn share__btn--${l.cls}`} href={l.href} target="_blank" rel="noopener nofollow" aria-label={`Bagikan ke ${l.name}`}>
+    <a class={`share__btn share__btn--${l.cls}`} href={l.href} target="_blank" rel="noopener nofollow" aria-label={tr.shareTo(l.name)}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d={icons[l.cls]} /></svg>
       {l.cls === 'wa' && <span>{compact ? 'WhatsApp' : l.label}</span>}
     </a>

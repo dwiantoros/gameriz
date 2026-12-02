@@ -6,7 +6,8 @@ import { monthKey, xmlResponse } from '../lib/feeds';
 export const GET: APIRoute = () => {
   const d = getData();
   const months = new Map<string, string>();
-  for (const p of d.posts) {
+  // Articles of both editions share the monthly sitemaps (by original publish date).
+  for (const p of [...d.posts, ...getData('en').posts]) {
     if (p.noindex) continue;
     const k = monthKey(p.publishedAt);
     if (!months.has(k) || months.get(k)! < p.updatedAt) months.set(k, p.updatedAt);

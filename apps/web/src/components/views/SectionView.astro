@@ -1,0 +1,48 @@
+---
+// Top-level sections in either edition: channel pages (/teknologi, /en/tech/page/2) and static pages (/tentang, /en/about).
+import { formatDate } from '@gameriz/shared';
+import Archive from '../Archive.astro';
+import Layout from '../../layouts/Layout.astro';
+import { getData } from '../../lib/data';
+import type { SectionProps } from '../../lib/routes';
+import type { Lang } from '@gameriz/shared';
+
+const props = Astro.props as SectionProps & { lang: Lang };
+const d = getData(props.lang);
+const t = d.t;
+// A channel's English twin is only a real equivalent (hreflang) once the English edition has posts in it.
+const enPosts = (catId: number) => getData('en').posts.some((p) => p.category.id === catId);
+const altCat = props.kind === 'category' && enPosts(props.cat.id) ? props.cat.alternate : null;
+---
+{props.kind === 'category' ? (
+  <Archive
+    base={props.cat.url}
+    title={props.cat.metaTitle || t.channelTitle(props.cat.name)}
+    heading={props.cat.name}
+    description={props.cat.metaDescription || t.channelDesc(props.cat.name, props.cat.description)}
+    intro={props.cat.description}
+    posts={props.posts}
+    page={props.page}
+    totalPages={props.totalPages}
+    showCategory={false}
+    crumb={props.cat.name}
+    color={props.cat.color}
+    label={t.sectionLabel}
+    noindex={props.posts.length === 0}
+    alternate={altCat}
+    rss={d.lang === 'id' ? { title: t.rssOf(props.cat.name), href: `${props.cat.url}/rss.xml` } : { title: t.rssOf(d.settings.site.name), href: d.paths.rss }}
+  />
+) : (
+  <Layout
+    title={props.page.title}
+    description={props.page.metaDescription || `${props.page.title} ${d.settings.site.name}: ${d.settings.site.description}`}
+    path={props.page.url}
+    alternates={props.page.alternate ? { [d.lang === 'id' ? 'en' : 'id']: props.page.alternate } : undefined}
+  >
+    <article class="article static-page">
+      <h1 class="article__title">{props.page.title}</h1>
+      <p class="meta">{t.updated} <time datetime={props.page.updatedAt}>{formatDate(props.page.updatedAt, d.lang, false)}</time></p>
+      <div class="prose" set:html={props.page.html} />
+    </article>
+  </Layout>
+)}

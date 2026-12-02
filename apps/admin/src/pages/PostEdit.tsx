@@ -8,6 +8,7 @@ import { useApp } from '../App';
 import { RichEditor, type EditorValue } from '../components/Editor';
 import { MediaPicker } from '../components/MediaLibrary';
 import { Counter, GooglePreview, seoChecks } from '../components/SeoPanel';
+import { EnglishPanel } from '../components/EnglishPanel';
 
 type Form = Omit<PostFull, 'revisions' | 'can_edit' | 'tags'> & { tagsText: string; mark_updated: boolean };
 
@@ -78,6 +79,8 @@ export function PostEdit({ id }: { id: number }) {
 
   const category = categories.find((c) => c.id === form?.category_id);
   const publicUrl = `${site.url}/${category?.slug ?? 'kanal'}/${form?.slug ?? ''}`;
+  const enPrefix = `${site.url}/en/${category ? category.slug_en || category.slug : 'section'}/`;
+  const enUrl = form?.en?.slug ? enPrefix + form.en.slug : '';
   const checks = useMemo(
     () =>
       form
@@ -112,14 +115,14 @@ export function PostEdit({ id }: { id: number }) {
     setSaving(true);
     setMsg(null);
     try {
-      const res = await api.put<{ status: PostStatus; slug: string; published_at: string | null; updated_at: string | null }>(`/posts/${id}`, {
+      const res = await api.put<{ status: PostStatus; slug: string; published_at: string | null; updated_at: string | null; en_slug: string }>(`/posts/${id}`, {
         ...form,
         status,
         tags: form.tagsText.split(',').map((t) => t.trim()).filter(Boolean),
         noindex: !!form.noindex,
         disable_ads: !!form.disable_ads,
       });
-      setForm((f) => (f ? { ...f, status: res.status, slug: res.slug, published_at: res.published_at, updated_at: res.updated_at, mark_updated: false } : f));
+      setForm((f) => (f ? { ...f, status: res.status, slug: res.slug, published_at: res.published_at, updated_at: res.updated_at, mark_updated: false, en: { ...f.en, slug: res.en_slug || f.en.slug } } : f));
       setPost((p) => (p ? { ...p, status: res.status } : p));
       setDirty(false);
       const label: Record<PostStatus, string> = {
@@ -264,6 +267,27 @@ export function PostEdit({ id }: { id: number }) {
           <textarea rows={3} value={form.sources} disabled={readOnly} onChange={(e) => set('sources', e.target.value)} />
         </label>
 
+        <EnglishPanel
+          value={form.en}
+          onChange={(update) => {
+            setForm((f) => (f ? { ...f, en: update(f.en) } : f));
+            setDirty(true);
+          }}
+          source={{
+            title: form.title,
+            excerpt: form.excerpt,
+            key_points: form.key_points ?? '',
+            meta_title: form.meta_title,
+            meta_description: form.meta_description,
+            featured_alt: form.featured_alt,
+            content_html: form.content_html,
+          }}
+          readOnly={readOnly}
+          urlPrefix={enPrefix}
+          postId={id}
+          postPublished={post.status === 'published'}
+        />
+
         <details className="box">
           <summary>Versi sosial (caption IG, naskah 60 detik, hashtag)</summary>
           <label>
@@ -347,6 +371,12 @@ export function PostEdit({ id }: { id: number }) {
           </p>
           {post.status === 'published' && category && (
             <a href={publicUrl} target="_blank" rel="noreferrer">Lihat di situs ↗</a>
+          )}
+          {post.status === 'published' && category && form.en.enabled && enUrl && (
+            <>
+              <br />
+              <a href={enUrl} target="_blank" rel="noreferrer">Lihat versi Inggris ↗</a>
+            </>
           )}
         </div>
 

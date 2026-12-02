@@ -1,6 +1,7 @@
 // Free provider: Cloudflare Workers AI. Included in Workers Free (10,000 Neurons per day, resets 00:00 UTC
 // = 07:00 WIB). No API key; uses the `AI` binding. No web search, so keyword mode writes from the model's
 // own knowledge and the prompt makes it list everything an editor must verify.
+import { isPublicWebUrl } from '../net';
 import { editorialRules, parseSections, sectionFormatInstructions, taskLines, type ArticleOutput, type GenerateContext, type Usage } from './common';
 
 export const DEFAULT_WORKERS_AI_MODEL = '@cf/openai/gpt-oss-120b';
@@ -10,11 +11,22 @@ const MAX_REFERENCE_CHARS = 14_000;
 
 /** Fetches a reference page and keeps only readable text (title, description, headings, paragraphs, list items). */
 async function readReference(url: string): Promise<{ title: string; text: string }> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GamerizCMS/1.0; +reference-reader)', Accept: 'text/html' },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(15_000),
-  });
+  // Redirects are followed by hand so every hop is checked against the same public-URL rule (no SSRF via 30x).
+  let target = new URL(url);
+  let res: Response | null = null;
+  for (let hop = 0; hop < 5; hop++) {
+    if (!isPublicWebUrl(target)) throw new Error('URL referensi (atau redirect-nya) bukan halaman web publik.');
+    res = await fetch(target.toString(), {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GamerizCMS/1.0; +reference-reader)', Accept: 'text/html' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+    });
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!loc) break;
+    target = new URL(loc, target);
+    res = null;
+  }
+  if (!res) throw new Error('Terlalu banyak redirect di URL referensi.');
   if (!res.ok) throw new Error(`Halaman referensi tidak bisa dibuka (HTTP ${res.status}).`);
   if (!(res.headers.get('content-type') ?? '').includes('html')) throw new Error('URL referensi bukan halaman HTML.');
   const length = Number(res.headers.get('content-length') ?? 0);
@@ -63,7 +75,7 @@ async function readReference(url: string): Promise<{ title: string; text: string
 }
 
 /** Workers AI text models answer in a few shapes depending on the model family. */
-function extractText(res: unknown): string {
+export function extractText(res: unknown): string {
   const r = res as Record<string, unknown>;
   if (typeof r?.response === 'string') return r.response;
   const choices = r?.choices as { message?: { content?: string } }[] | undefined;

@@ -45,24 +45,33 @@ async function allPosts(now) {
 
 async function fromD1() {
   const now = new Date().toISOString();
-  const [posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects] = await Promise.all([
+  const [posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations] = await Promise.all([
     allPosts(now),
     query('SELECT * FROM categories WHERE active = 1 ORDER BY sort_order, name'),
     // Public author fields only: never ship emails into the static site.
-    query('SELECT id, name, slug, role, bio, expertise, avatar_url, social_json FROM users WHERE active = 1'),
+    query('SELECT id, name, slug, role, bio, expertise, bio_en, expertise_en, avatar_url, social_json FROM users WHERE active = 1'),
     query('SELECT id, key, width, height, alt, credit FROM media WHERE id IN (SELECT featured_media_id FROM posts UNION SELECT og_media_id FROM posts)'),
     query('SELECT * FROM tags'),
     query("SELECT pt.post_id, pt.tag_id FROM post_tags pt JOIN posts p ON p.id = pt.post_id WHERE p.status IN ('published', 'scheduled')"),
-    query('SELECT id, title, slug, content_html, meta_description, in_footer, sort_order, updated_at FROM pages WHERE published = 1 ORDER BY sort_order'),
+    query(
+      `SELECT id, title, slug, content_html, meta_description, in_footer, sort_order, updated_at,
+              title_en, slug_en, content_html_en, meta_description_en, published_en
+         FROM pages WHERE published = 1 ORDER BY sort_order`,
+    ),
     query('SELECT * FROM menus'),
     query('SELECT * FROM settings'),
     query('SELECT * FROM ad_slots'),
     query('SELECT from_path, to_path, status_code FROM redirects'),
+    // English versions that are switched on (shown under /en when the post itself is published).
+    query(
+      `SELECT post_id, lang, enabled, title, slug, excerpt, key_points, content_html, meta_title, meta_description, featured_alt, updated_at
+         FROM post_translations WHERE lang = 'en' AND enabled = 1`,
+    ),
   ]);
-  return { generatedAt: now, mediaBase, source: 'd1', posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects };
+  return { generatedAt: now, mediaBase, source: 'd1', posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations };
 }
 
 const data = token && account && dbId ? await fromD1() : sampleData(mediaBase);
 await mkdir(dirname(out), { recursive: true });
 await writeFile(out, JSON.stringify(data));
-console.log(`[fetch-data] ${data.source}: ${data.posts.length} artikel, ${data.categories.length} kanal, ${data.pages.length} halaman -> ${out}`);
+console.log(`[fetch-data] ${data.source}: ${data.posts.length} artikel (${(data.post_translations ?? []).length} versi Inggris), ${data.categories.length} kanal, ${data.pages.length} halaman -> ${out}`);

@@ -9,6 +9,19 @@ const categories = [
   { id: 5, name: 'Finansial', slug: 'finansial', description: 'Pinjol legal, investasi dasar, pajak, dan harga emas.', disclaimer: 'Artikel ini bersifat informasi umum, bukan nasihat keuangan atau investasi. Pastikan layanan keuangan terdaftar dan diawasi OJK sebelum digunakan.', schema_type: 'Article', sort_order: 5, active: 1, meta_title: '', meta_description: '' },
 ];
 
+// English channel names and URLs, as seeded by migration 0005_english.sql.
+const EN = {
+  berita: ['News', 'news', 'National issues, policy, and events in Indonesia.'],
+  gaming: ['Gaming', 'gaming', 'Game releases, tips, esports events, and redeem codes.'],
+  teknologi: ['Tech', 'tech', 'Phone reviews, app tips, and AI.'],
+  'kebutuhan-publik': ['Public Services', 'public-services', 'Guides to ID cards, driving licences, BPJS, schedules, and social aid in Indonesia.'],
+  finansial: ['Finance', 'finance', 'Licensed lending apps, investing basics, tax, and gold prices.'],
+};
+for (const c of categories) {
+  const [name_en, slug_en, description_en] = EN[c.slug];
+  Object.assign(c, { name_en, slug_en, description_en, disclaimer_en: '', meta_title_en: '', meta_description_en: '' });
+}
+
 const users = [
   { id: 1, name: 'Redaksi Contoh', slug: 'redaksi-contoh', role: 'admin', bio: 'Akun contoh untuk pengembangan lokal.', expertise: 'Editor umum', avatar_url: '', social_json: '{}' },
   { id: 2, name: 'Penulis Contoh', slug: 'penulis-contoh', role: 'writer', bio: 'Penulis contoh yang meliput teknologi dan layanan publik.', expertise: 'Teknologi, layanan publik', avatar_url: '', social_json: '{}' },
@@ -97,10 +110,23 @@ export function sampleData(mediaBase) {
     ['Tentang', 'tentang'], ['Redaksi', 'redaksi'], ['Kontak', 'kontak'], ['Kebijakan Privasi', 'kebijakan-privasi'],
     ['Disclaimer', 'disclaimer'], ['Pedoman Media Siber', 'pedoman-media-siber'], ['Kebijakan Koreksi', 'kebijakan-koreksi'],
   ];
+  const pagesEn = { tentang: ['About', 'about'], redaksi: ['Editorial team', 'editorial-team'], kontak: ['Contact', 'contact'] };
   const pages = pageDefs.map(([title, slug], i) => ({
     id: i + 1, title, slug, content_html: `<p>Isi halaman ${title} ditulis di CMS.</p>`, meta_description: `${title} Gameriz.`,
     in_footer: 1, sort_order: i, updated_at: new Date(now).toISOString(),
+    title_en: pagesEn[slug]?.[0] ?? '', slug_en: pagesEn[slug]?.[1] ?? '', published_en: pagesEn[slug] ? 1 : 0,
+    content_html_en: pagesEn[slug] ? `<p>The ${pagesEn[slug][0]} page is written in the CMS.</p>` : '', meta_description_en: '',
   }));
+  // Every third sample article also has an English version (/en).
+  const post_translations = posts.filter((_, i) => i % 3 === 0).map((p) => {
+    const en = `Example: English version of article #${p.id}`;
+    return {
+      post_id: p.id, lang: 'en', enabled: 1, title: en, slug: `example-english-article-${p.id}`,
+      excerpt: `Sample English summary of article #${p.id}.`, key_points: '', meta_title: '', meta_description: '', featured_alt: '',
+      content_html: `<p>This is a sample English translation used for local development. Real translations are written or AI-translated in the CMS.</p><h2>Steps</h2><ol><li>Prepare the documents.</li><li>Open the official channel.</li></ol><p>Closing paragraph with a <a href="/en/public-services">link to another section</a>.</p>`,
+      updated_at: null,
+    };
+  });
   const settings = [
     { key: 'home', value: JSON.stringify({ hero_post_id: 1, pick_post_ids: [4, 9, 7, 2], popular_post_ids: [1, 4, 9, 3, 5], featured_category_ids: [] }) },
     { key: 'link_page', value: JSON.stringify({ title: 'Link hari ini', intro: 'Artikel terbaru dari Gameriz.', items: [{ label: 'Panduan layanan publik', url: '/kebutuhan-publik' }], latest_count: 8 }) },
@@ -121,7 +147,7 @@ export function sampleData(mediaBase) {
     generatedAt: new Date(now).toISOString(),
     mediaBase,
     source: 'sample',
-    posts, categories, users, media: [], tags, post_tags, pages,
+    posts, categories, users, media: [], tags, post_tags, pages, post_translations,
     menus: [{ location: 'header', items_json: '[]' }, { location: 'footer', items_json: '[]' }],
     settings, ad_slots, redirects: [],
   };

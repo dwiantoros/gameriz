@@ -1,0 +1,22 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PostList from '../PostList.astro';
+import { getData, langOf, popularPosts } from '../../lib/data';
+
+// Helpful 404: search + popular articles. The Worker serves this with status 404 and logs the path
+// (/en/404 for English URLs).
+const d = getData(langOf(Astro.url));
+const t = d.t;
+---
+<Layout title={t.notFoundTitle} description={t.notFoundDesc} path={d.lang === 'en' ? '/en/404' : '/404'} noindex>
+  <div class="not-found">
+    <h1>{t.notFoundTitle}</h1>
+    <p>{t.notFoundText}</p>
+    <form action={d.paths.search} method="get" class="search-form">
+      <input type="search" name="q" placeholder={t.keywordPlaceholder} aria-label={t.keyword} />
+      <button type="submit">{t.searchShort}</button>
+    </form>
+    <h2 class="section-title">{t.popularArticles}</h2>
+    <PostList posts={popularPosts(d, 6)} />
+  </div>
+</Layout>

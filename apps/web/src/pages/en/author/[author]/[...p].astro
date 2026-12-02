@@ -1,0 +1,9 @@
+---
+import AuthorView from '../../../../components/views/AuthorView.astro';
+import { authorPaths } from '../../../../lib/routes';
+
+export function getStaticPaths() {
+  return authorPaths('en');
+}
+---
+<AuthorView {...(Astro.props as never)} />

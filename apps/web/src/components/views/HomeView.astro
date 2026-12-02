@@ -1,0 +1,90 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PostCard from '../PostCard.astro';
+import Sidebar from '../Sidebar.astro';
+import Ad from '../Ad.astro';
+import ChannelBlock from '../ChannelBlock.astro';
+import EmptyHome from '../EmptyHome.astro';
+import { adsFor, getData, langOf, listAdAfter, type Module, type Post } from '../../lib/data';
+
+// Home (PRD B): lead story + 4 picks, a "Terkini" river, then 5 latest per channel, plus "Terpopuler".
+// Same template for "/" (Indonesian) and "/en" (English articles only).
+const d = getData(langOf(Astro.url));
+const t = d.t;
+const home = d.settings.home;
+const byId = new Map(d.posts.map((p) => [p.id, p]));
+const lead: Post | undefined = (home.hero_post_id && byId.get(home.hero_post_id)) || d.posts[0];
+const used = new Set<number>(lead ? [lead.id] : []);
+let picks = home.pick_post_ids.map((id) => byId.get(id)).filter((p): p is Post => !!p && !used.has(p.id));
+if (picks.length < 4) picks = [...picks, ...d.posts.filter((p) => !used.has(p.id) && !picks.includes(p))].slice(0, 4);
+picks.forEach((p) => used.add(p.id));
+const river = d.posts.filter((p) => !used.has(p.id)).slice(0, 8);
+
+const order = home.featured_category_ids.length
+  ? [...home.featured_category_ids.map((id) => d.categories.find((c) => c.id === id)).filter(Boolean), ...d.categories.filter((c) => !home.featured_category_ids.includes(c.id))]
+  : d.categories;
+// Module per channel (keyed by the Indonesian slug, so both editions share the layout).
+const MODULE_BY_SLUG: Record<string, Module> = {
+  berita: 'headline',
+  gaming: 'poster',
+  teknologi: 'spotlight',
+  'kebutuhan-publik': 'guide',
+  finansial: 'spotlight',
+};
+const CYCLE: Module[] = ['headline', 'spotlight', 'guide', 'poster'];
+const blocks = order
+  .map((c, i) => ({
+    cat: c!,
+    module: MODULE_BY_SLUG[c!.key] ?? CYCLE[i % CYCLE.length],
+    posts: d.posts.filter((p) => p.category.id === c!.id).slice(0, 5),
+  }))
+  .filter((b) => b.posts.length)
+  // Second and later uses of a module are mirrored so neighbouring sections never look the same.
+  .map((b, i, all) => ({ ...b, flip: all.slice(0, i).filter((x) => x.module === b.module).length % 2 === 1 }));
+const ads = adsFor(d, 'home');
+// The English home is only indexed (and paired with hreflang) once it has English articles.
+const enLive = getData('en').posts.length > 0;
+const alternates = enLive ? { id: '/', en: '/en' } : undefined;
+---
+<Layout
+  title={d.settings.site.name}
+  description={d.settings.site.description}
+  path={d.paths.home}
+  ads={ads}
+  ticker
+  noindex={d.lang === 'en' && !enLive}
+  alternates={alternates}
+  preloadImage={lead?.image ? { src: lead.image.src, srcset: lead.image.srcset } : null}
+>
+  <h1 class="visually-hidden">{d.settings.site.name}: {d.settings.site.tagline}</h1>
+  {!lead && <EmptyHome />}
+
+  {lead && (
+    <section class="front" aria-label={t.topStory}>
+      <PostCard post={lead} variant="lead" eager headingLevel={2} showExcerpt />
+      <div class="front__picks">
+        <h2 class="rule rule--small"><span>{t.editorsPicks}</span></h2>
+        {picks.map((p) => <PostCard post={p} variant="row" />)}
+      </div>
+    </section>
+  )}
+
+  {river.length > 0 && (
+    <div class="with-sidebar">
+      <section aria-labelledby="terkini">
+        <h2 id="terkini" class="rule"><span>{t.latest}</span></h2>
+        <div class="river">
+          {river.map((p, i) => (
+            <>
+              <PostCard post={p} variant="row" />
+              {listAdAfter(ads, i, river.length) && <Ad html={ads.list!.html} />}
+            </>
+          ))}
+        </div>
+      </section>
+      <Sidebar adHtml={ads.slots.sidebar} />
+    </div>
+  )}
+
+  {blocks.map((b) => <ChannelBlock cat={b.cat} posts={b.posts} module={b.module} flip={b.flip} />)}
+</Layout>

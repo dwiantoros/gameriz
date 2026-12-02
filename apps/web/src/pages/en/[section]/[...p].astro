@@ -1,0 +1,10 @@
+---
+// English sections: /en/tech, /en/tech/page/2, and translated static pages (/en/about, ...).
+import SectionView from '../../../components/views/SectionView.astro';
+import { sectionPaths } from '../../../lib/routes';
+
+export function getStaticPaths() {
+  return sectionPaths('en');
+}
+---
+<SectionView {...(Astro.props as never)} />

@@ -1,9 +1,10 @@
 // Public-site Worker. Static files are served by Workers Static Assets *without* invoking this code;
 // it only runs when no file matches the URL. Three jobs:
-//  1. Fallback: a just-published article whose static page is not built yet is rendered from D1.
+//  1. Fallback: a just-published article whose static page is not built yet is rendered from D1
+//     (Indonesian /{kanal}/{slug} and English /en/{section}/{slug}).
 //  2. Redirects added after the last build (and beyond the static _redirects limit) are served from D1.
-//  3. Real 404s are logged to D1 (CMS-10) and answered with the static 404 page.
-import { escapeHtml, formatDateId, mediaSrcset, mediaUrl, renderArticleBody } from '@gameriz/shared';
+//  3. Real 404s are logged to D1 (CMS-10) and answered with the static 404 page (/en/404 for English URLs).
+import { escapeHtml, formatDate, jsonForScript, mediaSrcset, mediaUrl, renderArticleBody, safeHttpUrl, type Lang } from '@gameriz/shared';
 
 interface Env {
   ASSETS: Fetcher;
@@ -12,7 +13,26 @@ interface Env {
   SITE_URL: string;
 }
 
-const ARTICLE_RE = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
+const ARTICLE_RE = new RegExp(`^/(${SLUG})/(${SLUG})$`);
+const ARTICLE_EN_RE = new RegExp(`^/en/(${SLUG})/(${SLUG})$`);
+
+// Same security headers as the static files (scripts/postbuild.mjs writes them to _headers).
+const SECURITY_HEADERS: [string, string][] = [
+  ['Strict-Transport-Security', 'max-age=63072000; includeSubDomains'],
+  ['X-Content-Type-Options', 'nosniff'],
+  ['X-Frame-Options', 'SAMEORIGIN'],
+  ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+  ['Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests"],
+  ['Permissions-Policy', 'camera=(), microphone=(), geolocation=(), usb=(), payment=(), serial=(), hid=()'],
+  ['Cross-Origin-Opener-Policy', 'same-origin-allow-popups'],
+];
+
+function secure(res: Response): Response {
+  const out = new Response(res.body, res);
+  for (const [k, v] of SECURITY_HEADERS) out.headers.set(k, v);
+  return out;
+}
 
 interface Row {
   id: number;
@@ -36,6 +56,8 @@ interface Row {
   media_key: string | null;
   media_w: number | null;
   media_h: number | null;
+  /** The same article in the other language (path), if any. */
+  alt_path: string | null;
 }
 
 async function siteName(env: Env): Promise<string> {
@@ -47,29 +69,63 @@ async function siteName(env: Env): Promise<string> {
   }
 }
 
-async function renderArticle(env: Env, cat: string, slug: string): Promise<Response | null> {
-  const now = new Date().toISOString();
-  const p = await env.DB.prepare(
+const PUBLIC = `(p.status = 'published' OR (p.status = 'scheduled' AND p.published_at <= ?))`;
+
+async function findId(env: Env, cat: string, slug: string): Promise<Row | null> {
+  return env.DB.prepare(
     `SELECT p.id, p.title, p.slug, p.excerpt, p.content_html, p.published_at, p.updated_at, p.meta_title, p.meta_description,
             p.canonical_url, p.noindex, p.featured_alt, p.featured_credit,
             c.name AS cat_name, c.slug AS cat_slug, c.disclaimer AS cat_disclaimer,
-            u.name AS author_name, u.slug AS author_slug, m.key AS media_key, m.width AS media_w, m.height AS media_h
+            u.name AS author_name, u.slug AS author_slug, m.key AS media_key, m.width AS media_w, m.height AS media_h,
+            (SELECT '/en/' || (CASE WHEN c.slug_en != '' THEN c.slug_en ELSE c.slug END) || '/' || t.slug FROM post_translations t
+              WHERE t.post_id = p.id AND t.lang = 'en' AND t.enabled = 1 AND t.slug != '') AS alt_path
        FROM posts p
-       JOIN categories c ON c.id = p.category_id
+       JOIN categories c ON c.id = p.category_id AND c.active = 1
        JOIN users u ON u.id = p.author_id
        LEFT JOIN media m ON m.id = p.featured_media_id
-      WHERE p.slug = ? AND c.slug = ? AND (p.status = 'published' OR (p.status = 'scheduled' AND p.published_at <= ?))`,
-  ).bind(slug, cat, now).first<Row>();
-  if (!p) return null;
+      WHERE p.slug = ? AND c.slug = ? AND ${PUBLIC}`,
+  ).bind(slug, cat, new Date().toISOString()).first<Row>();
+}
 
+async function findEn(env: Env, cat: string, slug: string): Promise<Row | null> {
+  return env.DB.prepare(
+    `SELECT p.id, t.title, t.slug, t.excerpt, t.content_html, p.published_at, COALESCE(t.updated_at, p.published_at) AS updated_at,
+            t.meta_title, t.meta_description, '' AS canonical_url, p.noindex,
+            CASE WHEN t.featured_alt != '' THEN t.featured_alt ELSE p.featured_alt END AS featured_alt, p.featured_credit,
+            CASE WHEN c.name_en != '' THEN c.name_en ELSE c.name END AS cat_name,
+            CASE WHEN c.slug_en != '' THEN c.slug_en ELSE c.slug END AS cat_slug,
+            CASE WHEN c.disclaimer_en != '' THEN c.disclaimer_en ELSE c.disclaimer END AS cat_disclaimer,
+            u.name AS author_name, u.slug AS author_slug, m.key AS media_key, m.width AS media_w, m.height AS media_h,
+            '/' || c.slug || '/' || p.slug AS alt_path
+       FROM post_translations t
+       JOIN posts p ON p.id = t.post_id
+       JOIN categories c ON c.id = p.category_id AND c.active = 1
+       JOIN users u ON u.id = p.author_id
+       LEFT JOIN media m ON m.id = p.featured_media_id
+      WHERE t.lang = 'en' AND t.enabled = 1 AND t.slug = ? AND (CASE WHEN c.slug_en != '' THEN c.slug_en ELSE c.slug END) = ?
+        AND t.title != '' AND t.content_html != '' AND ${PUBLIC}`,
+  ).bind(slug, cat, new Date().toISOString()).first<Row>();
+}
+
+const TEXT = {
+  id: { home: 'Beranda', by: 'Oleh', published: 'Terbit', other: 'Read in English', share: 'WhatsApp' },
+  en: { home: 'Home', by: 'By', published: 'Published', other: 'Baca dalam Bahasa Indonesia', share: 'WhatsApp' },
+};
+
+async function renderArticle(env: Env, lang: Lang, p: Row): Promise<Response> {
   const site = env.SITE_URL.replace(/\/$/, '');
   const name = await siteName(env);
   const e = escapeHtml;
-  const url = `${site}/${p.cat_slug}/${p.slug}`;
+  const tx = TEXT[lang];
+  const prefix = lang === 'en' ? '/en' : '';
+  const home = lang === 'en' ? '/en' : '/';
+  const authorPath = lang === 'en' ? `/en/author/${p.author_slug}` : `/penulis/${p.author_slug}`;
+  const url = `${site}${prefix}/${p.cat_slug}/${p.slug}`;
+  const canonical = (lang === 'id' && safeHttpUrl(p.canonical_url, { httpsOnly: true })) || url;
   const desc = p.meta_description || p.excerpt;
-  const body = renderArticleBody(p.content_html, { mediaBase: env.MEDIA_BASE_URL });
+  const body = renderArticleBody(p.content_html, { mediaBase: env.MEDIA_BASE_URL, lang });
   const img = p.media_key
-    ? `<figure class="article__figure"><img src="${mediaUrl(env.MEDIA_BASE_URL, p.media_key, 800)}" srcset="${mediaSrcset(env.MEDIA_BASE_URL, p.media_key, [400, 800, 1600])}" sizes="(max-width: 760px) 100vw, 720px" width="${p.media_w}" height="${p.media_h}" alt="${e(p.featured_alt)}" fetchpriority="high">${p.featured_credit ? `<figcaption>${e(p.featured_credit)}</figcaption>` : ''}</figure>`
+    ? `<figure class="article__figure"><img src="${mediaUrl(env.MEDIA_BASE_URL, p.media_key, 800)}" srcset="${mediaSrcset(env.MEDIA_BASE_URL, p.media_key, [400, 800, 1600])}" sizes="(max-width: 760px) 100vw, 720px" width="${Number(p.media_w) || 1600}" height="${Number(p.media_h) || 900}" alt="${e(p.featured_alt)}" fetchpriority="high">${p.featured_credit ? `<figcaption>${e(p.featured_credit)}</figcaption>` : ''}</figure>`
     : '';
   const ogImage = p.media_key ? mediaUrl(env.MEDIA_BASE_URL, p.media_key, 1600) : `${site}/og/default.png`;
   const updated = p.updated_at || p.published_at;
@@ -79,42 +135,49 @@ async function renderArticle(env: Env, cat: string, slug: string): Promise<Respo
     headline: p.title.slice(0, 110),
     datePublished: p.published_at,
     dateModified: updated,
+    inLanguage: lang === 'en' ? 'en-US' : 'id-ID',
     image: [ogImage],
-    author: [{ '@type': 'Person', name: p.author_name, url: `${site}/penulis/${p.author_slug}` }],
+    author: [{ '@type': 'Person', name: p.author_name, url: `${site}${authorPath}` }],
     publisher: { '@type': 'Organization', name },
     mainEntityOfPage: url,
   };
+  const other = lang === 'en' ? 'id' : 'en';
+  const alt = p.alt_path
+    ? `<link rel="alternate" hreflang="${lang}" href="${e(url)}"><link rel="alternate" hreflang="${other}" href="${e(site + p.alt_path)}">` +
+      `<link rel="alternate" hreflang="x-default" href="${e(lang === 'id' ? url : site + p.alt_path)}">`
+    : '';
 
   const html = `<!doctype html>
-<html lang="id"><head>
+<html lang="${lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${e(p.meta_title || p.title)} | ${e(name)}</title>
 <meta name="description" content="${e(desc)}">
-<link rel="canonical" href="${e(p.canonical_url || url)}">
+<link rel="canonical" href="${e(canonical)}">${alt}
 <meta name="robots" content="${p.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
 <meta property="og:type" content="article"><meta property="og:title" content="${e(p.title)}">
-<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${e(ogImage)}">
+<meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(url)}"><meta property="og:image" content="${e(ogImage)}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles/site.css">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<script type="application/ld+json">${jsonForScript(ld)}</script>
 ${body.includes('data-embed-provider') ? '<script defer src="/scripts/site.js"></script>' : ''}
 </head><body>
-<header class="masthead"><div class="wrap masthead__bar"><a href="/" class="logo"><span class="logo__word">${e(name)}</span><span class="logo__dot"></span></a></div></header>
+<header class="masthead"><div class="wrap masthead__bar"><a href="${home}" class="logo"><span class="logo__word">${e(name)}</span><span class="logo__dot"></span></a></div></header>
 <main class="wrap"><article class="article">
-<nav class="breadcrumb"><ol><li><a href="/">Beranda</a></li><li><a href="/${p.cat_slug}">${e(p.cat_name)}</a></li></ol></nav>
-<a class="kicker kicker--chip" href="/${p.cat_slug}">${e(p.cat_name)}</a>
+<nav class="breadcrumb"><ol><li><a href="${home}">${tx.home}</a></li><li><a href="${prefix}/${p.cat_slug}">${e(p.cat_name)}</a></li></ol></nav>
+<a class="kicker kicker--chip" href="${prefix}/${p.cat_slug}">${e(p.cat_name)}</a>
 <h1 class="article__title">${e(p.title)}</h1>
 ${p.excerpt ? `<p class="article__lead">${e(p.excerpt)}</p>` : ''}
-<div class="article__meta"><span>Oleh <a href="/penulis/${p.author_slug}">${e(p.author_name)}</a></span>
-<span>Terbit <time datetime="${p.published_at}">${formatDateId(p.published_at)}</time></span></div>
-<div class="share"><a class="share__btn share__btn--wa" href="https://wa.me/?text=${encodeURIComponent(p.title + ' ' + url + '?utm_source=whatsapp&utm_medium=social')}" target="_blank" rel="noopener nofollow">WhatsApp</a></div>
+<div class="article__meta"><span>${tx.by} <a href="${authorPath}">${e(p.author_name)}</a></span>
+<span>${tx.published} <time datetime="${e(p.published_at)}">${formatDate(p.published_at, lang)}</time></span></div>
+<div class="share"><a class="share__btn share__btn--wa" href="https://wa.me/?text=${encodeURIComponent(p.title + ' ' + url + '?utm_source=whatsapp&utm_medium=social')}" target="_blank" rel="noopener nofollow">${tx.share}</a></div>
+${p.alt_path ? `<p class="lang-note"><a href="${e(p.alt_path)}" hreflang="${other}" lang="${other}">${tx.other} →</a></p>` : ''}
 ${img}
 <div class="article__body prose">${body}</div>
 ${p.cat_disclaimer ? `<p class="disclaimer">${e(p.cat_disclaimer)}</p>` : ''}
 </article></main>
-<footer class="footer"><div class="wrap footer__legal"><a href="/">${e(name)}</a></div></footer>
+<footer class="footer"><div class="wrap footer__legal"><a href="${home}">${e(name)}</a></div></footer>
 </body></html>`;
 
   return new Response(html, {
@@ -136,36 +199,50 @@ async function notFound(req: Request, env: Env, ctx: ExecutionContext, path: str
       ).bind(path).run().catch(() => {}),
     );
   }
-  const page = await env.ASSETS.fetch(new Request(new URL('/404', req.url)));
+  const page = await env.ASSETS.fetch(new Request(new URL(path.startsWith('/en/') ? '/en/404' : '/404', req.url)));
   return new Response(page.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });
+}
+
+/** Redirect targets from D1 are re-checked here: a site path (never "//host") or an absolute http(s) URL. */
+function redirectTarget(to: string, url: URL): string | null {
+  if (/^https?:/i.test(to)) return safeHttpUrl(to) || null;
+  if (/^\/(?![/\\])[^\s\\]*$/.test(to)) return url.origin + to + url.search;
+  return null;
 }
 
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     const url = new URL(req.url);
-    if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }));
+    }
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    if (path.length > 1000) return secure(new Response('URI too long', { status: 414 }));
 
+    // Fallback pages AND 404s are cached for 60 s at the edge, so bots probing random URLs cannot turn every
+    // request into D1 reads. Query strings are ignored for the cache key (?utm_... must not bypass it).
     const cache = caches.default;
     const cacheKey = new Request(url.origin + path, { method: 'GET' });
     const cached = await cache.match(cacheKey);
     if (cached) return cached;
 
-    const m = path.match(ARTICLE_RE);
-    if (m && m[1] !== 'tag' && m[1] !== 'penulis') {
-      const res = await renderArticle(env, m[1], m[2]);
-      if (res) {
-        ctx.waitUntil(cache.put(cacheKey, res.clone()));
-        return res;
-      }
+    const en = path.match(ARTICLE_EN_RE);
+    const id = en ? null : path.match(ARTICLE_RE);
+    let row: Row | null = null;
+    if (en && en[1] !== 'author') row = await findEn(env, en[1], en[2]);
+    else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en') row = await findId(env, id[1], id[2]);
+    if (row) {
+      const res = secure(await renderArticle(env, en ? 'en' : 'id', row));
+      ctx.waitUntil(cache.put(cacheKey, res.clone()));
+      return res;
     }
 
     const r = await env.DB.prepare('SELECT to_path, status_code FROM redirects WHERE from_path = ?').bind(path).first<{ to_path: string; status_code: number }>();
-    if (r) {
-      const target = r.to_path.startsWith('http') ? r.to_path : url.origin + r.to_path + url.search;
-      return Response.redirect(target, r.status_code === 302 ? 302 : 301);
-    }
+    const target = r ? redirectTarget(r.to_path, url) : null;
+    if (r && target) return secure(Response.redirect(target, r.status_code === 302 ? 302 : 301));
 
-    return notFound(req, env, ctx, path);
+    const res = secure(await notFound(req, env, ctx, path));
+    ctx.waitUntil(cache.put(cacheKey, res.clone()));
+    return res;
   },
 } satisfies ExportedHandler<Env>;

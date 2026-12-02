@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { isValidSlug, slugify, type Role } from '@gameriz/shared';
+import { isValidSlug, safeHttpUrl, slugify, type Role } from '@gameriz/shared';
 import type { AppEnv } from '../env';
 import { requireRole } from '../auth';
 import { triggerBuild } from '../build';
 import { addRedirect, uniqueSlug } from '../db';
+import { cleanText } from '../sanitize';
 
 // Users (CMS-6), redirects + 404 log (CMS-10), and build jobs.
 const admin = new Hono<AppEnv>();
@@ -12,10 +13,12 @@ const admin = new Hono<AppEnv>();
 // ----- users. Everyone can list authors (for the byline picker); only admins manage.
 
 admin.get('/users', async (c) => {
+  const me = c.get('user');
   const { results } = await c.env.DB.prepare(
-    'SELECT id, email, name, slug, role, bio, expertise, avatar_url, social_json, active, created_at FROM users ORDER BY name',
-  ).all();
-  return c.json(results);
+    'SELECT id, email, name, slug, role, bio, expertise, bio_en, expertise_en, avatar_url, social_json, active, created_at FROM users ORDER BY name',
+  ).all<Record<string, unknown>>();
+  // Email addresses are login identities: only admins see everyone's; other roles see only their own.
+  return c.json(me.role === 'admin' ? results : results.map((u) => (u.id === me.id ? u : { ...u, email: '' })));
 });
 
 interface UserBody {
@@ -25,26 +28,44 @@ interface UserBody {
   role: Role;
   bio: string;
   expertise: string;
+  bio_en: string;
+  expertise_en: string;
   avatar_url: string;
   social: Record<string, string>;
   active: boolean;
 }
 
+const SOCIAL_KEYS = ['instagram', 'x', 'linkedin', 'tiktok', 'youtube', 'facebook', 'website'];
+
 function userArgs(b: UserBody) {
   if (!['admin', 'editor', 'writer'].includes(b.role)) throw new HTTPException(400, { message: 'Peran tidak valid.' });
-  if (!b.name?.trim()) throw new HTTPException(400, { message: 'Nama wajib diisi.' });
-  return [b.name.trim(), b.role, b.bio ?? '', b.expertise ?? '', b.avatar_url ?? '', JSON.stringify(b.social ?? {}), b.active === false ? 0 : 1];
+  const name = cleanText(b.name, 100);
+  if (!name) throw new HTTPException(400, { message: 'Nama wajib diisi.' });
+  const avatar = String(b.avatar_url ?? '').trim();
+  const avatarUrl = avatar ? safeHttpUrl(avatar, { httpsOnly: true }) : '';
+  if (avatar && !avatarUrl) throw new HTTPException(400, { message: 'URL foto profil harus diawali https://.' });
+  const social: Record<string, string> = {};
+  for (const [k, v] of Object.entries(b.social ?? {})) {
+    if (!SOCIAL_KEYS.includes(k) || !String(v ?? '').trim()) continue;
+    const url = safeHttpUrl(v, { httpsOnly: true });
+    if (!url) throw new HTTPException(400, { message: `Tautan ${k} harus URL lengkap https://.` });
+    social[k] = url;
+  }
+  return [
+    name, b.role, cleanText(b.bio, 2000), cleanText(b.expertise, 200), cleanText(b.bio_en, 2000), cleanText(b.expertise_en, 200),
+    avatarUrl, JSON.stringify(social), b.active === false ? 0 : 1,
+  ] as const;
 }
 
 admin.post('/users', requireRole('admin'), async (c) => {
   const b = await c.req.json<UserBody>();
-  const email = (b.email ?? '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HTTPException(400, { message: 'Email tidak valid.' });
-  const slug = await uniqueSlug(c.env, 'users', slugify(b.slug || b.name || email.split('@')[0]));
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HTTPException(400, { message: 'Email tidak valid.' });
+  const slug = await uniqueSlug(c.env, 'users', slugify(b.slug || b.name || email.split('@')[0]) || 'penulis');
   const [name, ...rest] = userArgs(b);
   try {
     const row = await c.env.DB.prepare(
-      'INSERT INTO users (email, name, slug, role, bio, expertise, avatar_url, social_json, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+      'INSERT INTO users (email, name, slug, role, bio, expertise, bio_en, expertise_en, avatar_url, social_json, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
     ).bind(email, name, slug, ...rest).first<{ id: number }>();
     return c.json({ id: row!.id }, 201);
   } catch {
@@ -67,14 +88,18 @@ admin.put('/users/:id{[0-9]+}', async (c) => {
   if (me.id === id && me.role === 'admin' && b.role !== 'admin') {
     throw new HTTPException(400, { message: 'Anda tidak bisa menurunkan peran akun sendiri.' });
   }
-  let slug = slugify(b.slug || b.name);
+  if (me.id === id && b.active === false) throw new HTTPException(400, { message: 'Anda tidak bisa menonaktifkan akun sendiri.' });
+  let slug = slugify(b.slug || b.name || '');
   if (!isValidSlug(slug)) throw new HTTPException(400, { message: 'Slug tidak valid.' });
   if (slug !== old.slug) slug = await uniqueSlug(c.env, 'users', slug, id);
   const [name, ...rest] = userArgs(b);
   await c.env.DB.prepare(
-    'UPDATE users SET name=?, slug=?, role=?, bio=?, expertise=?, avatar_url=?, social_json=?, active=? WHERE id=?',
+    'UPDATE users SET name=?, slug=?, role=?, bio=?, expertise=?, bio_en=?, expertise_en=?, avatar_url=?, social_json=?, active=? WHERE id=?',
   ).bind(name, slug, ...rest, id).run();
-  if (slug !== old.slug) await addRedirect(c.env, `/penulis/${old.slug}`, `/penulis/${slug}`);
+  if (slug !== old.slug) {
+    await addRedirect(c.env, `/penulis/${old.slug}`, `/penulis/${slug}`);
+    await addRedirect(c.env, `/en/author/${old.slug}`, `/en/author/${slug}`);
+  }
   c.executionCtx.waitUntil(triggerBuild(c.env, `profil penulis ${slug} diubah`));
   return c.json({ ok: true });
 });
@@ -86,16 +111,32 @@ admin.get('/redirects', requireRole('editor'), async (c) => {
   return c.json(results);
 });
 
+// A site path: one leading "/" (never "//host" or "/\host", which browsers treat as another site), no spaces or quotes.
+const PATH_RE = /^\/(?![/\\])[^\s<>"'`\\]*$/;
+
 function cleanPath(p: string): string {
   const s = String(p ?? '').trim();
-  if (!s.startsWith('/') || /\s/.test(s)) throw new HTTPException(400, { message: `Path "${s}" harus diawali "/" dan tanpa spasi.` });
+  if (s.length > 500 || !PATH_RE.test(s)) {
+    throw new HTTPException(400, { message: `Path "${s.slice(0, 100)}" harus diawali satu "/" dan tanpa spasi.` });
+  }
   return s.length > 1 ? s.replace(/\/$/, '') : s;
+}
+
+/** Redirect target: a site path or a full http(s) URL. */
+function cleanTarget(p: string): string {
+  const s = String(p ?? '').trim();
+  if (/^https?:/i.test(s)) {
+    const url = safeHttpUrl(s);
+    if (!url) throw new HTTPException(400, { message: 'URL tujuan tidak valid.' });
+    return url;
+  }
+  return cleanPath(s);
 }
 
 admin.post('/redirects', requireRole('editor'), async (c) => {
   const b = await c.req.json<{ from_path: string; to_path: string }>();
   const from = cleanPath(b.from_path);
-  const to = b.to_path.startsWith('http') ? b.to_path.trim() : cleanPath(b.to_path);
+  const to = cleanTarget(b.to_path);
   await addRedirect(c.env, from, to);
   await c.env.DB.prepare('DELETE FROM not_found_log WHERE path = ?').bind(from).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, 'redirect ditambah'));

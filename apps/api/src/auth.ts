@@ -11,8 +11,15 @@ import type { AppEnv, CurrentUser, Env } from './env';
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 let jwksDomain = '';
 
+/** `wrangler dev` on this machine. DEV_USER_EMAIL is ignored anywhere else, even if it is set by mistake. */
+export function isLocalDev(req: Request, env: Env): boolean {
+  if (!env.DEV_USER_EMAIL) return false;
+  const host = new URL(req.url).hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
 async function emailFromAccess(req: Request, env: Env): Promise<string> {
-  if (env.DEV_USER_EMAIL) return env.DEV_USER_EMAIL;
+  if (isLocalDev(req, env)) return env.DEV_USER_EMAIL!;
   const token = req.headers.get('Cf-Access-Jwt-Assertion');
   if (!token) throw new HTTPException(401, { message: 'Belum login (Cloudflare Access).' });
   if (!jwks || jwksDomain !== env.ACCESS_TEAM_DOMAIN) {
@@ -23,9 +30,12 @@ async function emailFromAccess(req: Request, env: Env): Promise<string> {
     const { payload } = await jwtVerify(token, jwks, {
       issuer: `https://${env.ACCESS_TEAM_DOMAIN}`,
       audience: env.ACCESS_AUD,
+      algorithms: ['RS256'],
+      clockTolerance: 30,
+      requiredClaims: ['exp', 'iat'],
     });
-    const email = typeof payload.email === 'string' ? payload.email : '';
-    if (!email) throw new Error('no email');
+    const email = typeof payload.email === 'string' ? payload.email.trim() : '';
+    if (!email || email.length > 254 || !email.includes('@')) throw new Error('no email');
     return email;
   } catch {
     throw new HTTPException(401, { message: 'Token Cloudflare Access tidak valid.' });

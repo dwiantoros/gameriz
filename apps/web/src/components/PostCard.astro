@@ -1,5 +1,5 @@
 ---
-import { formatDateId } from '@gameriz/shared';
+import { formatDate } from '@gameriz/shared';
 import type { Post } from '../lib/data';
 
 // lead    : big image with the headline over it (front-page lead story)
@@ -51,7 +51,7 @@ const sizes =
     {showExcerpt && post.excerpt && <p class="card__excerpt">{post.excerpt}</p>}
     <p class="card__meta">
       {(variant === 'lead' || variant === 'overlay') && <span>{post.author.name}</span>}
-      <time datetime={post.publishedAt}>{formatDateId(post.publishedAt, false)}</time>
+      <time datetime={post.publishedAt}>{formatDate(post.publishedAt, post.lang, false)}</time>
     </p>
   </div>
 </article>

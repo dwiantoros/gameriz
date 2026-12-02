@@ -8,13 +8,14 @@ import { xmlResponse } from '../lib/feeds';
 export const GET: APIRoute = () => {
   const d = getData();
   const cutoff = new Date(new Date(d.generatedAt).getTime() - 2 * 24 * 3600 * 1000).toISOString();
-  const posts = d.posts.filter((p) => !p.noindex && p.publishedAt >= cutoff).slice(0, 1000);
+  // Both editions: each article carries its own language (Google News reads it per URL).
+  const posts = [...d.posts, ...getData('en').posts].filter((p) => !p.noindex && p.publishedAt >= cutoff).slice(0, 1000);
   const name = escapeHtml(d.settings.site.name);
   return xmlResponse(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
 ${posts
   .map(
-    (p) => `<url><loc>${p.absUrl}</loc><news:news><news:publication><news:name>${name}</news:name><news:language>id</news:language></news:publication><news:publication_date>${p.publishedAt}</news:publication_date><news:title>${escapeHtml(p.title)}</news:title></news:news></url>`,
+    (p) => `<url><loc>${p.absUrl}</loc><news:news><news:publication><news:name>${name}</news:name><news:language>${p.lang}</news:language></news:publication><news:publication_date>${p.publishedAt}</news:publication_date><news:title>${escapeHtml(p.title)}</news:title></news:news></url>`,
   )
   .join('\n')}
 </urlset>`);

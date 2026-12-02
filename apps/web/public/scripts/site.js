@@ -40,13 +40,27 @@
     var box = btn.closest('.embed');
     var provider = box.getAttribute('data-embed-provider');
     if (provider === 'youtube') {
-      var id = box.getAttribute('data-embed-id');
-      box.innerHTML =
-        '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1" title="Video YouTube" ' +
-        'allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+      var id = box.getAttribute('data-embed-id') || '';
+      if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+      var frame = document.createElement('iframe');
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1';
+      frame.title = document.documentElement.lang === 'en' ? 'YouTube video' : 'Video YouTube';
+      frame.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      box.innerHTML = '';
+      box.appendChild(frame);
       return;
     }
-    var url = box.getAttribute('data-embed-url');
+    var url = box.getAttribute('data-embed-url') || '';
+    // Only the provider's own https pages (the build already checks this; this is a second line of defense).
+    var host = '';
+    try {
+      var u = new URL(url);
+      host = u.protocol === 'https:' ? u.hostname : '';
+    } catch (e) {}
+    var domain = provider === 'tiktok' ? 'tiktok.com' : provider === 'instagram' ? 'instagram.com' : '';
+    if (!domain || !(host === domain || host.slice(-domain.length - 1) === '.' + domain)) return;
     var bq = document.createElement('blockquote');
     var s = document.createElement('script');
     s.async = true;

@@ -27,7 +27,7 @@ interface Status {
 
 interface Job {
   id: number;
-  mode: Mode;
+  mode: Mode | 'translate';
   input: string;
   status: string;
   post_id: number | null;
@@ -273,7 +273,7 @@ export function AiWriter() {
           {jobs.map((j) => (
             <tr key={j.id}>
               <td className="muted small">{fmtDate(j.created_at)}</td>
-              <td className="small">{j.mode === 'url' ? '🔗 ' : '🔑 '}{j.input}</td>
+              <td className="small">{j.mode === 'url' ? '🔗 ' : j.mode === 'translate' ? '🌐 Terjemah ' : '🔑 '}{j.input}</td>
               <td className="small">{j.user_name}</td>
               <td>
                 <span className={`badge ${j.status === 'done' ? 'published' : j.status}`}>{j.status === 'done' ? 'selesai' : j.status === 'failed' ? 'gagal' : 'berjalan'}</span>

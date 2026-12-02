@@ -153,6 +153,11 @@ button.link.danger { color: var(--danger); }
 .pill--failed, .badge.failed { background: #fee2e2; color: #991b1b; }
 .pill--skipped { background: #f3f4f6; color: #6b7280; }
 .pill--ai { background: #ede9fe; color: var(--violet); margin-left: 6px; font-size: 0.68rem; padding: 1px 6px; }
+.pill--en { background: #e0f2fe; color: #075985; margin-left: 6px; font-size: 0.68rem; padding: 1px 6px; }
+.en-box { border-left: 4px solid #0ea5e9; }
+.en-box .en-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.en-box .en-head h3 { margin: 0; }
+.en-box .en-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 
 /* skeletons */
 .sk { background: linear-gradient(90deg, #eceef2 25%, #f5f6f8 50%, #eceef2 75%); background-size: 200% 100%; animation: sk 1.2s infinite linear; border-radius: var(--r); border: 0 !important; box-shadow: none !important; }

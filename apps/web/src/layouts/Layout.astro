@@ -1,5 +1,6 @@
 ---
-import { getData, isPreviewHost, organizationLd, type PageAds } from '../lib/data';
+import { LANG_TAG, OG_LOCALE, jsonForScript } from '@gameriz/shared';
+import { getData, isPreviewHost, langOf, organizationLd, type PageAds } from '../lib/data';
 import Ad from '../components/Ad.astro';
 
 interface Props {
@@ -20,14 +21,21 @@ interface Props {
   rss?: { title: string; href: string };
   /** Show the "Terkini" headline strip under the masthead. */
   ticker?: boolean;
+  /**
+   * The same page in each language (site paths). Only real equivalents belong here: they become hreflang links.
+   * The language switch falls back to the other edition's home page when the other language is missing.
+   */
+  alternates?: { id?: string | null; en?: string | null };
 }
 
-const d = getData();
+const lang = langOf(Astro.url);
+const d = getData(lang);
+const t = d.t;
 const s = d.settings;
 const p = Astro.props;
 const siteUrl = s.site.url.replace(/\/$/, '');
-const canonical = p.canonical ?? siteUrl + (p.path === '/' ? '/' : p.path);
-const fullTitle = p.path === '/' ? `${s.site.name} — ${s.site.tagline}` : `${p.title} | ${s.site.name}`;
+const canonical = p.canonical ?? siteUrl + p.path;
+const fullTitle = p.path === d.paths.home ? `${s.site.name} — ${s.site.tagline}` : `${p.title} | ${s.site.name}`;
 const description = (p.description || s.site.description).slice(0, 300);
 const ogImage = p.ogImage ?? `${siteUrl}/og/default.png`;
 const ads = p.ads;
@@ -40,22 +48,27 @@ const websiteLd = {
   url: `${siteUrl}/`,
   name: s.site.name,
   description: s.site.description,
-  inLanguage: 'id-ID',
+  inLanguage: ['id-ID', 'en-US'],
   publisher: { '@id': `${siteUrl}/#organization` },
 };
 const jsonLd = { '@context': 'https://schema.org', '@graph': [organizationLd(d), websiteLd, ...(p.jsonLd ?? [])] };
 // Instant navigation: the browser prefetches same-site pages when the reader hovers or presses a link.
 // Prefetch only (not prerender), so ads and analytics never fire for pages the reader does not open.
-const speculation = { prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/cari', '/*.xml', '/*.txt'] } }] }, eagerness: 'moderate' }] };
+const speculation = { prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/cari', '/en/search', '/*.xml', '/*.txt'] } }] }, eagerness: 'moderate' }] };
 const socials = Object.entries(s.social).filter(([, v]) => v);
 const needsScript = p.needsScript || !!ads?.script;
 const current = Astro.url.pathname;
 const latest = d.posts.slice(0, 6);
 const shortTime = (iso: string) =>
-  new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+  new Intl.DateTimeFormat(LANG_TAG[lang], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date(iso));
+// hreflang: this page plus its real translation. x-default points at the Indonesian original.
+const alt = { [lang]: p.path, ...(p.alternates ?? {}) } as { id?: string | null; en?: string | null };
+const hreflang = (['id', 'en'] as const).filter((l) => alt[l]).map((l) => ({ lang: l, href: siteUrl + alt[l] }));
+const other = lang === 'id' ? 'en' : 'id';
+const switchHref = alt[other] ?? getData(other).paths.home;
 ---
 <!doctype html>
-<html lang="id">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,7 +79,9 @@ const shortTime = (iso: string) =>
     {s.seo.google_site_verification && <meta name="google-site-verification" content={s.seo.google_site_verification} />}
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="alternate" type="application/rss+xml" title={s.site.name} href="/rss.xml" />
+    {hreflang.length > 1 && hreflang.map((h) => <link rel="alternate" hreflang={h.lang} href={h.href} />)}
+    {hreflang.length > 1 && alt.id && <link rel="alternate" hreflang="x-default" href={siteUrl + alt.id} />}
+    <link rel="alternate" type="application/rss+xml" title={s.site.name} href={d.paths.rss} />
     <link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt" />
     {p.rss && <link rel="alternate" type="application/rss+xml" title={p.rss.title} href={p.rss.href} />}
     <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
@@ -74,7 +89,8 @@ const shortTime = (iso: string) =>
     {p.preloadImage && <link rel="preload" as="image" href={p.preloadImage.src} imagesrcset={p.preloadImage.srcset} imagesizes="(max-width: 760px) 100vw, 760px" fetchpriority="high" />}
 
     <meta property="og:site_name" content={s.site.name} />
-    <meta property="og:locale" content={s.site.locale} />
+    <meta property="og:locale" content={OG_LOCALE[lang]} />
+    {hreflang.length > 1 && <meta property="og:locale:alternate" content={OG_LOCALE[other]} />}
     <meta property="og:type" content={p.ogType ?? 'website'} />
     <meta property="og:title" content={p.title} />
     <meta property="og:description" content={description} />
@@ -92,8 +108,8 @@ const shortTime = (iso: string) =>
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    <script type="speculationrules" set:html={JSON.stringify(speculation)} />
+    <script type="application/ld+json" set:html={jsonForScript(jsonLd)} />
+    <script type="speculationrules" set:html={jsonForScript(speculation)} />
     {ads?.script && <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin />}
     {ads?.script && <link rel="preconnect" href="https://googleads.g.doubleclick.net" crossorigin />}
     {ads?.script && <link rel="preconnect" href="https://tpc.googlesyndication.com" crossorigin />}
@@ -103,32 +119,33 @@ const shortTime = (iso: string) =>
     {needsScript && <script defer src="/scripts/site.js" />}
   </head>
   <body>
-    <a class="skip" href="#isi">Langsung ke isi</a>
+    <a class="skip" href="#isi">{t.skip}</a>
     <header class="masthead">
       <div class="wrap masthead__bar">
-        <a href="/" class="logo" aria-label={`${s.site.name}, ke beranda`}>
+        <a href={d.paths.home} class="logo" aria-label={t.homeOf(s.site.name)}>
           {s.site.logo_url ? (
             <img src={s.site.logo_url} alt={s.site.name} height="30" width="140" />
           ) : (
             <><span class="logo__word">{s.site.name}</span><span class="logo__dot" aria-hidden="true"></span></>
           )}
         </a>
-        <nav class="channels" aria-label="Kanal">
+        <nav class="channels" aria-label={t.sections}>
           {headerMenu.map((m) => (
-            <a href={m.url} style={`--c:${m.color}`} aria-current={m.url !== '/' && (current === m.url || current.startsWith(m.url + '/')) ? 'page' : undefined}>
+            <a href={m.url} style={`--c:${m.color}`} aria-current={m.url !== d.paths.home && (current === m.url || current.startsWith(m.url + '/')) ? 'page' : undefined}>
               {m.label}
             </a>
           ))}
         </nav>
-        <a href="/cari" class="masthead__search" aria-label="Cari artikel">
+        <a href={switchHref} class="masthead__lang" hreflang={other} lang={other} title={t.switchToLabel}>{other.toUpperCase()}</a>
+        <a href={d.paths.search} class="masthead__search" aria-label={t.search}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z" /></svg>
         </a>
       </div>
     </header>
     {p.ticker && latest.length > 0 && (
-      <div class="ticker" aria-label="Berita terkini">
+      <div class="ticker" aria-label={t.latestNews}>
         <div class="wrap ticker__inner">
-          <span class="ticker__label">Terkini</span>
+          <span class="ticker__label">{t.latest}</span>
           <ul class="ticker__list">
             {latest.map((t) => (
               <li><time datetime={t.publishedAt}>{shortTime(t.publishedAt)}</time><a href={t.url}>{t.title}</a></li>
@@ -146,27 +163,28 @@ const shortTime = (iso: string) =>
     <footer class="footer">
       <div class="wrap footer__grid">
         <div class="footer__brand">
-          <a href="/" class="logo"><span class="logo__word">{s.site.name}</span><span class="logo__dot" aria-hidden="true"></span></a>
+          <a href={d.paths.home} class="logo"><span class="logo__word">{s.site.name}</span><span class="logo__dot" aria-hidden="true"></span></a>
           <p>{s.site.tagline}</p>
           {socials.length > 0 && (
             <p class="footer__social">{socials.map(([k, v]) => <a href={v} rel="noopener me" target="_blank">{k.replace('_', ' ')}</a>)}</p>
           )}
         </div>
-        <nav aria-label="Kanal" class="footer__col">
-          <h2>Kanal</h2>
+        <nav aria-label={t.sections} class="footer__col">
+          <h2>{t.sections}</h2>
           {d.categories.map((c) => <a href={c.url}>{c.name}</a>)}
         </nav>
-        <nav aria-label="Tentang kami" class="footer__col">
+        <nav aria-label={t.aboutUs} class="footer__col">
           <h2>{s.site.name}</h2>
           {footerPages.map((pg) => <a href={pg.url}>{pg.title}</a>)}
           {d.menus.footer.map((m) => <a href={m.url}>{m.label}</a>)}
-          <a href="/rss.xml">RSS</a>
+          <a href={d.paths.rss}>RSS</a>
+          <a href={switchHref} hreflang={other} lang={other}>{t.switchToLabel}</a>
         </nav>
       </div>
-      <div class="wrap footer__legal">© {new Date().getFullYear()} {s.site.organization_name || s.site.name}. Seluruh hak cipta dilindungi.</div>
+      <div class="wrap footer__legal">© {new Date().getFullYear()} {s.site.organization_name || s.site.name}. {t.rights}</div>
     </footer>
     {s.seo.cf_analytics_token && (
-      <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: s.seo.cf_analytics_token })} />
+      <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={jsonForScript({ token: s.seo.cf_analytics_token })} />
     )}
   </body>
 </html>

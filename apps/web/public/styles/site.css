@@ -73,7 +73,7 @@ button { font: inherit; }
 /* ---------- masthead ---------- */
 .masthead { background: var(--surface); color: var(--text); position: sticky; top: 0; z-index: 10; box-shadow: 0 1px 0 var(--line); }
 .masthead::after { content: ''; display: block; height: 4px; background: linear-gradient(90deg, var(--volt) 0 62%, #e5251b 62% 70%, #7c3aed 70% 78%, #0a7cff 78% 86%, #0f9d58 86% 93%, #d97706 93%); }
-.masthead__bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 24px; min-height: 56px; }
+.masthead__bar { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px 24px; min-height: 56px; }
 .logo { display: inline-flex; align-items: baseline; gap: 4px; color: var(--ink); }
 .logo__word { font-family: var(--display); font-weight: 700; font-size: 2rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; font-style: italic; }
 .logo__dot { width: 11px; height: 11px; background: var(--volt); outline: 2px solid var(--ink); transform: skewX(-14deg); }
@@ -87,8 +87,16 @@ button { font: inherit; }
 .channels a::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; background: var(--c); transform: scaleX(0) skewX(-14deg); transition: transform 0.15s; transform-origin: left; }
 .channels a:hover, .channels a[aria-current='page'] { color: var(--ink); }
 .channels a:hover::after, .channels a[aria-current='page']::after { transform: scaleX(1) skewX(-14deg); }
-.masthead__search { color: var(--ink); background: var(--volt); border-radius: var(--r); width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; grid-column: 3; grid-row: 1; justify-self: end; }
+.masthead__search { color: var(--ink); background: var(--volt); border-radius: var(--r); width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; grid-column: 4; grid-row: 1; justify-self: end; }
 .masthead__search:hover { background: var(--ink); color: var(--volt); }
+.masthead__lang {
+  grid-column: 3; grid-row: 1; justify-self: end; height: 38px; min-width: 38px; padding: 0 8px; display: inline-flex; align-items: center;
+  justify-content: center; border: 2px solid var(--ink); border-radius: var(--r); color: var(--ink); font-family: var(--display);
+  font-weight: 700; font-size: 1rem; letter-spacing: 0.06em;
+}
+.masthead__lang:hover { background: var(--ink); color: var(--volt); }
+.lang-note { font-size: 0.9rem; color: var(--muted, #5b6070); border-left: 3px solid var(--volt); padding: 4px 0 4px 10px; margin: 12px 0; }
+.lang-note a { text-decoration: underline; }
 @media (min-width: 900px) {
   .masthead__bar { min-height: 64px; }
   .channels { grid-column: 2; grid-row: 1; margin: 0; padding: 0; justify-content: flex-start; }

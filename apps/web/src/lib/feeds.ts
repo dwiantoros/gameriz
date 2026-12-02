@@ -29,7 +29,7 @@ ${p.image ? `<enclosure url="${x(p.image.large)}" type="image/webp" length="0"/>
 <title>${x(opts.title)}</title>
 <link>${opts.link}</link>
 <description>${x(opts.description)}</description>
-<language>id</language>
+<language>${d.lang}</language>
 <lastBuildDate>${new Date(d.generatedAt).toUTCString()}</lastBuildDate>
 <atom:link href="${absolute(d, opts.selfPath)}" rel="self" type="application/rss+xml"/>
 ${items}
@@ -37,18 +37,30 @@ ${items}
 </rss>`;
 }
 
-export function urlset(entries: { loc: string; lastmod?: string; image?: string }[]): string {
+export interface UrlEntry {
+  loc: string;
+  lastmod?: string;
+  image?: string;
+  /** Language versions of this URL (including itself), written as xhtml:link hreflang. */
+  alternates?: { lang: string; href: string }[];
+}
+
+export function urlset(entries: UrlEntry[]): string {
+  const row = (e: UrlEntry) =>
+    `<url><loc>${x(e.loc)}</loc>` +
+    (e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : '') +
+    (e.alternates ?? []).map((a) => `<xhtml:link rel="alternate" hreflang="${x(a.lang)}" href="${x(a.href)}"/>`).join('') +
+    (e.image ? `<image:image><image:loc>${x(e.image)}</image:loc></image:image>` : '') +
+    '</url>';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-${entries
-  .map(
-    (e) =>
-      `<url><loc>${x(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}${
-        e.image ? `<image:image><image:loc>${x(e.image)}</image:loc></image:image>` : ''
-      }</url>`,
-  )
-  .join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${entries.map(row).join('\n')}
 </urlset>`;
+}
+
+/** hreflang set for a page that exists in both editions (x-default = the Indonesian original). */
+export function pairAlternates(idHref: string, enHref: string | null | undefined) {
+  return enHref ? [{ lang: 'id', href: idHref }, { lang: 'en', href: enHref }, { lang: 'x-default', href: idHref }] : undefined;
 }
 
 /** Month key used to split the post sitemap: "2026-12". */

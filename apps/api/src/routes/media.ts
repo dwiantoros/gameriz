@@ -2,7 +2,16 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { MEDIA_WIDTHS, mediaUrl } from '@gameriz/shared';
 import type { AppEnv } from '../env';
-import { hasRole } from '../auth';
+import { hasRole, isLocalDev } from '../auth';
+
+/** Real WebP bytes ("RIFF" .... "WEBP"), not just a browser-declared MIME type. */
+async function isWebp(f: File): Promise<boolean> {
+  const head = new Uint8Array(await f.slice(0, 12).arrayBuffer());
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.slice(from, to));
+  return head.length === 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP';
+}
+
+const pageOffset = (page: string | undefined, limit: number) => (Math.min(1000, Math.max(1, Math.floor(Number(page)) || 1)) - 1) * limit;
 
 // CMS-4. Images are converted to WebP 400/800/1600 in the browser before upload
 // (see apps/admin/src/lib/image.ts), so the Worker only stores bytes and never resizes.
@@ -25,7 +34,7 @@ interface MediaRow {
 media.get('/', async (c) => {
   const { q, page } = c.req.query();
   const limit = 40;
-  const offset = (Math.max(1, Number(page) || 1) - 1) * limit;
+  const offset = pageOffset(page, limit);
   const args: unknown[] = [];
   let where = '';
   if (q) {
@@ -58,7 +67,9 @@ media.post('/', async (c) => {
   const filename = String(form.get('filename') ?? '').slice(0, 200);
   const alt = String(form.get('alt') ?? '').slice(0, 300);
   const credit = String(form.get('credit') ?? '').slice(0, 300);
-  if (!width || !height) throw new HTTPException(400, { message: 'Ukuran gambar tidak diketahui.' });
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 10000 || height > 10000) {
+    throw new HTTPException(400, { message: 'Ukuran gambar tidak diketahui.' });
+  }
 
   const files: { w: number; file: File }[] = [];
   for (const w of MEDIA_WIDTHS) {
@@ -66,6 +77,7 @@ media.post('/', async (c) => {
     if (!(f instanceof File)) throw new HTTPException(400, { message: `Varian ${w}px tidak ada.` });
     if (f.type !== 'image/webp') throw new HTTPException(400, { message: 'Gambar harus WebP (dikonversi otomatis di browser).' });
     if (f.size > MAX_BYTES) throw new HTTPException(413, { message: 'Gambar terlalu besar.' });
+    if (!(await isWebp(f))) throw new HTTPException(400, { message: 'Isi file bukan gambar WebP.' });
     files.push({ w, file: f });
   }
 
@@ -88,9 +100,15 @@ media.post('/', async (c) => {
 });
 
 media.put('/:id{[0-9]+}', async (c) => {
+  // Writers may only edit alt/credit of images they uploaded; editors and admins may edit any.
+  const user = c.get('user');
+  const id = Number(c.req.param('id'));
+  const row = await c.env.DB.prepare('SELECT uploaded_by FROM media WHERE id = ?').bind(id).first<{ uploaded_by: number | null }>();
+  if (!row) throw new HTTPException(404, { message: 'Media tidak ditemukan.' });
+  if (!hasRole(user, 'editor') && row.uploaded_by !== user.id) throw new HTTPException(403, { message: 'Hanya pengunggah atau Editor yang bisa mengubah media ini.' });
   const b = await c.req.json<{ alt?: string; credit?: string }>();
   await c.env.DB.prepare('UPDATE media SET alt = ?, credit = ? WHERE id = ?')
-    .bind((b.alt ?? '').slice(0, 300), (b.credit ?? '').slice(0, 300), Number(c.req.param('id'))).run();
+    .bind(String(b.alt ?? '').slice(0, 300), String(b.credit ?? '').slice(0, 300), id).run();
   return c.json({ ok: true });
 });
 
@@ -109,8 +127,9 @@ media.delete('/:id{[0-9]+}', async (c) => {
 // Local development only: there is no public R2 domain under `wrangler dev`, so images are streamed
 // from the bucket. In production MEDIA_BASE_URL points at media.gameriz.com (public R2 custom domain).
 media.get('/file/*', async (c) => {
-  if (!c.env.DEV_USER_EMAIL) throw new HTTPException(404);
+  if (!isLocalDev(c.req.raw, c.env)) throw new HTTPException(404);
   const key = c.req.path.replace(/^\/api\/media\/file\//, '');
+  if (key.includes('..')) throw new HTTPException(404);
   const obj = await c.env.MEDIA.get(key);
   if (!obj) throw new HTTPException(404);
   return new Response(obj.body, { headers: { 'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream' } });

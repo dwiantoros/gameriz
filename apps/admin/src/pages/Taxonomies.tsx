@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { api, type Category, type Tag } from '../lib/api';
 import { useApp } from '../App';
 
-const EMPTY: Partial<Category> = { name: '', slug: '', description: '', disclaimer: '', schema_type: 'Article', sort_order: 0, active: 1, meta_title: '', meta_description: '' };
+const EMPTY: Partial<Category> = {
+  name: '', slug: '', description: '', disclaimer: '', schema_type: 'Article', sort_order: 0, active: 1, meta_title: '', meta_description: '',
+  name_en: '', slug_en: '', description_en: '', disclaimer_en: '', meta_title_en: '', meta_description_en: '',
+};
 
 export function Taxonomies() {
   const { me, categories, reloadCategories } = useApp();
@@ -60,12 +63,13 @@ export function Taxonomies() {
       {msg && <p className="notice">{msg}</p>}
       <p className="muted">PRD menyarankan meluncur dengan 2 kanal inti. Kanal nonaktif tidak tampil di situs.</p>
       <table className="table">
-        <thead><tr><th>Nama</th><th>Slug</th><th>Artikel</th><th>Status</th><th /></tr></thead>
+        <thead><tr><th>Nama</th><th>Slug</th><th>English</th><th>Artikel</th><th>Status</th><th /></tr></thead>
         <tbody>
           {categories.map((c) => (
             <tr key={c.id}>
               <td>{c.name}</td>
               <td>/{c.slug}</td>
+              <td className="muted">{c.name_en || c.name} · /en/{c.slug_en || c.slug}</td>
               <td>{c.post_count}</td>
               <td>{c.active ? 'Aktif' : 'Nonaktif'}</td>
               <td className="right">
@@ -94,6 +98,16 @@ export function Taxonomies() {
           <label>Urutan<input type="number" value={edit.sort_order} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) })} /></label>
           <label>Meta title<input value={edit.meta_title} onChange={(e) => setEdit({ ...edit, meta_title: e.target.value })} /></label>
           <label>Meta description<textarea rows={2} value={edit.meta_description} onChange={(e) => setEdit({ ...edit, meta_description: e.target.value })} /></label>
+          <fieldset className="box">
+            <legend>Edisi bahasa Inggris (/en)</legend>
+            <label>Nama (English)<input value={edit.name_en ?? ''} placeholder={edit.name} onChange={(e) => setEdit({ ...edit, name_en: e.target.value })} /></label>
+            <label>Slug (English) <span className="muted small">/en/…</span><input value={edit.slug_en ?? ''} placeholder={edit.slug} onChange={(e) => setEdit({ ...edit, slug_en: e.target.value })} /></label>
+            <label>Deskripsi (English)<textarea rows={2} value={edit.description_en ?? ''} onChange={(e) => setEdit({ ...edit, description_en: e.target.value })} /></label>
+            <label>Disclaimer (English)<textarea rows={2} value={edit.disclaimer_en ?? ''} onChange={(e) => setEdit({ ...edit, disclaimer_en: e.target.value })} /></label>
+            <label>Meta title (English)<input value={edit.meta_title_en ?? ''} onChange={(e) => setEdit({ ...edit, meta_title_en: e.target.value })} /></label>
+            <label>Meta description (English)<textarea rows={2} value={edit.meta_description_en ?? ''} onChange={(e) => setEdit({ ...edit, meta_description_en: e.target.value })} /></label>
+            <p className="muted small">Mengubah slug English membuat redirect 301 otomatis untuk kanal dan artikel Inggris di dalamnya.</p>
+          </fieldset>
           <label className="check"><input type="checkbox" checked={!!edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked ? 1 : 0 })} /> Aktif</label>
           <div className="row">
             <button className="btn primary" onClick={saveCategory}>Simpan</button>

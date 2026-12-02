@@ -55,6 +55,56 @@ npm run dev:web      # Situs publik di http://localhost:4321 (pakai data contoh)
 7. **Domain utama `www.gameriz.com`:** buat Redirect Rule di dashboard Cloudflare (`gameriz.com/*` → `https://www.gameriz.com/$1`, 301) dan pastikan ada record DNS proxied untuk `gameriz.com` (mis. `A 192.0.2.1`, ikon oranye) agar redirect bisa jalan.
 8. Push ke `main`: workflow menjalankan migrasi D1, deploy CMS, lalu build + deploy situs.
 
+## Edisi bahasa Inggris (`/en`)
+
+Bahasa Indonesia tetap edisi utama di root (`/`). Edisi Inggris ada di `/en` dan **opsional per artikel**:
+
+- Di editor artikel ada kotak **🌐 Versi bahasa Inggris**. Centang *Terbitkan versi bahasa Inggris* agar artikel juga tampil di
+  `/en/{kanal-inggris}/{slug-inggris}` saat artikelnya terbit. Tidak dicentang = artikel hanya berbahasa Indonesia.
+- Tombol **✨ Terjemahkan dengan AI** mengisi judul, slug, ringkasan, poin penting, isi, meta, dan alt gambar dari isi editor saat ini
+  (Workers AI gratis, atau Claude bila `ANTHROPIC_API_KEY` diisi). Hasilnya draf: dibaca ulang, lalu disimpan. Gambar dan embed tidak
+  pernah dikirim ke/diubah oleh AI (diganti placeholder lalu dikembalikan). Terjemahan memakai kuota AI harian yang sama.
+- Kanal punya nama/slug/deskripsi/disclaimer Inggris (`/en/news`, `/en/tech`, ...; diisi otomatis oleh migrasi `0005_english.sql`).
+  Halaman statis dan profil penulis juga bisa diberi versi Inggris (opsional).
+- Situs: header punya tombol **EN/ID**, tiap artikel yang punya terjemahan menautkan versi lainnya, `hreflang` + `x-default` di HTML dan
+  sitemap, `inLanguage`/`translationOfWork` di JSON-LD, RSS `/en/rss.xml`, pencarian `/en/search` (indeks Pagefind terpisah per bahasa),
+  gambar OG Inggris, Google News sitemap per bahasa, IndexNow. Beranda/kanal Inggris tanpa artikel otomatis `noindex`.
+- Mengganti slug Inggris (artikel/kanal/halaman) otomatis membuat redirect 301, sama seperti edisi Indonesia.
+
+## Keamanan
+
+**Sudah di kode**
+
+- **Login & peran:** semua API memverifikasi JWT Cloudflare Access (RS256, issuer, audience, `exp`). Bypass login lokal
+  (`DEV_USER_EMAIL`) hanya berlaku di `localhost`, walau variabel itu tidak sengaja terpasang di produksi.
+- **CSRF:** request yang mengubah data wajib dari origin CMS sendiri (Origin / `Sec-Fetch-Site`) dan berformat JSON/multipart.
+- **XSS:** HTML artikel/halaman disanitasi saat disimpan (tag & atribut whitelist, gambar hanya `https`, link `javascript:` dan `//host`
+  dibuang, `target=_blank` otomatis `noopener noreferrer`, embed hanya dari domain asli YouTube/TikTok/Instagram) dan diperiksa lagi saat
+  render. JSON-LD di-escape sehingga judul berisi `</script>` tidak bisa keluar dari tag. Semua URL dari CMS (logo, sosial, avatar, menu,
+  /link, sumber, canonical, redirect) divalidasi di API dan lagi saat build.
+- **Open redirect:** redirect hanya ke path situs (bukan `//host`) atau URL http(s) yang valid; dicek di API, build, dan Worker.
+- **SSRF:** mode "URL referensi" AI hanya membuka halaman web publik (bukan IP, localhost, nama internal, port lain, atau domain sendiri),
+  termasuk di setiap redirect.
+- **Unggahan:** file dicek benar-benar WebP (magic bytes), ukuran dibatasi; body JSON maks 2 MB, unggahan maks 32 MB.
+- **Data pribadi:** email pengguna hanya terlihat oleh Admin; situs statis tidak pernah memuat email.
+- **Header:** CMS memakai CSP ketat (`script-src 'self'`, tanpa skrip inline), `frame-ancestors 'none'`, HSTS, `nosniff`, COOP/CORP;
+  API memakai `default-src 'none'` + `no-store`; situs publik memakai HSTS, `X-Frame-Options`, CSP (`base-uri`, `object-src`,
+  `frame-ancestors`, `form-action`, upgrade HTTPS) dan Permissions-Policy. `script-src` situs publik sengaja tidak dikunci karena AdSense
+  memuat skrip dari banyak domain Google yang berganti-ganti; isi artikel sudah disanitasi sehingga tidak ada skrip dari pengguna.
+- **Worker publik:** halaman 404 dan fallback di-cache 60 detik di edge sehingga bot pemindai URL acak tidak membebani D1.
+- **CI:** workflow GitHub berjalan dengan izin `contents: read` saja.
+
+**Harus diatur manual di dashboard (sekali)**
+
+1. **SSL/TLS:** mode *Full (strict)*, *Always Use HTTPS* aktif, *Minimum TLS* 1.2, aktifkan **HSTS** (max-age 6 bulan+, include subdomains).
+2. **DNS:** aktifkan **DNSSEC** dan pastikan semua record proxied (ikon oranye).
+3. **Cloudflare Access (admin.gameriz.com):** wajibkan 2FA/passkey di identity provider, *Session duration* maks 24 jam, cookie
+   *HttpOnly* + *SameSite=Lax* + *Binding Cookie* aktif. Hanya email tim di policy; hapus orang yang keluar dari policy **dan** dari menu Pengguna.
+4. **WAF:** aktifkan *Cloudflare Managed Ruleset* (gratis), dan buat *Rate limiting rule* untuk `admin.gameriz.com/api/*`
+   (mis. 300 request/menit per IP). Jangan aktifkan *Block AI bots* jika ingin dikutip AI (lihat bagian SEO).
+5. **GitHub:** 2FA untuk semua anggota, *branch protection* di `main`, dan rotasi `GITHUB_TOKEN` (fine-grained, hanya repo ini) serta
+   `CLOUDFLARE_API_TOKEN` (izin minimum) secara berkala.
+
 ## Iklan (AdSense): penempatan untuk pendapatan
 
 Tombol **⚡ Terapkan preset pendapatan** di CMS → Iklan memasang penempatan rekomendasi (kode ad unit dan status aktif yang sudah diisi tidak hilang):
@@ -100,7 +150,8 @@ Hasil **selalu draf**, ditandai "ditulis AI" di editor, dengan catatan fakta yan
   Untuk topik terbaru, pakai mode URL dengan sumber resmi. Mode URL: Worker membaca halaman sendiri (HTMLRewriter, hemat CPU).
 - Ganti model lewat variabel `WORKERS_AI_MODEL` jika perlu.
 - Lokal: binding AI selalu berjalan di Cloudflare dan butuh login. `npm run dev:api` berjalan tanpa AI (offline);
-  untuk mencoba AI lokal: `npx wrangler login` lalu `npm run dev:api:ai` (memakai kuota gratis akun Anda).
+  untuk mencoba AI lokal: `npx wrangler login` lalu `npm run dev:api:ai` (memakai kuota gratis akun Anda). Buka API lewat
+  `http://localhost:8787` (bukan domain produksi): login lokal tanpa Access hanya berlaku di localhost.
 
 **Premium (opsional, berbayar): Claude** (`claude-opus-5-5`) dengan riset web dan web fetch di server Anthropic
 

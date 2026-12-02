@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { DEFAULT_SETTINGS, type AllSettings, type MenuItem } from '@gameriz/shared';
+import { DEFAULT_SETTINGS, safeHttpUrl, safeLinkUrl, type AllSettings, type MenuItem } from '@gameriz/shared';
 import type { AppEnv, Env } from '../env';
 import { requireRole } from '../auth';
 import { triggerBuild } from '../build';
 import { parseJson } from '../db';
+import { cleanText } from '../sanitize';
 
 // CMS-8 (site, menu, featured categories, social), ADS-1/3/9 (AdSense), ADS-4/5 (slots).
 const settings = new Hono<AppEnv>();
@@ -25,20 +26,88 @@ settings.get('/', async (c) => c.json(await readSettings(c.env)));
 
 const PUB_RE = /^ca-pub-\d{10,20}$/;
 
+const bad = (message: string) => new HTTPException(400, { message });
+const ids = (v: unknown, max: number) =>
+  (Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, max);
+
+/** Optional URL field: '' or a valid http(s) URL. */
+function urlField(v: unknown, label: string, httpsOnly = true): string {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  const url = safeHttpUrl(s, { httpsOnly });
+  if (!url) throw bad(`${label} harus URL lengkap ${httpsOnly ? 'https://' : 'http(s)://'}.`);
+  return url;
+}
+
+/**
+ * Keeps only known fields and gives each the type the site expects. Values end up in HTML attributes, JSON-LD,
+ * robots.txt and ads.txt, so URLs and tokens are validated here instead of trusted.
+ */
+function coerceSettings(key: Key, body: Record<string, unknown>): Record<string, unknown> {
+  const defaults = DEFAULT_SETTINGS[key] as unknown as Record<string, unknown>;
+  const v: Record<string, unknown> = {};
+  for (const k of Object.keys(defaults)) {
+    const d = defaults[k];
+    const raw = k in body ? body[k] : d;
+    if (typeof d === 'boolean') v[k] = !!raw;
+    else if (typeof d === 'number') v[k] = Math.max(0, Math.min(100, Math.floor(Number(raw)) || 0));
+    else if (typeof d === 'string') v[k] = cleanText(raw, k.startsWith('description') || k === 'robots_extra' ? 1000 : 300);
+    else v[k] = raw;
+  }
+  switch (key) {
+    case 'site': {
+      const site = safeHttpUrl(v.url, { httpsOnly: true });
+      if (!site) throw bad('URL situs harus https://.');
+      v.url = site.replace(/\/$/, '');
+      v.logo_url = urlField(v.logo_url, 'URL logo');
+      if (!/^[a-z]{2}_[A-Z]{2}$/.test(String(v.locale))) v.locale = 'id_ID';
+      if (!v.name) throw bad('Nama situs wajib diisi.');
+      break;
+    }
+    case 'social':
+      for (const k of Object.keys(v)) v[k] = urlField(v[k], `Tautan ${k}`);
+      break;
+    case 'home':
+      v.hero_post_id = ids([v.hero_post_id], 1)[0] ?? null;
+      v.pick_post_ids = ids(v.pick_post_ids, 4);
+      v.popular_post_ids = ids(v.popular_post_ids, 10);
+      v.featured_category_ids = ids(v.featured_category_ids, 30);
+      break;
+    case 'link_page':
+      v.latest_count = Math.min(20, Number(v.latest_count) || 0);
+      v.items = (Array.isArray(v.items) ? v.items : []).slice(0, 30).map((i: { label?: unknown; url?: unknown }) => {
+        const label = cleanText(i?.label, 100);
+        const url = safeLinkUrl(i?.url);
+        if (!label || !url) throw bad(`Tautan /link tidak valid: "${String(i?.label ?? '')}" (URL harus /path atau https://).`);
+        return { label, url };
+      });
+      break;
+    case 'adsense': {
+      const pub = String(v.publisher_id ?? '').trim();
+      if (pub && !PUB_RE.test(pub)) throw bad('Publisher ID harus berformat ca-pub-XXXXXXXXXXXXXXXX.');
+      v.publisher_id = pub;
+      break;
+    }
+    case 'seo':
+      if (v.google_site_verification && !/^[\w-]{10,100}$/.test(String(v.google_site_verification))) {
+        throw bad('Kode verifikasi Search Console tidak valid (isi hanya nilai content, tanpa tag <meta>).');
+      }
+      if (v.cf_analytics_token && !/^[a-f0-9]{32}$/i.test(String(v.cf_analytics_token))) {
+        throw bad('Token Cloudflare Web Analytics harus 32 karakter hex.');
+      }
+      // robots.txt: one directive per line, no HTML.
+      v.robots_extra = String(v.robots_extra).split('\n').map((l) => l.trim()).filter((l) => /^[A-Za-z-]+:\s?[^<>]*$/.test(l) || l.startsWith('#')).slice(0, 50).join('\n');
+      break;
+  }
+  return v;
+}
+
 settings.put('/:key', requireRole('admin'), async (c) => {
   const key = c.req.param('key') as Key;
   if (!KEYS.includes(key)) throw new HTTPException(400, { message: 'Kunci pengaturan tidak dikenal.' });
   const body = await c.req.json<Record<string, unknown>>();
-  // Keep only known fields.
-  const value: Record<string, unknown> = {};
-  for (const k of Object.keys(DEFAULT_SETTINGS[key])) if (k in body) value[k] = body[k];
-  if (key === 'adsense') {
-    const pub = String(value.publisher_id ?? '').trim();
-    if (pub && !PUB_RE.test(pub)) throw new HTTPException(400, { message: 'Publisher ID harus berformat ca-pub-XXXXXXXXXXXXXXXX.' });
-    value.publisher_id = pub;
-    value.auto_ads = !!value.auto_ads;
-    value.kill_switch = !!value.kill_switch;
-  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HTTPException(400, { message: 'Format pengaturan tidak valid.' });
+  const value = coerceSettings(key, body);
   await c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .bind(key, JSON.stringify(value)).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, `pengaturan ${key} diubah`));
@@ -57,8 +126,8 @@ settings.put('/menus/:location', requireRole('admin'), async (c) => {
   if (!['header', 'footer'].includes(location)) throw new HTTPException(400, { message: 'Lokasi menu tidak dikenal.' });
   const items = await c.req.json<MenuItem[]>();
   const clean = (Array.isArray(items) ? items : [])
-    .map((i) => ({ label: String(i.label ?? '').trim(), url: String(i.url ?? '').trim() }))
-    .filter((i) => i.label && (i.url.startsWith('/') || /^https?:\/\//.test(i.url)))
+    .map((i) => ({ label: cleanText(i?.label, 100), url: safeLinkUrl(i?.url) }))
+    .filter((i) => i.label && i.url)
     .slice(0, 20);
   await c.env.DB.prepare('INSERT INTO menus (location, items_json) VALUES (?, ?) ON CONFLICT(location) DO UPDATE SET items_json = excluded.items_json')
     .bind(location, JSON.stringify(clean)).run();

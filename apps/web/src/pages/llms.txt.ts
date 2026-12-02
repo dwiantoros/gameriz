@@ -8,7 +8,7 @@ export const GET: APIRoute = () => {
   const d = getData();
   const s = d.settings.site;
   const trustSlugs = ['tentang', 'redaksi', 'pedoman-media-siber', 'kebijakan-koreksi', 'disclaimer', 'kontak'];
-  const trust = trustSlugs.map((slug) => d.pages.find((p) => p.slug === slug)).filter(Boolean);
+  const trust = trustSlugs.map((slug) => d.pages.find((p) => p.key === slug)).filter(Boolean);
   const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
 
   const out: string[] = [
@@ -34,9 +34,25 @@ export const GET: APIRoute = () => {
       .slice(0, 60)
       .map((p) => `- [${p.title}](${p.absUrl}) (${p.category.name}, diperbarui ${formatDateId(p.updatedAt, false)}): ${oneLine(p.metaDescription || p.excerpt)}`),
     '',
+    ...(() => {
+      const en = getData('en');
+      if (!en.posts.length) return [];
+      return [
+        '## English edition',
+        '',
+        `Selected articles are also published in English at ${absolute(d, '/en')}. Each English article links to its Indonesian original.`,
+        '',
+        ...en.posts
+          .filter((p) => !p.noindex)
+          .slice(0, 30)
+          .map((p) => `- [${p.title}](${p.absUrl}) (${p.category.name}): ${oneLine(p.metaDescription || p.excerpt)}`),
+        '',
+      ];
+    })(),
     '## Optional',
     '',
     `- [RSS](${absolute(d, '/rss.xml')})`,
+    `- [RSS (English)](${absolute(d, '/en/rss.xml')})`,
     `- [Sitemap](${absolute(d, '/sitemap.xml')})`,
     '',
   ];

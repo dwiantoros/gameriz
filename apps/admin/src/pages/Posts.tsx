@@ -98,6 +98,7 @@ export function Posts() {
                 <small>
                   {p.category_name ?? 'Tanpa kanal'} · {p.author_name}
                   {p.ai && <span className="pill pill--ai">AI</span>}
+                  {p.en && <span className="pill pill--en" title="Punya versi bahasa Inggris (/en)">EN</span>}
                 </small>
               </span>
               <span className={`pill pill--${p.status}`}>{STATUS_LABELS[p.status]}</span>

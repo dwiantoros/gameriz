@@ -37,6 +37,16 @@ if (urls.size) {
   urls.add(`${site}/`);
   for (const p of changed) urls.add(`${site}/${cats.get(p.category_id)}`);
 }
+// English versions (/en) of the same articles, plus English versions updated on their own.
+const catsEn = new Map(data.categories.map((c) => [c.id, c.slug_en || c.slug]));
+const postById = new Map(data.posts.map((p) => [p.id, p]));
+for (const t of data.post_translations ?? []) {
+  const p = postById.get(t.post_id);
+  if (!p || p.noindex || !catsEn.has(p.category_id) || !t.slug) continue;
+  if ((t.updated_at || p.updated_at || p.published_at) < since && !changed.includes(p)) continue;
+  urls.add(`${site}/en/${catsEn.get(p.category_id)}/${t.slug}`);
+  urls.add(`${site}/en`);
+}
 if (!urls.size) {
   console.log('[indexnow] tidak ada URL baru.');
   process.exit(0);

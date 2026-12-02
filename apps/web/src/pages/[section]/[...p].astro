@@ -1,53 +1,10 @@
 ---
 // Top-level sections: channel pages (/teknologi, /teknologi/page/2) and static pages (/tentang, /redaksi, ...).
-import Archive from '../../components/Archive.astro';
-import Layout from '../../layouts/Layout.astro';
-import { getData, paginate, type Category, type Post, type StaticPage } from '../../lib/data';
-import { formatDateId } from '@gameriz/shared';
+import SectionView from '../../components/views/SectionView.astro';
+import { sectionPaths } from '../../lib/routes';
 
 export function getStaticPaths() {
-  const d = getData();
-  const paths = [];
-  for (const cat of d.categories) {
-    const pages = paginate(d.posts.filter((p) => p.category.id === cat.id));
-    pages.forEach((posts, i) =>
-      paths.push({
-        params: { section: cat.slug, p: i === 0 ? undefined : `page/${i + 1}` },
-        props: { kind: 'category', cat, posts, page: i + 1, totalPages: pages.length },
-      }),
-    );
-  }
-  for (const page of d.pages) paths.push({ params: { section: page.slug, p: undefined }, props: { kind: 'page', page } });
-  return paths;
+  return sectionPaths('id');
 }
-
-type Props =
-  | { kind: 'category'; cat: Category; posts: Post[]; page: number; totalPages: number }
-  | { kind: 'page'; page: StaticPage };
-const props = Astro.props as Props;
 ---
-{props.kind === 'category' ? (
-  <Archive
-    base={props.cat.url}
-    title={props.cat.metaTitle || `${props.cat.name}: berita dan artikel terbaru`}
-    heading={props.cat.name}
-    description={props.cat.metaDescription || `${props.cat.description} Berita dan artikel ${props.cat.name} terbaru, lengkap dengan sumber dan tanggal pembaruan.`.trim()}
-    intro={props.cat.description}
-    posts={props.posts}
-    page={props.page}
-    totalPages={props.totalPages}
-    showCategory={false}
-    crumb={props.cat.name}
-    color={props.cat.color}
-    label="Kanal"
-    rss={{ title: `${props.cat.name} — RSS`, href: `${props.cat.url}/rss.xml` }}
-  />
-) : (
-  <Layout title={props.page.title} description={props.page.metaDescription || `${props.page.title} ${getData().settings.site.name}: ${getData().settings.site.description}`} path={props.page.url}>
-    <article class="article static-page">
-      <h1 class="article__title">{props.page.title}</h1>
-      <p class="meta">Diperbarui <time datetime={props.page.updatedAt}>{formatDateId(props.page.updatedAt, false)}</time></p>
-      <div class="prose" set:html={props.page.html} />
-    </article>
-  </Layout>
-)}
+<SectionView {...(Astro.props as never)} />

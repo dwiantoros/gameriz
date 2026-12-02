@@ -1,18 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  DEFAULT_SETTINGS, adUnitHtml, countWords, insertAfterParagraph, mediaSrcset, mediaUrl, planInArticleAds, renderArticleBody,
-  slotApplies, topLevelParagraphEnds,
-  type AdPage, type AdPosition, type AdSlot, type AllSettings, type MenuItem,
+  DEFAULT_SETTINGS, LANG_PREFIX, adUnitHtml, countWords, insertAfterParagraph, langOfPath, mediaSrcset, mediaUrl, planInArticleAds,
+  renderArticleBody, safeHttpUrl, safeLinkUrl, slotApplies, topLevelParagraphEnds,
+  type AdPage, type AdPosition, type AdSlot, type AllSettings, type Lang, type MenuItem,
 } from '@gameriz/shared';
+import { DICT, type Dict } from './i18n';
 
-// Loads .data/site.json (written by scripts/fetch-data.mjs) once per build and normalizes it.
+// Loads .data/site.json (written by scripts/fetch-data.mjs) once per build and builds two editions from it:
+//  - 'id': the Indonesian site at the root (every published article)
+//  - 'en': the English site under /en (only articles whose English version is enabled)
+// Components pick their edition from the page URL: getData(langOf(Astro.url)).
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Raw = Record<string, any>;
 
 export interface Category {
   id: number;
+  /** Indonesian slug: stable key across editions ("berita", "gaming", ...). */
+  key: string;
   name: string;
   slug: string;
   description: string;
@@ -21,6 +27,8 @@ export interface Category {
   metaTitle: string;
   metaDescription: string;
   url: string;
+  /** Same channel in the other edition. */
+  alternate: string;
   /** Channel accent used for kickers, section rules, and image fallbacks. */
   color: string;
 }
@@ -51,6 +59,7 @@ export interface Author {
   avatar: string;
   social: Record<string, string>;
   url: string;
+  alternate: string;
 }
 
 export interface Img {
@@ -65,12 +74,15 @@ export interface Img {
 
 export interface Post {
   id: number;
+  lang: Lang;
   title: string;
   slug: string;
   excerpt: string;
   rawHtml: string;
   url: string;
   absUrl: string;
+  /** Absolute URL of the same article in the other language, when it exists. */
+  alternate: string | null;
   category: Category;
   tags: Tag[];
   author: Author;
@@ -90,6 +102,8 @@ export interface Post {
 
 export interface StaticPage {
   id: number;
+  /** Indonesian slug: stable key to find a page in either edition ("redaksi", "kontak", ...). */
+  key: string;
   title: string;
   slug: string;
   html: string;
@@ -97,9 +111,15 @@ export interface StaticPage {
   inFooter: boolean;
   updatedAt: string;
   url: string;
+  alternate: string | null;
 }
 
 export interface SiteData {
+  lang: Lang;
+  /** "" for Indonesian, "/en" for English. */
+  prefix: string;
+  t: Dict;
+  paths: { home: string; search: string; rss: string };
   generatedAt: string;
   mediaBase: string;
   settings: AllSettings;
@@ -122,10 +142,29 @@ const json = <T>(s: unknown, fallback: T): T => {
   }
 };
 
-let cache: SiteData | null = null;
+const PATHS: Record<Lang, SiteData['paths']> = {
+  id: { home: '/', search: '/cari', rss: '/rss.xml' },
+  en: { home: '/en', search: '/en/search', rss: '/en/rss.xml' },
+};
 
-export function getData(): SiteData {
-  if (cache) return cache;
+/** Edition of the page being rendered. Works for "/en", "/en/...", and file-style "/en.html" paths. */
+export function langOf(url: URL | string): Lang {
+  const path = (typeof url === 'string' ? url : url.pathname).replace(/\.html$/, '').replace(/\/index$/, '');
+  return langOfPath(path || '/');
+}
+
+/** Only http(s) links reach href/src attributes on the public site, whatever is stored in D1. */
+const cleanLinks = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, safeHttpUrl(v)]).filter(([, v]) => v)) as Record<string, string>;
+
+let cache: Record<Lang, SiteData> | null = null;
+
+export function getData(lang: Lang = 'id'): SiteData {
+  cache ??= load();
+  return cache[lang];
+}
+
+function load(): Record<Lang, SiteData> {
   const raw: Raw = JSON.parse(readFileSync(join(process.cwd(), '.data', 'site.json'), 'utf8'));
   const mediaBase: string = raw.mediaBase;
 
@@ -134,15 +173,33 @@ export function getData(): SiteData {
     const k = r.key as keyof AllSettings;
     if (k in settings) (settings as any)[k] = { ...(DEFAULT_SETTINGS as any)[k], ...json(r.value, {}) };
   }
+  settings.social = cleanLinks(settings.social as unknown as Record<string, unknown>) as unknown as AllSettings['social'];
+  settings.site.logo_url = safeHttpUrl(settings.site.logo_url);
+  settings.link_page.items = (settings.link_page.items ?? []).map((i) => ({ label: i.label, url: safeLinkUrl(i.url) })).filter((i) => i.url);
   const siteUrl = settings.site.url.replace(/\/$/, '');
 
-  const categories: Category[] = (raw.categories as Raw[]).map((c, i) => ({
-    color: CHANNEL_COLORS[c.slug] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length],
-    id: c.id, name: c.name, slug: c.slug, description: c.description, disclaimer: c.disclaimer,
-    schemaType: c.schema_type === 'NewsArticle' ? 'NewsArticle' : 'Article',
-    metaTitle: c.meta_title, metaDescription: c.meta_description, url: `/${c.slug}`,
-  }));
-  const catById = new Map(categories.map((c) => [c.id, c]));
+  const catRows = raw.categories as Raw[];
+  const color = (c: Raw, i: number) => CHANNEL_COLORS[c.slug] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length];
+  const slugEn = (c: Raw) => c.slug_en || c.slug;
+  const categoriesFor = (lang: Lang): Category[] =>
+    catRows.map((c, i) => {
+      const en = lang === 'en';
+      const slug = en ? slugEn(c) : c.slug;
+      return {
+        color: color(c, i),
+        id: c.id,
+        key: c.slug,
+        name: (en && c.name_en) || c.name,
+        slug,
+        description: (en ? c.description_en : c.description) || '',
+        disclaimer: (en && c.disclaimer_en) || c.disclaimer || '',
+        schemaType: c.schema_type === 'NewsArticle' ? 'NewsArticle' : 'Article',
+        metaTitle: (en ? c.meta_title_en : c.meta_title) || '',
+        metaDescription: (en ? c.meta_description_en : c.meta_description) || '',
+        url: `${LANG_PREFIX[lang]}/${slug}`,
+        alternate: en ? `/${c.slug}` : `/en/${slugEn(c)}`,
+      };
+    });
 
   const tagsAll: Tag[] = (raw.tags as Raw[]).map((t) => ({ id: t.id, name: t.name, slug: t.slug, url: `/tag/${t.slug}` }));
   const tagById = new Map(tagsAll.map((t) => [t.id, t]));
@@ -154,11 +211,18 @@ export function getData(): SiteData {
     tagsByPost.get(pt.post_id)!.push(t);
   }
 
-  const authors: Author[] = (raw.users as Raw[]).map((u) => ({
-    id: u.id, name: u.name, slug: u.slug, bio: u.bio, expertise: u.expertise, avatar: u.avatar_url,
-    social: json(u.social_json, {}), url: `/penulis/${u.slug}`,
-  }));
-  const authorById = new Map(authors.map((a) => [a.id, a]));
+  const authorsFor = (lang: Lang): Author[] =>
+    (raw.users as Raw[]).map((u) => ({
+      id: u.id,
+      name: u.name,
+      slug: u.slug,
+      bio: (lang === 'en' && u.bio_en) || u.bio || '',
+      expertise: (lang === 'en' && u.expertise_en) || u.expertise || '',
+      avatar: safeHttpUrl(u.avatar_url, { httpsOnly: true }),
+      social: cleanLinks(json(u.social_json, {})),
+      url: lang === 'en' ? `/en/author/${u.slug}` : `/penulis/${u.slug}`,
+      alternate: lang === 'en' ? `/penulis/${u.slug}` : `/en/author/${u.slug}`,
+    }));
 
   const mediaById = new Map((raw.media as Raw[]).map((m) => [m.id, m]));
   const img = (id: number | null, alt: string, credit: string): Img | null => {
@@ -170,34 +234,76 @@ export function getData(): SiteData {
     };
   };
 
-  const posts: Post[] = (raw.posts as Raw[])
-    .filter((p) => catById.has(p.category_id) && authorById.has(p.author_id))
-    .map((p) => {
-      const category = catById.get(p.category_id)!;
-      const url = `/${category.slug}/${p.slug}`;
-      const image = img(p.featured_media_id, p.featured_alt, p.featured_credit);
-      const og = img(p.og_media_id, '', '');
-      return {
-        id: p.id, title: p.title, slug: p.slug, excerpt: p.excerpt, rawHtml: p.content_html, url, absUrl: siteUrl + url,
-        category, tags: tagsByPost.get(p.id) ?? [], author: authorById.get(p.author_id)!,
-        publishedAt: p.published_at, updatedAt: p.updated_at || p.published_at, image,
-        ogImage: og?.large ?? `${siteUrl}/og/${p.id}.png`,
-        metaTitle: p.meta_title || p.title, metaDescription: p.meta_description || p.excerpt,
-        canonical: p.canonical_url || siteUrl + url, noindex: !!p.noindex, disableAds: !!p.disable_ads,
-        sources: String(p.sources || '').split('\n').map((l: string) => l.split('|').map((x) => x.trim()))
-          .filter(([a]: string[]) => a).map(([label, href]: string[]) => ({ label, url: href && /^https?:\/\//.test(href) ? href : '' })),
-        keyPoints: String(p.key_points || '').split('\n').map((l: string) => l.trim()).filter(Boolean),
-        wordCount: countWords(p.content_html),
-      };
-    })
-    .sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1));
+  const sources = (s: unknown) =>
+    String(s || '').split('\n').map((l: string) => l.split('|').map((x) => x.trim()))
+      .filter(([a]: string[]) => a).map(([label, href]: string[]) => ({ label, url: safeHttpUrl(href) }));
+  const lines = (s: unknown) => String(s || '').split('\n').map((l: string) => l.trim()).filter(Boolean);
 
-  const pages: StaticPage[] = (raw.pages as Raw[]).map((p) => ({
-    id: p.id, title: p.title, slug: p.slug, html: p.content_html, metaDescription: p.meta_description,
-    inFooter: !!p.in_footer, updatedAt: p.updated_at, url: `/${p.slug}`,
+  // English versions that are switched on and complete.
+  const trByPost = new Map<number, Raw>();
+  for (const t of (raw.post_translations ?? []) as Raw[]) {
+    if (t.lang === 'en' && t.enabled && t.title && t.slug && t.content_html) trByPost.set(t.post_id, t);
+  }
+
+  const cats = { id: categoriesFor('id'), en: categoriesFor('en') };
+  const authors = { id: authorsFor('id'), en: authorsFor('en') };
+  const catById = { id: new Map(cats.id.map((c) => [c.id, c])), en: new Map(cats.en.map((c) => [c.id, c])) };
+  const authorById = { id: new Map(authors.id.map((a) => [a.id, a])), en: new Map(authors.en.map((a) => [a.id, a])) };
+
+  const rows = (raw.posts as Raw[]).filter((p) => catById.id.has(p.category_id) && authorById.id.has(p.author_id));
+  const byDate = (a: Post, b: Post) => (a.publishedAt < b.publishedAt ? 1 : -1);
+  const enUrl = (p: Raw, t: Raw) => `/en/${catById.en.get(p.category_id)!.slug}/${t.slug}`;
+
+  const postsId: Post[] = rows.map((p) => {
+    const category = catById.id.get(p.category_id)!;
+    const url = `/${category.slug}/${p.slug}`;
+    const og = img(p.og_media_id, '', '');
+    const tr = trByPost.get(p.id);
+    return {
+      id: p.id, lang: 'id', title: p.title, slug: p.slug, excerpt: p.excerpt, rawHtml: p.content_html, url, absUrl: siteUrl + url,
+      alternate: tr ? siteUrl + enUrl(p, tr) : null,
+      category, tags: tagsByPost.get(p.id) ?? [], author: authorById.id.get(p.author_id)!,
+      publishedAt: p.published_at, updatedAt: p.updated_at || p.published_at,
+      image: img(p.featured_media_id, p.featured_alt, p.featured_credit),
+      ogImage: og?.large ?? `${siteUrl}/og/${p.id}.png`,
+      metaTitle: p.meta_title || p.title, metaDescription: p.meta_description || p.excerpt,
+      canonical: safeHttpUrl(p.canonical_url, { httpsOnly: true }) || siteUrl + url, noindex: !!p.noindex, disableAds: !!p.disable_ads,
+      sources: sources(p.sources), keyPoints: lines(p.key_points), wordCount: countWords(p.content_html),
+    };
+  }).sort(byDate);
+
+  const postsEn: Post[] = rows.filter((p) => trByPost.has(p.id)).map((p) => {
+    const t = trByPost.get(p.id)!;
+    const category = catById.en.get(p.category_id)!;
+    const url = enUrl(p, t);
+    const og = img(p.og_media_id, '', '');
+    return {
+      id: p.id, lang: 'en', title: t.title, slug: t.slug, excerpt: t.excerpt, rawHtml: t.content_html, url, absUrl: siteUrl + url,
+      alternate: siteUrl + `/${catById.id.get(p.category_id)!.slug}/${p.slug}`,
+      // Tags are Indonesian and only have Indonesian pages: kept for "related" scoring, not shown.
+      category, tags: tagsByPost.get(p.id) ?? [], author: authorById.en.get(p.author_id)!,
+      publishedAt: p.published_at, updatedAt: t.updated_at || p.published_at,
+      image: img(p.featured_media_id, t.featured_alt || p.featured_alt, p.featured_credit),
+      ogImage: og?.large ?? `${siteUrl}/og/en-${p.id}.png`,
+      metaTitle: t.meta_title || t.title, metaDescription: t.meta_description || t.excerpt,
+      canonical: siteUrl + url, noindex: !!p.noindex, disableAds: !!p.disable_ads,
+      sources: sources(p.sources), keyPoints: lines(t.key_points), wordCount: countWords(t.content_html),
+    };
+  }).sort(byDate);
+
+  const pageRows = raw.pages as Raw[];
+  const hasEn = (p: Raw) => !!(p.published_en && p.title_en && p.slug_en && p.content_html_en);
+  const pagesId: StaticPage[] = pageRows.map((p) => ({
+    id: p.id, key: p.slug, title: p.title, slug: p.slug, html: p.content_html, metaDescription: p.meta_description,
+    inFooter: !!p.in_footer, updatedAt: p.updated_at, url: `/${p.slug}`, alternate: hasEn(p) ? `/en/${p.slug_en}` : null,
+  }));
+  const pagesEn: StaticPage[] = pageRows.filter(hasEn).map((p) => ({
+    id: p.id, key: p.slug, title: p.title_en, slug: p.slug_en, html: p.content_html_en, metaDescription: p.meta_description_en || '',
+    inFooter: !!p.in_footer, updatedAt: p.updated_at, url: `/en/${p.slug_en}`, alternate: `/${p.slug}`,
   }));
 
   const menuRows = new Map((raw.menus as Raw[]).map((m) => [m.location, json<MenuItem[]>(m.items_json, [])]));
+  const menu = (loc: string) => (menuRows.get(loc) ?? []).map((m) => ({ label: m.label, url: safeLinkUrl(m.url) })).filter((m) => m.url);
   const adSlots: AdSlot[] = (raw.ad_slots as Raw[]).map((s) => ({
     ...s,
     kind: s.kind ?? 'display',
@@ -209,14 +315,24 @@ export function getData(): SiteData {
   })) as AdSlot[];
 
   const usedTagIds = new Set([...tagsByPost.values()].flat().map((t) => t.id));
-  cache = {
-    generatedAt: raw.generatedAt, mediaBase, settings, categories,
-    tags: tagsAll.filter((t) => usedTagIds.has(t.id)),
-    authors, posts, pages,
-    menus: { header: menuRows.get('header') ?? [], footer: menuRows.get('footer') ?? [] },
-    adSlots, redirects: raw.redirects,
+  const enSettings = structuredClone(settings);
+  enSettings.site.tagline = settings.site.tagline_en || DEFAULT_SETTINGS.site.tagline_en;
+  enSettings.site.description = settings.site.description_en || DEFAULT_SETTINGS.site.description_en;
+  enSettings.site.locale = 'en_US';
+
+  const common = { generatedAt: raw.generatedAt, mediaBase, adSlots, redirects: raw.redirects };
+  return {
+    id: {
+      ...common, lang: 'id', prefix: '', t: DICT.id, paths: PATHS.id, settings, categories: cats.id,
+      tags: tagsAll.filter((t) => usedTagIds.has(t.id)), authors: authors.id, posts: postsId, pages: pagesId,
+      menus: { header: menu('header'), footer: menu('footer') },
+    },
+    en: {
+      // Custom menus link to Indonesian pages, so the English edition uses its own sections instead.
+      ...common, lang: 'en', prefix: '/en', t: DICT.en, paths: PATHS.en, settings: enSettings, categories: cats.en,
+      tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: [], footer: [] },
+    },
   };
-  return cache;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,7 +390,7 @@ export function adsFor(d: SiteData, page: AdPage | null, opts: { disableAds?: bo
   if (!page) return res;
   for (const slot of d.adSlots) {
     if (!slotApplies(slot, { publisherId: a.publisher_id, page, wordCount: opts.wordCount })) continue;
-    const html = adUnitHtml(slot, a.publisher_id);
+    const html = adUnitHtml(slot, a.publisher_id, d.lang);
     if (slot.position === 'in_article') res.inArticle.push({ slot, html });
     else if (slot.position === 'list') {
       if (!res.list) res.list = { html, every: Math.max(2, slot.repeat_every || 4), max: Math.max(1, slot.max_count || 1) };
@@ -286,7 +402,7 @@ export function adsFor(d: SiteData, page: AdPage | null, opts: { disableAds?: bo
 
 /** Article body with in-article ads placed by the revenue/density rules in planInArticleAds. */
 export function articleHtml(d: SiteData, post: Post, ads: PageAds): string {
-  let html = renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase });
+  let html = renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang });
   if (!ads.inArticle.length) return html;
   const plan = planInArticleAds(topLevelParagraphEnds(html).length, post.wordCount, ads.inArticle);
   // Insert from the deepest paragraph first so earlier positions stay valid.
@@ -324,7 +440,9 @@ export function organizationLd(d: SiteData) {
     url: absolute(d, '/'),
     ...(s.site.logo_url ? { logo: { '@type': 'ImageObject', url: s.site.logo_url } } : {}),
     sameAs: Object.values(s.social).filter(Boolean),
-    ...(d.pages.find((p) => p.slug === 'redaksi') ? { masthead: absolute(d, '/redaksi') } : {}),
-    ...(d.pages.find((p) => p.slug === 'kebijakan-koreksi') ? { correctionsPolicy: absolute(d, '/kebijakan-koreksi') } : {}),
+    ...(d.pages.find((p) => p.key === 'redaksi') ? { masthead: absolute(d, d.pages.find((p) => p.key === 'redaksi')!.url) } : {}),
+    ...(d.pages.find((p) => p.key === 'kebijakan-koreksi')
+      ? { correctionsPolicy: absolute(d, d.pages.find((p) => p.key === 'kebijakan-koreksi')!.url) }
+      : {}),
   };
 }

@@ -61,8 +61,10 @@ export function Settings() {
         <label>Nama situs<input value={s.site.name} onChange={(e) => upd('site', { name: e.target.value })} /></label>
         <label>Tagline<input value={s.site.tagline} onChange={(e) => upd('site', { tagline: e.target.value })} /></label>
         <label>Deskripsi (meta beranda)<textarea rows={2} value={s.site.description} onChange={(e) => upd('site', { description: e.target.value })} /></label>
+        <label>Tagline (English, untuk /en)<input value={s.site.tagline_en ?? ''} onChange={(e) => upd('site', { tagline_en: e.target.value })} /></label>
+        <label>Deskripsi (English, meta beranda /en)<textarea rows={2} value={s.site.description_en ?? ''} onChange={(e) => upd('site', { description_en: e.target.value })} /></label>
         <label>URL situs<input value={s.site.url} onChange={(e) => upd('site', { url: e.target.value })} /></label>
-        <label>URL logo (unggah di Media, lalu salin URL)<input value={s.site.logo_url} onChange={(e) => upd('site', { logo_url: e.target.value })} /></label>
+        <label>URL logo (https://, unggah di Media lalu salin URL)<input value={s.site.logo_url} onChange={(e) => upd('site', { logo_url: e.target.value })} /></label>
         <label>Nama organisasi/penerbit (schema publisher)<input value={s.site.organization_name} onChange={(e) => upd('site', { organization_name: e.target.value })} /></label>
         <button className="btn primary" onClick={() => saveKey('site', s.site)}>Simpan</button>
       </section>

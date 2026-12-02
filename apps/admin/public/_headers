@@ -1,0 +1,19 @@
+# Security headers for the CMS at admin.gameriz.com (Workers Static Assets reads this file; the API sets its own).
+# Cloudflare Access sits in front of everything; these headers protect a logged-in editor's browser.
+#  - CSP: scripts only from this origin (no inline or third-party scripts), no framing, no plugins,
+#    API calls only to this origin. Styles allow inline because the TipTap editor injects its own CSS.
+#  - frame-ancestors 'none' + X-Frame-Options: the CMS can never be embedded (clickjacking).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; media-src 'self' https:; frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=(), serial=(), hid=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  X-Robots-Tag: noindex, nofollow
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/index.html
+  Cache-Control: no-cache

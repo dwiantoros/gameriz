@@ -52,14 +52,14 @@ export function Users() {
     <div>
       <div className="row spread">
         {isAdmin && (
-          <button className="btn primary" onClick={() => setEdit({ email: '', name: '', slug: '', role: 'writer', bio: '', expertise: '', avatar_url: '', active: true, social: {} })}>
+          <button className="btn primary" onClick={() => setEdit({ email: '', name: '', slug: '', role: 'writer', bio: '', expertise: '', bio_en: '', expertise_en: '', avatar_url: '', active: true, social: {} })}>
             + Pengguna
           </button>
         )}
       </div>
       <p className="muted">
         Login memakai Cloudflare Access. Email di sini harus sama dengan email yang diizinkan di kebijakan Access (aktifkan 2FA/passkey di sana).
-        Profil penulis tampil di <code>/penulis/slug</code> sebagai sinyal kepercayaan (E-E-A-T).
+        Profil penulis tampil di <code>/penulis/slug</code> (dan <code>/en/author/slug</code> bila punya artikel berbahasa Inggris) sebagai sinyal kepercayaan (E-E-A-T).
       </p>
       {msg && <p className="notice">{msg}</p>}
 
@@ -95,9 +95,11 @@ export function Users() {
           )}
           <label>Keahlian (mis. "Editor teknologi, 6 tahun meliput gadget")<input value={edit.expertise} onChange={(e) => setEdit({ ...edit, expertise: e.target.value })} /></label>
           <label>Bio<textarea rows={4} value={edit.bio} onChange={(e) => setEdit({ ...edit, bio: e.target.value })} /></label>
-          <label>URL foto profil<input value={edit.avatar_url} onChange={(e) => setEdit({ ...edit, avatar_url: e.target.value })} /></label>
+          <label>Keahlian (English, untuk /en/author)<input value={edit.expertise_en ?? ''} placeholder={edit.expertise} onChange={(e) => setEdit({ ...edit, expertise_en: e.target.value })} /></label>
+          <label>Bio (English)<textarea rows={3} value={edit.bio_en ?? ''} placeholder="Kosongkan untuk memakai bio bahasa Indonesia" onChange={(e) => setEdit({ ...edit, bio_en: e.target.value })} /></label>
+          <label>URL foto profil (https://)<input value={edit.avatar_url} placeholder="https://" onChange={(e) => setEdit({ ...edit, avatar_url: e.target.value })} /></label>
           {['instagram', 'x', 'linkedin'].map((k) => (
-            <label key={k}>{k}<input value={edit.social[k] ?? ''} onChange={(e) => setEdit({ ...edit, social: { ...edit.social, [k]: e.target.value } })} /></label>
+            <label key={k}>{k}<input value={edit.social[k] ?? ''} placeholder="https://" onChange={(e) => setEdit({ ...edit, social: { ...edit.social, [k]: e.target.value } })} /></label>
           ))}
           {isAdmin && <label className="check"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Aktif</label>}
           <div className="row">

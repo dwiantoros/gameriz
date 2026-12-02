@@ -19,7 +19,7 @@ export const GET: APIRoute = () => {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
-  const disallow = ['Disallow: /cari', 'Disallow: /pagefind/'];
+  const disallow = ['Disallow: /cari', 'Disallow: /en/search', 'Disallow: /pagefind/'];
   const lines = [
     '# Gameriz: konten boleh diindeks mesin pencari dan dikutip mesin jawaban AI dengan tautan ke sumber.',
     '',
