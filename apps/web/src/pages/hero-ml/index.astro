@@ -1,0 +1,227 @@
+---
+// Hub semua hero Mobile Legends: grid kartu (role, lane, spesialisasi, empat skill) yang bisa disaring per role/lane
+// dan dicari namanya. Seluruh grid dirender statis di HTML (terbaca Google tanpa JS); /scripts/heroes.js hanya
+// menambahkan filter. JSON-LD: CollectionPage + ItemList + FAQPage + BreadcrumbList.
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import HeroEmblem from '../../components/hero/HeroEmblem.astro';
+import RoleSprite from '../../components/hero/RoleSprite.astro';
+import PostCard from '../../components/PostCard.astro';
+import Layout from '../../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../../lib/data';
+import { formatDateId } from '@gameriz/shared';
+import {
+  HERO_BASE, HEROES, HEROES_PUBLISHED, HEROES_UPDATED, LANE_INFO, LANES, ROLE_INFO, ROLES, heroOgPath, mlArticles,
+} from '../../lib/heroes';
+
+const d = getData('id');
+const siteName = d.settings.site.name;
+const total = HEROES.length;
+const title = `Daftar Hero ML Lengkap: ${total} Hero, Role, dan Skill`;
+const description = `Daftar ${total} hero Mobile Legends lengkap dengan role, lane, spesialisasi, dan penjelasan semua skill. Saring per role atau lane, lalu buka detail tiap hero.`;
+const url = absolute(d, HERO_BASE);
+const siteUrl = absolute(d, '/').replace(/\/$/, '');
+const ogImage = absolute(d, heroOgPath(null));
+const date = (iso: string) => formatDateId(iso + 'T00:00:00+07:00', false);
+const count = (role: string) => HEROES.filter((h) => h.roles.includes(role as never)).length;
+const laneCount = (lane: string) => HEROES.filter((h) => h.lanes.includes(lane as never)).length;
+const redaksi = d.pages.find((p) => p.key === 'redaksi');
+const articles = mlArticles(d, 4);
+
+const faq = [
+  {
+    q: 'Ada berapa hero di Mobile Legends?',
+    a: `Halaman ini memuat ${total} hero Mobile Legends: Bang Bang. Moonton rutin merilis hero baru, dan redaksi ${siteName} menambahkannya ke daftar setelah hero tersebut rilis di server resmi.`,
+  },
+  {
+    q: 'Apa saja role hero di Mobile Legends?',
+    a: `Ada enam role: Tank (${count('Tank')} hero), Fighter (${count('Fighter')}), Assassin (${count('Assassin')}), Mage (${count('Mage')}), Marksman (${count('Marksman')}), dan Support (${count('Support')}). Satu hero bisa punya dua role, misalnya Fighter/Assassin.`,
+  },
+  {
+    q: 'Apa beda role dan lane di Mobile Legends?',
+    a: 'Role menggambarkan gaya bertarung hero (misalnya Tank atau Mage), sedangkan lane adalah posisi di peta: Exp Lane, Jungle, Mid Lane, Gold Lane, dan Roam. Satu hero bisa cocok di lebih dari satu lane.',
+  },
+  {
+    q: 'Hero ML apa yang cocok untuk pemula?',
+    a: 'Pilih hero dengan skill sederhana dan ketahanan tinggi agar tidak mudah tumbang, misalnya Tigreal atau Franco untuk Roam, Balmond untuk Jungle, Layla atau Miya untuk Gold Lane, dan Eudora untuk Mid Lane.',
+  },
+  {
+    q: 'Bagaimana cara membaca skill hero di halaman ini?',
+    a: 'Umumnya setiap hero punya satu skill pasif (P), dua atau tiga skill aktif (S1, S2, S3), dan satu ultimate (U). Beberapa hero punya skill khusus (X) atau skill kombo (K). Buka halaman detail hero untuk membaca penjelasan lengkap tiap skill.',
+  },
+];
+
+const crumbs = [{ name: 'Beranda', url: d.paths.home }, { name: 'Hero ML' }];
+const jsonLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    inLanguage: 'id-ID',
+    isPartOf: { '@id': `${siteUrl}/#website` },
+    datePublished: HEROES_PUBLISHED,
+    dateModified: HEROES_UPDATED,
+    primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    about: { '@type': 'VideoGame', name: 'Mobile Legends: Bang Bang', publisher: { '@type': 'Organization', name: 'Moonton' } },
+    publisher: { '@id': `${siteUrl}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: total,
+      itemListElement: HEROES.map((h, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(d, h.url), name: h.name })),
+    },
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Hero ML' },
+    ],
+  },
+];
+---
+<Layout title={title} description={description} path={HERO_BASE} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/hero.css']}>
+  <RoleSprite />
+  <div class="hx" data-pagefind-body>
+    <header class="hx-hero">
+      <div class="hx-hero__text">
+        <Breadcrumb items={crumbs} />
+        <p class="hx-kicker"><span>Ensiklopedia</span>Mobile Legends: Bang Bang</p>
+        <h1>Daftar Hero ML Lengkap: Role, Lane, dan Skill Semua Hero</h1>
+        <p class="hx-hero__lead">
+          Semua {total} hero Mobile Legends dalam satu halaman. Lihat role, lane, spesialisasi, dan keempat skill setiap hero,
+          saring berdasarkan role atau lane, lalu ketuk kartu hero untuk membaca penjelasan skill lengkap.
+        </p>
+        <ul class="hx-stats" data-pagefind-ignore>
+          <li><b>{total}</b>hero</li>
+          <li><b>{ROLES.length}</b>role</li>
+          <li><b>{LANES.length}</b>lane</li>
+          <li><b>{HEROES.reduce((n, h) => n + h.skills.length, 0)}</b>skill</li>
+        </ul>
+        <p class="hx-hero__meta" data-pagefind-ignore>
+          Oleh {redaksi ? <a href={redaksi.url}>Redaksi {siteName}</a> : <>Redaksi {siteName}</>} · Diperbarui <time datetime={HEROES_UPDATED}>{date(HEROES_UPDATED)}</time>
+        </p>
+      </div>
+      <div class="hx-hero__art" aria-hidden="true">
+        {ROLES.map((r, i) => (
+          <span class={`hx-orb r-${r}`} style={`--i:${i}`}>
+            <svg width="30" height="30" viewBox="0 0 24 24"><use href={`#ri-${r}`} /></svg>
+          </span>
+        ))}
+      </div>
+    </header>
+
+    <section class="hx-browser" aria-labelledby="semua-hero">
+      <div class="hx-filter" data-hero-filter data-pagefind-ignore>
+        <label class="hx-search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="visually-hidden">Cari hero</span>
+          <input type="search" name="q" placeholder="Cari hero atau nama skill…" autocomplete="off" data-hero-q />
+        </label>
+        <div class="hx-chips" role="group" aria-label="Saring role">
+          <button type="button" class="hx-chip" data-role="" aria-pressed="true">Semua role</button>
+          {ROLES.map((r) => (
+            <button type="button" class={`hx-chip r-${r}`} data-role={r} aria-pressed="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><use href={`#ri-${r}`} /></svg>
+              {r}
+            </button>
+          ))}
+        </div>
+        <div class="hx-chips hx-chips--lane" role="group" aria-label="Saring lane">
+          <button type="button" class="hx-chip hx-chip--lane" data-lane="" aria-pressed="true">Semua lane</button>
+          {LANES.map((l) => <button type="button" class="hx-chip hx-chip--lane" data-lane={l} aria-pressed="false">{LANE_INFO[l].label}</button>)}
+        </div>
+      </div>
+
+      <div class="hx-browser__head">
+        <h2 id="semua-hero" class="hx-title">Semua hero Mobile Legends</h2>
+        <p class="hx-count" aria-live="polite" data-pagefind-ignore><b data-hero-count>{total}</b> hero ditampilkan</p>
+      </div>
+
+      <ul class="hx-grid">
+        {HEROES.map((h, i) => (
+          <li
+            class={`hx-card r-${h.roles[0]}`}
+            data-hero
+            data-roles={h.roles.join(' ')}
+            data-lanes={h.lanes.join(' ')}
+          >
+            <a class="hx-card__link" href={h.url}>
+              <span class="hx-card__top">
+                <HeroEmblem hero={h} eager={i < 8} />
+                <span class="hx-card__id">
+                  <h3 class="hx-card__name">{h.name}</h3>
+                  <span class="hx-card__roles">
+                    {h.roles.map((r) => <span class={`hx-role r-${r}`}>{r}</span>)}
+                  </span>
+                  <span class="hx-card__lane">{h.lanes.map((l) => LANE_INFO[l].label).join(' · ')}</span>
+                </span>
+              </span>
+              <span class="hx-card__tags">
+                {h.specialties.map((s) => <span>{s}</span>)}
+                <span class="hx-dmg">{h.damage}</span>
+              </span>
+              <ol class="hx-skills" aria-label={`Skill ${h.name}`}>
+                {h.skills.map((s) => (
+                  <li class={s.key === 'U' ? 'is-ult' : undefined}><b>{s.key}</b>{s.name}</li>
+                ))}
+              </ol>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="hx-empty" data-hero-empty hidden>Tidak ada hero yang cocok. Coba kata kunci lain atau ubah filter.</p>
+    </section>
+
+    <div class="hx-body">
+      <div class="prose hx-guide">
+        <h2>Role hero Mobile Legends</h2>
+        <p>Role menunjukkan gaya bertarung hero. Komposisi tim yang seimbang biasanya berisi satu Tank atau Support, satu Fighter, satu Assassin atau Fighter di jungle, satu Mage, dan satu Marksman.</p>
+        <ul>
+          {ROLES.map((r) => <li><strong>{r} ({count(r)} hero):</strong> {ROLE_INFO[r]}</li>)}
+        </ul>
+
+        <h2>Lane di Mobile Legends</h2>
+        <p>Lane adalah posisi pembagian tugas di peta. Pilih hero sesuai lane yang kosong di timmu agar gold dan exp terbagi rata.</p>
+        <ul>
+          {LANES.map((l) => <li><strong>{LANE_INFO[l].label} ({laneCount(l)} hero):</strong> {LANE_INFO[l].info}</li>)}
+        </ul>
+
+        <h2>Cara membaca kartu hero</h2>
+        <p>
+          Setiap kartu menampilkan role utama (warna kartu), lane yang cocok, spesialisasi, jenis damage, dan nama keempat skill:
+          <strong>P</strong> untuk pasif, <strong>S1</strong>–<strong>S3</strong> untuk skill aktif, <strong>X</strong> untuk skill khusus,
+          <strong>K</strong> untuk skill kombo, dan <strong>U</strong> untuk ultimate.
+          Gunakan kolom pencarian untuk mencari hero lewat nama skill, misalnya ketik “Implosion” untuk menemukan Tigreal.
+        </p>
+
+        <h2 id="faq">Pertanyaan yang sering ditanyakan</h2>
+      </div>
+      <div class="faq">
+        {faq.map((f, i) => (
+          <details class="faq__item" open={i === 0}>
+            <summary><h3>{f.q}</h3></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="hx-note" data-pagefind-ignore>
+        Nama skill, role, dan lane dicocokkan dengan data hero resmi Mobile Legends; deskripsi skill adalah ringkasan redaksi {siteName} dan bisa berubah mengikuti patch terbaru dari Moonton. Gambar emblem
+        adalah ilustrasi {siteName}, bukan aset resmi game. Menemukan data yang keliru? Hubungi redaksi agar kami perbaiki.
+      </p>
+    </div>
+
+    {articles.length > 0 && (
+      <section class="hx-related" data-pagefind-ignore>
+        <h2 class="rule rule--small">Berita Mobile Legends terbaru</h2>
+        <div class="hx-related__grid">{articles.map((p) => <PostCard post={p} variant="card" />)}</div>
+      </section>
+    )}
+  </div>
+  <script defer src="/scripts/heroes.js" is:inline></script>
+</Layout>

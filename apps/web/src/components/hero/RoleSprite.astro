@@ -1,0 +1,11 @@
+---
+// Ikon role sekali per halaman; dipakai lewat <svg><use href="#ri-Mage" /></svg> agar grid 100+ kartu tetap ringan.
+import { ROLE_ICON, ROLES } from '../../lib/heroes';
+---
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    {ROLES.map((r) => (
+      <symbol id={`ri-${r}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" set:html={ROLE_ICON[r]} />
+    ))}
+  </defs>
+</svg>

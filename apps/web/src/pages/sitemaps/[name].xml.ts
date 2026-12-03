@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { absolute, getData, paginate } from '../../lib/data';
 import { monthKey, pairAlternates, urlset, xmlResponse, type UrlEntry } from '../../lib/feeds';
 import { CALC_BASE, CALCULATORS, calcOgPath, calcUrl } from '../../lib/calculators';
+import { HERO_BASE, HEROES, HEROES_UPDATED, heroOgPath } from '../../lib/heroes';
 
 // Both editions in one sitemap set: every URL lists its language twin (hreflang) when one exists.
 export function getStaticPaths() {
@@ -53,6 +54,9 @@ export const GET: APIRoute = ({ params }) => {
       // Calculators (Indonesian only).
       { loc: abs(CALC_BASE), lastmod: CALCULATORS.map((c) => c.updated).sort().at(-1), image: abs(calcOgPath(null)) },
       ...CALCULATORS.map((c) => ({ loc: abs(calcUrl(c)), lastmod: c.updated, image: abs(calcOgPath(c)) })),
+      // Hero ML (Indonesian only). Heroes whose data is not verified yet are noindex, so they stay out.
+      { loc: abs(HERO_BASE), lastmod: HEROES_UPDATED, image: abs(heroOgPath(null)) },
+      ...HEROES.filter((h) => h.indexable).map((h) => ({ loc: abs(h.url), lastmod: HEROES_UPDATED, image: abs(heroOgPath(h)) })),
       ...en.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.alternate!), abs(p.url)) })),
       ...id.authors
         .filter((a) => id.posts.some((p) => p.author.id === a.id))

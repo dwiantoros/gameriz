@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { formatDateId } from '@gameriz/shared';
 import { absolute, getData } from '../lib/data';
 import { CALC_BASE, CALCULATORS, calcUrl } from '../lib/calculators';
+import { HERO_BASE, HEROES } from '../lib/heroes';
 
 // /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
 // It points them at the editorial policy pages (trust signals) and the latest articles with summaries.
@@ -29,6 +30,11 @@ export const GET: APIRoute = () => {
     `Alat hitung interaktif di ${absolute(d, CALC_BASE)}:`,
     '',
     ...CALCULATORS.map((c) => `- [${c.title}](${absolute(d, calcUrl(c))}): ${c.description}`),
+    '',
+    '## Hero Mobile Legends',
+    '',
+    `Daftar ${HEROES.length} hero Mobile Legends dengan role, lane, dan penjelasan skill: ${absolute(d, HERO_BASE)}. ` +
+      `Setiap hero punya halaman sendiri di ${absolute(d, HERO_BASE)}/{nama-hero}, misalnya ${absolute(d, HEROES[0].url)}.`,
     '',
     '## Redaksi & kebijakan',
     '',

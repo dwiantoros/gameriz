@@ -1,0 +1,222 @@
+---
+// Detail satu hero: profil (role, lane, spesialisasi, damage), semua skill, peran di tim, FAQ, hero serupa,
+// artikel terkait, dan navigasi hero sebelum/berikutnya. Hero dengan data belum diverifikasi (cek) dibuat noindex.
+// JSON-LD: WebPage + FAQPage + BreadcrumbList.
+import { formatDateId } from '@gameriz/shared';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import HeroEmblem from '../../components/hero/HeroEmblem.astro';
+import RoleSprite from '../../components/hero/RoleSprite.astro';
+import PostCard from '../../components/PostCard.astro';
+import Layout from '../../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../../lib/data';
+import {
+  HERO_BASE, HEROES, HEROES_PUBLISHED, HEROES_UPDATED, LANE_INFO, ROLE_INFO, heroArticles, heroOgPath, heroSummary,
+  similarHeroes, type Hero,
+} from '../../lib/heroes';
+
+export function getStaticPaths() {
+  return HEROES.map((hero, i) => ({
+    params: { slug: hero.slug },
+    props: { hero, prev: HEROES[(i - 1 + HEROES.length) % HEROES.length], next: HEROES[(i + 1) % HEROES.length] },
+  }));
+}
+
+const { hero, prev, next } = Astro.props as { hero: Hero; prev: Hero; next: Hero };
+const d = getData('id');
+const siteName = d.settings.site.name;
+const siteUrl = absolute(d, '/').replace(/\/$/, '');
+const url = absolute(d, hero.url);
+const ogImage = siteUrl + heroOgPath(hero);
+const date = (iso: string) => formatDateId(iso + 'T00:00:00+07:00', false);
+const redaksi = d.pages.find((p) => p.key === 'redaksi');
+const main = hero.roles[0];
+// Most heroes have one ultimate; Fredrinn has two, Julian and Hirara have none (enhanced or combo skills instead).
+const ults = hero.skills.filter((s) => s.key === 'U');
+const ultNames = ults.map((s) => s.name).join(' dan ');
+const passive = hero.skills[0];
+const actives = hero.skills.filter((s) => s.key !== 'P' && s.key !== 'U');
+const lanes = hero.lanes.map((l) => LANE_INFO[l].label);
+
+const title = `${hero.name} ML: Skill, Role, dan Lane Hero ${hero.name}`;
+const metaTitle = `Hero ${hero.name} ML: Skill, Role, dan Lane`;
+const descBase = `Skill ${hero.name} Mobile Legends lengkap: pasif ${passive.name}${ults.length ? `, ultimate ${ultNames}` : ''}, role ${hero.roles.join('/')}, dan lane ${lanes.join('/')}.`;
+const descShort = `Skill ${hero.name} Mobile Legends lengkap: pasif ${passive.name}, semua skill aktif dan ultimate, role ${hero.roles.join('/')}, dan lane ${lanes.join('/')}.`;
+const description = [`${descBase} Plus peran di tim dan hero serupa.`, `${descBase} Plus peran di tim.`, descBase, descShort].find((s) => s.length <= 160) ?? descShort;
+
+const faq = [
+  { q: `${hero.name} role apa di Mobile Legends?`, a: `${hero.name} adalah hero ${hero.roles.join('/')} dengan spesialisasi ${hero.specialties.join(' dan ')}. Damage utamanya ${hero.damage.toLowerCase()}.` },
+  { q: `${hero.name} cocok dipakai di lane apa?`, a: `${hero.name} paling cocok di ${lanes.join(' atau ')}. ${hero.lanes.map((l) => `${LANE_INFO[l].label}: ${LANE_INFO[l].info}`).join(' ')}` },
+  ults.length
+    ? { q: `Apa ultimate ${hero.name}?`, a: ults.length > 1 ? `${hero.name} punya ${ults.length} ultimate: ${ults.map((s) => `${s.name} (${s.desc})`).join(' ')}` : `Ultimate ${hero.name} adalah ${ults[0].name}. ${ults[0].desc}` }
+    : { q: `Apakah ${hero.name} punya ultimate?`, a: `${hero.name} tidak punya ultimate biasa. ${passive.desc}` },
+  { q: `Apa skill pasif ${hero.name}?`, a: `Skill pasif ${hero.name} adalah ${passive.name}. ${passive.desc}` },
+  { q: `Ada berapa skill ${hero.name}?`, a: `${hero.name} punya ${hero.skills.length} skill: ${hero.skills.map((s) => `${s.name} (${s.slot.toLowerCase()})`).join(', ')}.` },
+];
+
+const crumbs = [
+  { name: 'Beranda', url: d.paths.home },
+  { name: 'Hero ML', url: HERO_BASE },
+  { name: hero.name },
+];
+const jsonLd = [
+  {
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: metaTitle,
+    headline: title,
+    description,
+    inLanguage: 'id-ID',
+    isPartOf: { '@id': `${siteUrl}/#website` },
+    datePublished: HEROES_PUBLISHED,
+    dateModified: HEROES_UPDATED,
+    primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    about: [
+      { '@type': 'Thing', name: `${hero.name} (Mobile Legends)`, description: heroSummary(hero) },
+      { '@type': 'VideoGame', name: 'Mobile Legends: Bang Bang' },
+    ],
+    author: { '@id': `${siteUrl}/#organization` },
+    publisher: { '@id': `${siteUrl}/#organization` },
+    breadcrumb: { '@id': `${url}#breadcrumb` },
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    '@id': `${url}#breadcrumb`,
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, ...(c.url ? { item: absolute(d, c.url) } : {}) })),
+  },
+];
+const similar = similarHeroes(hero, 6);
+const articles = heroArticles(d, hero, 4);
+---
+<Layout title={metaTitle} description={description} path={hero.url} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/hero.css']} noindex={!hero.indexable}>
+  <RoleSprite />
+  <div class={`hx hx--detail r-${main}`}>
+    <article data-pagefind-body>
+      <header class="hx-hero hx-hero--detail">
+        <div class="hx-hero__text">
+          <Breadcrumb items={crumbs} />
+          <p class="hx-kicker"><span>Hero {main}</span>Mobile Legends</p>
+          <h1>{title}</h1>
+          <p class="hx-hero__lead">{heroSummary(hero)} Berikut penjelasan semua skill {hero.name} dan perannya di dalam tim.</p>
+          <dl class="hx-profile">
+            <div><dt>Role</dt><dd>{hero.roles.map((r) => <span class={`hx-role r-${r}`}>{r}</span>)}</dd></div>
+            <div><dt>Lane</dt><dd>{lanes.join(' · ')}</dd></div>
+            <div><dt>Spesialisasi</dt><dd>{hero.specialties.join(' · ')}</dd></div>
+            <div><dt>Damage</dt><dd>{hero.damage}</dd></div>
+          </dl>
+          <p class="hx-hero__meta" data-pagefind-ignore>
+            Oleh {redaksi ? <a href={redaksi.url}>Redaksi {siteName}</a> : <>Redaksi {siteName}</>} · Diperbarui <time datetime={HEROES_UPDATED}>{date(HEROES_UPDATED)}</time>
+          </p>
+        </div>
+        <div class="hx-hero__portrait">
+          <HeroEmblem hero={hero} size="lg" eager />
+          <span class="hx-hero__name" aria-hidden="true">{hero.name}</span>
+        </div>
+      </header>
+
+      {!hero.indexable && (
+        <p class="hx-verify" data-pagefind-ignore>Data skill {hero.name} sedang diverifikasi ulang oleh redaksi terhadap patch terbaru.</p>
+      )}
+
+      <div class="hx-layout">
+        <div class="hx-main">
+          <section aria-labelledby="skill">
+            <h2 id="skill" class="hx-title">Skill {hero.name}</h2>
+            <ol class="hx-skilllist">
+              {hero.skills.map((s) => (
+                <li class={`hx-skill${s.key === 'U' ? ' is-ult' : ''}${s.key === 'P' ? ' is-passive' : ''}`}>
+                  <span class="hx-skill__key" aria-hidden="true">{s.key}</span>
+                  <div>
+                    <p class="hx-skill__slot">{s.slot}</p>
+                    <h3 class="hx-skill__name">{s.name}</h3>
+                    <p class="hx-skill__desc">{s.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <div class="prose hx-guide">
+            <h2>Peran {hero.name} di dalam tim</h2>
+            <p>
+              Sebagai {hero.roles.join('/')}, {hero.name} {ROLE_INFO[main].charAt(0).toLowerCase() + ROLE_INFO[main].slice(1)}
+              {hero.roles[1] && <> Role keduanya, {hero.roles[1]}, membuatnya juga bisa mengisi tugas lain: {ROLE_INFO[hero.roles[1]].charAt(0).toLowerCase() + ROLE_INFO[hero.roles[1]].slice(1)}</>}
+            </p>
+            <p>
+              {ults.length > 0 ? (
+                <>Kekuatan utamanya ada di ultimate <strong>{ultNames}</strong>. {ults[0].desc}</>
+              ) : (
+                <>{hero.name} tidak memakai ultimate biasa. {passive.desc}</>
+              )}
+              {actives.length > 0 && <> Skill lainnya, {actives.map((s) => s.name).join(', ')}, dipakai untuk membuka peluang dan mengamankan pertarungan.</>}
+            </p>
+
+            <h2>Lane terbaik untuk {hero.name}</h2>
+            <ul>
+              {hero.lanes.map((l) => <li><strong>{LANE_INFO[l].label}:</strong> {LANE_INFO[l].info}</li>)}
+            </ul>
+
+            <h2 id="faq">Pertanyaan tentang {hero.name}</h2>
+          </div>
+          <div class="faq">
+            {faq.map((f, i) => (
+              <details class="faq__item" open={i === 0}>
+                <summary><h3>{f.q}</h3></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+          <p class="hx-note" data-pagefind-ignore>
+            Nama skill, role, dan lane dicocokkan dengan data hero resmi Mobile Legends; deskripsi skill adalah ringkasan redaksi {siteName} dan bisa berubah mengikuti patch terbaru. Emblem adalah
+            ilustrasi {siteName}, bukan aset resmi Moonton.
+          </p>
+        </div>
+
+        <aside class="hx-side" data-pagefind-ignore>
+          <div class="hx-box">
+            <p class="hx-box__title">Ringkasan</p>
+            <ul class="hx-box__skills">
+              {hero.skills.map((s) => <li class={s.key === 'U' ? 'is-ult' : undefined}><b>{s.key}</b>{s.name}</li>)}
+            </ul>
+            <a class="hx-btn" href={HERO_BASE}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              Semua hero ML
+            </a>
+          </div>
+        </aside>
+      </div>
+    </article>
+
+    <nav class="hx-pager" aria-label="Hero lain" data-pagefind-ignore>
+      <a href={prev.url} rel="prev"><span>← Sebelumnya</span><strong>{prev.name}</strong></a>
+      <a href={next.url} rel="next"><span>Berikutnya →</span><strong>{next.name}</strong></a>
+    </nav>
+
+    <section class="hx-similar" data-pagefind-ignore>
+      <h2 class="rule rule--small">Hero {main} lain</h2>
+      <ul class="hx-minis">
+        {similar.map((h) => (
+          <li>
+            <a class={`hx-mini r-${h.roles[0]}`} href={h.url}>
+              <HeroEmblem hero={h} />
+              <span><strong>{h.name}</strong><small>{h.roles.join('/')} · {h.lanes.map((l) => LANE_INFO[l].label).join('/')}</small></span>
+              <svg class="hx-mini__icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href={`#ri-${h.roles[0]}`} /></svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    {articles.length > 0 && (
+      <section class="hx-related" data-pagefind-ignore>
+        <h2 class="rule rule--small">Artikel tentang {hero.name}</h2>
+        <div class="hx-related__grid">{articles.map((p) => <PostCard post={p} variant="card" />)}</div>
+      </section>
+    )}
+  </div>
+</Layout>

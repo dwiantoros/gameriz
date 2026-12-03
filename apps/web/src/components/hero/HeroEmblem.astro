@@ -1,0 +1,33 @@
+---
+// Emblem hero orisinal Gameriz: bingkai segi enam berwarna role, inisial nama, dan ikon role.
+// Sengaja bukan artwork resmi game; bila redaksi punya gambar berlisensi, taruh di public/hero-ml/{slug}.webp
+// (persegi, minimal 256×256) dan emblem otomatis memakai gambar itu.
+// Ikon role diambil dari <RoleSprite />, yang harus ada sekali di halaman.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Hero } from '../../lib/heroes';
+
+interface Props {
+  hero: Hero;
+  size?: 'sm' | 'lg';
+  eager?: boolean;
+}
+const { hero, size = 'sm', eager = false } = Astro.props;
+const main = hero.roles[0];
+const alt = hero.roles[1] ?? hero.roles[0];
+const imgPath = `/hero-ml/${hero.slug}.webp`;
+const hasImg = existsSync(join(process.cwd(), 'public', imgPath));
+const px = size === 'lg' ? 220 : 96;
+---
+<span class={`emblem emblem--${size} r-${main} r2-${alt}`} aria-hidden={hasImg ? undefined : 'true'}>
+  <span class="emblem__hex">
+    {hasImg ? (
+      <img src={imgPath} alt={`Hero ${hero.name} Mobile Legends`} width={px} height={px} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+    ) : (
+      <span class="emblem__initials">{hero.initials}</span>
+    )}
+  </span>
+  <span class="emblem__role">
+    <svg width="18" height="18" viewBox="0 0 24 24"><use href={`#ri-${main}`} /></svg>
+  </span>
+</span>

@@ -18,7 +18,7 @@ const data = JSON.parse(await readFile(join(root, '.data', 'site.json'), 'utf8')
 
 // --- minify public assets
 const versions = {};
-for (const [file, loader] of [['styles/site.css', 'css'], ['styles/calc.css', 'css'], ['scripts/site.js', 'js'], ['scripts/search.js', 'js']]) {
+for (const [file, loader] of [['styles/site.css', 'css'], ['styles/calc.css', 'css'], ['styles/hero.css', 'css'], ['scripts/site.js', 'js'], ['scripts/heroes.js', 'js'], ['scripts/search.js', 'js']]) {
   const path = join(dist, file);
   const src = await readFile(path, 'utf8');
   const { code } = await transform(src, { loader, minify: true, target: loader === 'css' ? ['chrome100', 'safari15', 'firefox100'] : 'es2018' });

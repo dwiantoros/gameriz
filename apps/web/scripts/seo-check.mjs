@@ -13,7 +13,7 @@ import { join, relative, sep } from 'node:path';
 const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, Pagefind on /cari only, and the
 // calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them).
-const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
+const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search|heroes)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
   const out = [];
@@ -57,7 +57,9 @@ export async function runSeoCheck(dist) {
 
     const kb = Buffer.byteLength(html) / 1024;
     if (kb > maxHtml.kb) maxHtml = { kb, page };
-    if (kb > BUDGET.htmlKB) warn(`HTML ${kb.toFixed(0)} KB melebihi anggaran ${BUDGET.htmlKB} KB`);
+    // /hero-ml lists every hero card in the HTML (crawlable without JS); it compresses to ~20 KB over the wire.
+    const htmlBudget = page === '/hero-ml' ? 200 : BUDGET.htmlKB;
+    if (kb > htmlBudget) warn(`HTML ${kb.toFixed(0)} KB melebihi anggaran ${htmlBudget} KB`);
 
     const wantLang = page === '/en' || page.startsWith('/en/') ? 'en' : 'id';
     if (!new RegExp(`<html[^>]*\\slang="${wantLang}"`, 'i').test(html)) err(`tidak ada <html lang="${wantLang}">`);
@@ -104,8 +106,8 @@ export async function runSeoCheck(dist) {
     }
 
     const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
-    // /cari loads Pagefind's stylesheet; calculator pages add /styles/calc.css.
-    if (blocking > (page.startsWith('/kalkulator') ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    // /cari loads Pagefind's stylesheet; calculator pages add /styles/calc.css, hero pages /styles/hero.css.
+    if (blocking > (page.startsWith('/kalkulator') || page.startsWith('/hero-ml') ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
     for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
       const src = attr(s, 'src');
       if (src.startsWith('/_astro/') && !page.startsWith('/kalkulator')) err(`skrip kalkulator di luar /kalkulator: ${src}`);
