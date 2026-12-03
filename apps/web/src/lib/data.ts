@@ -483,8 +483,32 @@ export function adsFor(d: SiteData, page: AdPage | null, opts: { disableAds?: bo
 }
 
 /** Article body with in-article ads placed by the revenue/density rules in planInArticleAds. */
+const knownPaths = new WeakMap<SiteData, Set<string>>();
+
+/**
+ * Links to an article that is not live yet (scheduled, draft, or removed) are rendered as plain text, so an article can
+ * link to a guide scheduled for later: the link appears by itself on the build that publishes the target.
+ * Only paths shaped like an article in this edition (/{kanal}/{slug}, /en/{section}/{slug}) are touched; redirects count as live.
+ */
+export function unlinkMissing(d: SiteData, html: string): string {
+  let known = knownPaths.get(d);
+  if (!known) {
+    known = new Set([...d.posts.map((p) => p.url), ...d.topics.map((t) => t.url), ...d.redirects.map((r) => r.from_path)]);
+    knownPaths.set(d, known);
+  }
+  const sections = new Set(d.categories.map((c) => c.slug));
+  const prefix = d.prefix.replace(/\//g, '\\/');
+  const articlePath = new RegExp(`^${prefix}\\/([a-z0-9-]+)\\/[a-z0-9-]+\\/?$`);
+  return html.replace(/<a\b[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (whole, href: string, text: string) => {
+    const path = href.split(/[?#]/)[0];
+    const m = path.match(articlePath);
+    if (!m || !sections.has(m[1]) || known!.has(path.replace(/\/$/, ''))) return whole;
+    return text;
+  });
+}
+
 export function articleHtml(d: SiteData, post: Post, ads: PageAds): string {
-  let html = renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang });
+  let html = unlinkMissing(d, renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang }));
   if (!ads.inArticle.length) return html;
   const plan = planInArticleAds(topLevelParagraphEnds(html).length, post.wordCount, ads.inArticle);
   // Insert from the deepest paragraph first so earlier positions stay valid.
