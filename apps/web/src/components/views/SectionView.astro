@@ -4,6 +4,8 @@ import { formatDate } from '@gameriz/shared';
 import Archive from '../Archive.astro';
 import Layout from '../../layouts/Layout.astro';
 import TopicView from './TopicView.astro';
+import CalcLinks from '../CalcLinks.astro';
+import { calculatorsFor } from '../../lib/calculators';
 import { channelTopics, getData } from '../../lib/data';
 import type { SectionProps } from '../../lib/routes';
 import type { Lang } from '@gameriz/shared';
@@ -16,6 +18,7 @@ const enPosts = (catId: number) => getData('en').posts.some((p) => p.category.id
 const altCat = props.kind === 'category' && enPosts(props.cat.id) ? props.cat.alternate : null;
 // Subchannel hubs of this channel, linked from page 1 (internal links that tell search engines how the channel is organised).
 const hubs = props.kind === 'category' && props.page === 1 ? channelTopics(d, props.cat) : [];
+const calcs = props.kind === 'category' && props.page === 1 && d.lang === 'id' ? calculatorsFor({ category: props.cat.key }) : [];
 ---
 {props.kind === 'topic' ? (
   <TopicView {...props} />
@@ -43,6 +46,7 @@ const hubs = props.kind === 'category' && props.page === 1 ? channelTopics(d, pr
         {hubs.map((h) => <a href={h.url}>{h.name}</a>)}
       </nav>
     )}
+    {calcs.length > 0 && <div slot="before-list"><CalcLinks calcs={calcs} /></div>}
   </Archive>
 ) : (
   <Layout

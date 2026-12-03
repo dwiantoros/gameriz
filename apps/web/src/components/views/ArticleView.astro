@@ -5,6 +5,8 @@ import Breadcrumb from '../Breadcrumb.astro';
 import ShareButtons from '../ShareButtons.astro';
 import GoogleFavorite from '../GoogleFavorite.astro';
 import Sidebar from '../Sidebar.astro';
+import CalcLinks from '../CalcLinks.astro';
+import { calculatorsForPost } from '../../lib/calculators';
 import PostCard from '../PostCard.astro';
 import Ad from '../Ad.astro';
 import { absolute, adsFor, articleHtml, getData, relatedPosts, trail, type Post } from '../../lib/data';
@@ -163,6 +165,7 @@ const jsonLd = [
         </p>
       )}
       <span data-pagefind-filter="kanal" hidden>{post.category.name}</span>
+      <CalcLinks calcs={calculatorsForPost(post)} />
       <div class="share-end" data-pagefind-ignore>
         <p>{t.shareEnd}</p>
         <ShareButtons url={post.absUrl} title={post.title} />

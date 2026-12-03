@@ -1,0 +1,119 @@
+---
+import CalcPage from '../../components/CalcPage.astro';
+import Field from '../../components/calc/Field.astro';
+import Choice from '../../components/calc/Choice.astro';
+import Toggle from '../../components/calc/Toggle.astro';
+import { BANNERS, PULL_COST, odds } from '../../scripts/gacha';
+
+// Guide tables use the calculator's own odds() so the page and the tool always agree.
+const fresh = odds(BANNERS.genshin.banner, 0, false);
+const guar = odds(BANNERS.genshin.banner, 0, true);
+const PULLS = [10, 30, 50, 70, 80, 90, 120, 150, 180];
+const id = (n: number) => n.toLocaleString('id-ID');
+const p = (x: number) => (x * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%';
+---
+<CalcPage slug="pity-gacha" lead="Kalkulator pity untuk Genshin Impact, Honkai: Star Rail, dan Zenless Zone Zero. Pilih game, isi pity sekarang, status guaranteed, dan jumlah mata uang premium serta tiket yang kamu punya. Kalkulator menghitung peluang tepat mendapat karakter bintang 5 rate-up, bukan simulasi acak.">
+  <Choice name="game" label="Game" value="genshin" cols={3} wide options={Object.entries(BANNERS).map(([k, v]) => ({ value: k, label: v.short, sub: v.currency }))} />
+  <Field name="pity" label="Pity sekarang" value="0" stepper min={0} max={89} chips={[0, 30, 60, 74].map((v) => ({ label: String(v), value: v }))} hint="Pull sejak bintang 5 terakhir (lihat riwayat)." />
+  <Field name="tickets" label="Tiket pull dimiliki" value="10" stepper min={0} max={9999} hint="Intertwined Fate / Special Pass / Master Tape." />
+  <Field name="gems" label="Mata uang premium dimiliki" value="8000" kind="money" suffixOut="currency" suffix="Primogem" wide chips={[1600, 8000, 14400, 28800].map((v) => ({ label: v.toLocaleString('id-ID'), value: v }))} />
+  <Toggle name="guar" label="Guaranteed" hint="Centang bila bintang 5 terakhirmu kalah 50:50 (dapat karakter standar)." />
+  <details class="calc__more">
+    <summary>Pengaturan lanjutan</summary>
+    <div class="calc__more-body">
+      <Field name="win" label="Peluang menang 50:50" value="50" kind="decimal" suffix="%" hint="Genshin sejak 5.0 punya Capturing Radiance yang sedikit menaikkan peluang ini." />
+    </div>
+  </details>
+
+  <Fragment slot="result">
+    <div data-state-for="chance">
+      <span class="result__label" data-primary-label>Peluang dapat karakter rate-up</span>
+      <strong class="result__big" data-primary data-pulse data-out="chance">0%</strong>
+      <p class="result__sub">dengan <b data-out="pulls">0</b> pull yang kamu punya</p>
+    </div>
+    <div class="meter" aria-hidden="true"><span class="meter__fill" data-meter="chance"></span></div>
+    <div class="meter__scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+    <p class="result__sub" style="margin-top:18px">Posisi pity</p>
+    <div class="meter" style="margin-top:28px" aria-hidden="true">
+      <span class="meter__zone" style="left:82.2%;right:0"></span>
+      <span class="meter__fill meter__fill--alt" data-meter="pity"></span>
+      <span class="meter__mark" data-mark="pity" data-label="Pity 0"></span>
+    </div>
+    <div class="meter__scale" aria-hidden="true"><span>0</span><span>soft pity 74 · hard 90</span><span>90</span></div>
+    <dl class="result__stats">
+      <div><dt>Rata-rata pull</dt><dd data-pulse data-out="expected">0</dd></div>
+      <div><dt>Pull untuk peluang 50% / 90%</dt><dd data-pulse data-out="p5090">0</dd></div>
+      <div class="is-wide"><dt>Paling banyak (jaminan)</dt><dd data-pulse data-out="max">0</dd></div>
+      <div class="is-wide"><dt>Kekurangan untuk jaminan</dt><dd data-pulse data-out="short">0</dd></div>
+    </dl>
+  </Fragment>
+
+  <Fragment slot="guide">
+    <h2>Cara pakai kalkulator pity</h2>
+    <ol>
+      <li>Pilih game. Genshin Impact, Honkai: Star Rail, dan Zenless Zone Zero memakai sistem pity yang sama di banner karakter terbatas.</li>
+      <li>Hitung <strong>pity sekarang</strong> dari riwayat wish/warp/signal: jumlah pull sejak bintang 5 terakhir di banner karakter.</li>
+      <li>Centang <strong>guaranteed</strong> bila bintang 5 terakhirmu adalah karakter standar (kalah 50:50).</li>
+      <li>Isi Primogem/Stellar Jade/Polychrome dan tiket yang kamu punya. Peluang dan jumlah pull langsung muncul.</li>
+    </ol>
+
+    <h2>Sistem pity Genshin, HSR, dan ZZZ</h2>
+    <ul>
+      <li>Peluang dasar bintang 5: <strong>0,6%</strong> per pull.</li>
+      <li><strong>Soft pity</strong> mulai pull ke-74: peluang naik sekitar 6 poin persen setiap pull.</li>
+      <li><strong>Hard pity</strong> di pull ke-90: bintang 5 pasti keluar.</li>
+      <li><strong>50:50</strong>: bintang 5 pertama punya peluang 50% menjadi karakter rate-up. Kalau kalah, bintang 5 berikutnya dijamin rate-up.</li>
+    </ul>
+    <p>Angka soft pity tidak diumumkan resmi; kalkulator memakai model yang umum dipakai komunitas dari data jutaan pull. Peluang dasar dan hard pity tercantum di menu <em>Detail</em> banner di dalam game.</p>
+
+    <h2>Tabel peluang dapat karakter rate-up</h2>
+    <p>Peluang mendapat karakter rate-up dari pity 0, dihitung dengan model yang sama seperti kalkulator:</p>
+    <table>
+      <thead><tr><th>Jumlah pull</th><th>Setara Primogem</th><th>Tanpa guaranteed</th><th>Guaranteed</th></tr></thead>
+      <tbody>
+        {PULLS.map((n) => (
+          <tr><td>{n}</td><td>{id(n * PULL_COST)}</td><td>{p(fresh.cumulative[Math.min(n, fresh.max)])}</td><td>{p(guar.cumulative[Math.min(n, guar.max)])}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <p>Rata-rata pull untuk karakter rate-up: sekitar <strong>{fresh.expected.toFixed(0)} pull</strong> tanpa guaranteed dan <strong>{guar.expected.toFixed(0)} pull</strong> bila guaranteed.</p>
+
+    <h2>Cara menghitung jumlah pull dari Primogem</h2>
+    <p>Jumlah pull = (mata uang premium ÷ 160, dibulatkan ke bawah) + tiket. Contoh: 8.000 Primogem dan 10 Intertwined Fate = 50 + 10 = 60 pull.</p>
+    <p>Dari pity 0 tanpa guaranteed, kasus terburuk adalah 180 pull (90 pull kalah 50:50, lalu 90 pull lagi), setara 28.800 Primogem.</p>
+
+    <h2>Tips menabung pull</h2>
+    <ul>
+      <li>Jangan menghabiskan pull di banner yang tidak kamu incar: pity dan guaranteed terbawa ke banner karakter berikutnya.</li>
+      <li>Selesaikan event, misi harian, dan Spiral Abyss/Memory of Chaos/Shiyu Defense secara rutin untuk pemasukan mata uang premium yang stabil.</li>
+      <li>Hitung dulu dengan kalkulator: bila peluangmu di bawah 50%, menunggu satu patch lagi sering lebih aman daripada pull sekarang.</li>
+    </ul>
+  </Fragment>
+</CalcPage>
+
+<script>
+  import { calculator, fmt, pct } from '../../scripts/calc';
+  import { BANNERS, PULL_COST, odds } from '../../scripts/gacha';
+
+  calculator(document.getElementById('calc-form') as HTMLFormElement, (c) => {
+    const preset = BANNERS[c.val('game')] ?? BANNERS.genshin;
+    const banner = { ...preset.banner, win: Math.min(1, Math.max(0, c.num('win', 50) / 100)) };
+    const pity = Math.min(banner.hard - 1, Math.max(0, Math.floor(c.num('pity'))));
+    const pulls = Math.floor(Math.max(0, c.num('gems')) / PULL_COST) + Math.max(0, Math.floor(c.num('tickets')));
+    const o = odds(banner, pity, c.checked('guar'));
+    const chance = o.cumulative[Math.min(pulls, o.max)] * 100;
+
+    c.out('currency', preset.currency);
+    c.out('chance', pct(chance, chance > 99.9 && chance < 100 ? 2 : 1));
+    c.state('chance', chance >= 90 ? 'good' : chance < 25 ? 'warn' : '');
+    c.meter('chance', chance);
+    c.meter('pity', (pity / banner.hard) * 100);
+    c.mark('pity', (pity / banner.hard) * 100, `Pity ${pity}`);
+    c.out('pulls', fmt(pulls));
+    c.out('expected', `± ${fmt(o.expected, 1)} pull`);
+    c.out('p5090', `${fmt(o.pullsFor(0.5))} / ${fmt(o.pullsFor(0.9))}`);
+    c.out('max', `${fmt(o.max)} pull · ${fmt(o.max * PULL_COST)} ${preset.currency}`);
+    const short = Math.max(0, o.max - pulls);
+    c.out('short', short ? `${fmt(short)} pull · ${fmt(short * PULL_COST)} ${preset.currency}` : 'Sudah cukup sampai jaminan');
+  });
+</script>

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { absolute, getData, paginate } from '../../lib/data';
 import { monthKey, pairAlternates, urlset, xmlResponse, type UrlEntry } from '../../lib/feeds';
+import { CALC_BASE, CALCULATORS, calcOgPath, calcUrl } from '../../lib/calculators';
 
 // Both editions in one sitemap set: every URL lists its language twin (hreflang) when one exists.
 export function getStaticPaths() {
@@ -49,6 +50,9 @@ export const GET: APIRoute = ({ params }) => {
           })),
       ),
       ...id.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.url), p.alternate && abs(p.alternate)) })),
+      // Calculators (Indonesian only).
+      { loc: abs(CALC_BASE), lastmod: CALCULATORS.map((c) => c.updated).sort().at(-1), image: abs(calcOgPath(null)) },
+      ...CALCULATORS.map((c) => ({ loc: abs(calcUrl(c)), lastmod: c.updated, image: abs(calcOgPath(c)) })),
       ...en.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.alternate!), abs(p.url)) })),
       ...id.authors
         .filter((a) => id.posts.some((p) => p.author.id === a.id))

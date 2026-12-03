@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { formatDateId } from '@gameriz/shared';
 import { absolute, getData } from '../lib/data';
+import { CALC_BASE, CALCULATORS, calcUrl } from '../lib/calculators';
 
 // /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
 // It points them at the editorial policy pages (trust signals) and the latest articles with summaries.
@@ -22,6 +23,12 @@ export const GET: APIRoute = () => {
     '## Kanal',
     '',
     ...d.categories.map((c) => `- [${c.name}](${absolute(d, c.url)}): ${oneLine(c.description)}`),
+    '',
+    '## Kalkulator',
+    '',
+    `Alat hitung interaktif di ${absolute(d, CALC_BASE)}:`,
+    '',
+    ...CALCULATORS.map((c) => `- [${c.title}](${absolute(d, calcUrl(c))}): ${c.description}`),
     '',
     '## Redaksi & kebijakan',
     '',

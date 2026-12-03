@@ -1,0 +1,116 @@
+---
+// Hub for all calculators. Listed in the header menu (see Layout fallback and migration 0009) and in the sitemap.
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import Layout from '../../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../../lib/data';
+import Icon from '../../components/calc/Icon.astro';
+import { CALC_BASE, CALCULATORS, GROUP_ACCENT, calcOgPath, calcUrl } from '../../lib/calculators';
+
+const d = getData('id');
+const siteName = d.settings.site.name;
+const title = 'Kalkulator Online Gratis: WR ML, Pity Gacha, PPh 21';
+const description = `Kumpulan kalkulator online gratis ${siteName}: WR dan harga akun Mobile Legends, Magic Wheel, pity Genshin dan HSR, serta pajak gaji PPh 21.`;
+const url = absolute(d, CALC_BASE);
+const ogImage = absolute(d, calcOgPath(null));
+const groups = [...new Set(CALCULATORS.map((c) => c.group))];
+const updated = CALCULATORS.map((c) => c.updated).sort().at(-1)!;
+const faq = [
+  {
+    q: 'Apakah kalkulator di Gameriz gratis?',
+    a: 'Ya. Semua kalkulator gratis, tanpa daftar dan tanpa login. Hitungan berjalan langsung di browser perangkatmu.',
+  },
+  {
+    q: 'Bagaimana cara membagikan hasil hitungan?',
+    a: 'Setiap kalkulator menyimpan isian di alamat halaman. Tekan tombol Bagikan hasil, atau salin URL dari browser, maka orang yang membuka link itu melihat hasil yang sama.',
+  },
+  {
+    q: 'Seberapa sering angka di kalkulator diperbarui?',
+    a: 'Redaksi memeriksa rumus dan angka setiap ada perubahan aturan, misalnya tarif pajak baru atau perubahan harga draw di game. Tanggal pemeriksaan terakhir tercantum di setiap halaman kalkulator.',
+  },
+];
+const jsonLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${url}#webpage`,
+    name: 'Kalkulator',
+    description,
+    url,
+    inLanguage: 'id-ID',
+    isPartOf: { '@id': `${absolute(d, '/').replace(/\/$/, '')}/#website` },
+    dateModified: updated,
+    primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: CALCULATORS.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(d, calcUrl(c)), name: c.metaTitle })),
+    },
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Kalkulator' },
+    ],
+  },
+];
+---
+<Layout title={title} description={description} path={CALC_BASE} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/calc.css']}>
+  <div class="calc-page calc-hub" style="--accent:#4d7300" data-pagefind-body>
+    <header class="calc-hero">
+      <div class="calc-hero__text">
+        <Breadcrumb items={[{ name: 'Beranda', url: d.paths.home }, { name: 'Kalkulator' }]} />
+        <p class="calc-hero__kicker"><span>Alat gratis</span>{siteName}</p>
+        <h1>Kalkulator Online Gratis untuk Gamer</h1>
+        <p class="calc-hero__lead">Hitung sendiri tanpa login: target win rate dan harga akun Mobile Legends, biaya Magic Wheel, peluang pity gacha Genshin dan Honkai: Star Rail, sampai potongan pajak gaji PPh 21. Semua hitungan berjalan di perangkatmu dan hasilnya bisa dibagikan lewat link.</p>
+        <ul class="calc-hub__stats" data-pagefind-ignore>
+          <li><b>{CALCULATORS.length}</b>kalkulator</li>
+          <li><b>100%</b>gratis, tanpa login</li>
+          <li><b>1 klik</b>bagikan hasil</li>
+        </ul>
+      </div>
+      <div class="calc-hero__art" aria-hidden="true"><Icon name="hub" size={72} /></div>
+    </header>
+
+    <div class="calc-hub__body">
+      <section class="calc-hub__group">
+        <div class="calc-hub__group-head">
+          <h2 class="rule rule--small" style="flex:1">Pilih kalkulator</h2>
+          <span>{groups.join(' · ')}</span>
+        </div>
+        <ul class="calc-grid">
+          {CALCULATORS.map((c) => (
+            <li>
+              <a class="calc-card" href={calcUrl(c)} style={`--accent:${GROUP_ACCENT[c.group]}`}>
+                <span class="calc-card__icon"><Icon name={c.slug} size={26} /></span>
+                <span class="calc-card__group">{c.group}</span>
+                <strong>Kalkulator {c.name}</strong>
+                <span class="calc-card__blurb">{c.blurb}</span>
+                <span class="calc-card__go" aria-hidden="true">Buka kalkulator →</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div class="prose calc-guide">
+        <h2>Kalkulator apa saja yang tersedia?</h2>
+        <ul>
+          {CALCULATORS.map((c) => <li><a href={calcUrl(c)}>Kalkulator {c.name}</a>: {c.description}</li>)}
+        </ul>
+        <h2>Pertanyaan yang sering ditanyakan</h2>
+      </div>
+      <div class="faq" style="max-width:780px">
+        {faq.map((f, i) => (
+          <details class="faq__item" open={i === 0}>
+            <summary><h3>{f.q}</h3></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </div>
+</Layout>

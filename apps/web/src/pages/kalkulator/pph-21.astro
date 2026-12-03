@@ -1,0 +1,214 @@
+---
+import CalcPage from '../../components/CalcPage.astro';
+import Field from '../../components/calc/Field.astro';
+import Choice from '../../components/calc/Choice.astro';
+import Toggle from '../../components/calc/Toggle.astro';
+import { TER_TABLES, ptkp, pph21, terCategory, type Ptkp } from '../../scripts/pph21';
+
+// Worked examples and tables use the calculator's own functions, so the guide always matches the tool.
+const id = (n: number) => Math.round(n).toLocaleString('id-ID');
+const jt = (n: number) => (n / 1_000_000).toLocaleString('id-ID');
+const fmtRate = (r: number) => r.toLocaleString('id-ID') + '%';
+const calc = (salary: number, status: Ptkp) =>
+  pph21({ status, salary, bonus: 0, employerPremiums: true, employeeContributions: true, jpCap: 10_547_400 });
+const ex = { salary: 10_000_000 };
+const exR = calc(ex.salary, 'TK/0');
+const SALARIES = [5_000_000, 7_500_000, 10_000_000, 15_000_000, 20_000_000, 30_000_000];
+const PTKP_ROWS: [string, Ptkp][] = [['TK/0', 'TK/0'], ['TK/1, K/0', 'K/0'], ['TK/2, K/1', 'K/1'], ['TK/3, K/2', 'K/2'], ['K/3', 'K/3']];
+---
+<CalcPage slug="pph-21" lead="Kalkulator PPh 21 ini menghitung potongan pajak gaji karyawan tetap dengan tarif efektif rata-rata (TER) PP 58/2023 untuk Januari–November, perhitungan ulang setahun di bulan Desember, dan perkiraan gaji bersih setelah iuran BPJS.">
+  <Field
+    name="gaji"
+    label="Gaji pokok + tunjangan tetap per bulan"
+    value="10000000"
+    kind="money"
+    prefix="Rp"
+    wide
+    chips={[5, 7.5, 10, 15, 25].map((v) => ({ label: `${v.toLocaleString('id-ID')} jt`, value: v * 1_000_000 }))}
+  />
+  <Choice name="kawin" label="Status pernikahan" value="TK" cols={2} options={[{ value: 'TK', label: 'Belum menikah', sub: 'TK' }, { value: 'K', label: 'Menikah', sub: 'K' }]} />
+  <Choice name="tanggungan" label="Jumlah tanggungan" value="0" cols={4} options={['0', '1', '2', '3'].map((v) => ({ value: v, label: v }))} />
+  <Field name="bonus" label="THR / bonus setahun (opsional)" value="" kind="money" prefix="Rp" placeholder="0" wide hint="Dibayar sekali, misalnya THR sebelum Lebaran." />
+  <Toggle name="premi" label="Premi BPJS dari perusahaan dihitung sebagai penghasilan" hint="JKK 0,24%, JKM 0,3%, BPJS Kesehatan 4%. Aturan standar untuk karyawan swasta." checked />
+  <Toggle name="iuran" label="Potong iuran BPJS karyawan" hint="JHT 2%, JP 1%, BPJS Kesehatan 1%, untuk menghitung gaji bersih." checked />
+  <details class="calc__more">
+    <summary>Pengaturan lanjutan</summary>
+    <div class="calc__more-body">
+      <Field name="jpcap" label="Batas upah Jaminan Pensiun" value="10547400" kind="money" prefix="Rp" hint="Disesuaikan BPJS Ketenagakerjaan tiap tahun. Ubah bila ada angka terbaru." />
+    </div>
+  </details>
+
+  <Fragment slot="result">
+    <span class="result__label" data-primary-label>PPh 21 per bulan (Jan–Nov)</span>
+    <strong class="result__big" data-primary data-pulse data-out="monthly">Rp0</strong>
+    <p class="result__sub">Status <b data-out="status">TK/0</b> · TER kategori <b data-out="cat">A</b> · tarif <b data-out="rate">0%</b> × bruto <b data-out="gross">Rp0</b></p>
+    <div class="stack" data-stack="pay" aria-hidden="true"></div>
+    <ul class="legend" data-legend="pay"></ul>
+    <dl class="result__stats">
+      <div class="is-wide"><dt>Gaji bersih per bulan (perkiraan)</dt><dd data-pulse data-out="takehome">Rp0</dd></div>
+      <div><dt>PPh 21 setahun</dt><dd data-pulse data-out="annual">Rp0</dd></div>
+      <div><dt data-out="dec-label">Potongan Desember</dt><dd data-pulse data-out="december">Rp0</dd></div>
+      <div class="is-wide" data-show="bonus"><dt>PPh 21 di bulan THR/bonus dibayar</dt><dd data-pulse data-out="bonusmonth">Rp0</dd></div>
+    </dl>
+    <details class="result__details">
+      <summary>Rincian perhitungan</summary>
+      <table>
+        <tbody>
+          <tr><th scope="row">Gaji + tunjangan tetap</th><td data-out="b-gaji"></td></tr>
+          <tr><th scope="row">Premi BPJS dari perusahaan</th><td data-out="b-premi"></td></tr>
+          <tr><th scope="row">Bruto sebulan (dasar TER)</th><td data-out="b-gross"></td></tr>
+          <tr><th scope="row">Iuran JHT / JP / Kesehatan</th><td data-out="b-iuran"></td></tr>
+          <tr><th scope="row">Bruto setahun</th><td data-out="b-agross"></td></tr>
+          <tr><th scope="row">Biaya jabatan</th><td data-out="b-job"></td></tr>
+          <tr><th scope="row">Iuran pensiun setahun</th><td data-out="b-pension"></td></tr>
+          <tr><th scope="row">Neto setahun</th><td data-out="b-net"></td></tr>
+          <tr><th scope="row">PTKP</th><td data-out="b-ptkp"></td></tr>
+          <tr><th scope="row">PKP</th><td data-out="b-pkp"></td></tr>
+          <tr><th scope="row">PPh 21 setahun</th><td data-out="b-annual"></td></tr>
+          <tr><th scope="row">Dipotong Jan–Nov</th><td data-out="b-jannov"></td></tr>
+        </tbody>
+      </table>
+    </details>
+    <p class="result__note">Untuk pegawai tetap yang bekerja penuh setahun. Bisa berbeda dengan slip gaji bila ada tunjangan tidak tetap, lembur, atau gross-up.</p>
+  </Fragment>
+
+  <Fragment slot="guide">
+    <h2>Cara pakai kalkulator PPh 21</h2>
+    <ol>
+      <li>Isi <strong>gaji pokok + tunjangan tetap</strong> per bulan sesuai slip gaji (sebelum potongan).</li>
+      <li>Pilih <strong>status PTKP</strong>: TK untuk belum menikah, K untuk menikah, angka di belakangnya jumlah tanggungan (maksimal 3).</li>
+      <li>Isi <strong>THR atau bonus</strong> setahun bila ada, agar potongan bulan pembayaran THR dan bulan Desember ikut terhitung.</li>
+      <li>Biarkan kedua kotak BPJS tercentang untuk karyawan swasta pada umumnya. Hasil dan rinciannya langsung muncul.</li>
+    </ol>
+
+    <h2>Cara menghitung PPh 21 dengan TER</h2>
+    <p>Sejak Januari 2024, PPh 21 pegawai tetap dihitung dengan tarif efektif rata-rata (TER) sesuai PP 58/2023 dan PMK 168/2023. Aturan ini masih berlaku di 2026:</p>
+    <ol>
+      <li><strong>Januari–November:</strong> PPh 21 = penghasilan bruto sebulan × tarif TER. Bruto mencakup gaji, tunjangan, THR/bonus di bulan dibayar, dan premi asuransi (JKK, JKM, BPJS Kesehatan) yang dibayar perusahaan.</li>
+      <li><strong>Desember:</strong> pajak dihitung ulang setahun. Bruto setahun dikurangi biaya jabatan (5%, maksimal Rp6 juta) dan iuran pensiun/JHT yang dibayar pegawai, lalu dikurangi PTKP. Sisanya (PKP) dikenai tarif Pasal 17.</li>
+      <li><strong>Potongan Desember</strong> = PPh 21 setahun − total potongan Januari–November.</li>
+    </ol>
+
+    <h2>Contoh perhitungan PPh 21 gaji Rp{jt(ex.salary)} juta</h2>
+    <p>Karyawan berstatus TK/0 dengan gaji + tunjangan tetap Rp{id(ex.salary)} sebulan, tanpa THR terpisah, dan premi BPJS dibayar perusahaan:</p>
+    <table>
+      <tbody>
+        <tr><td>Premi JKK 0,24% + JKM 0,3% + BPJS Kesehatan 4%</td><td>Rp{id(exR.premiums)}</td></tr>
+        <tr><td>Penghasilan bruto sebulan</td><td>Rp{id(exR.gross)}</td></tr>
+        <tr><td>Tarif TER kategori A</td><td>{fmtRate(exR.rate)}</td></tr>
+        <tr><td><strong>PPh 21 Januari–November</strong></td><td><strong>Rp{id(exR.monthly)}</strong> per bulan</td></tr>
+        <tr><td>Bruto setahun</td><td>Rp{id(exR.annualGross)}</td></tr>
+        <tr><td>Biaya jabatan</td><td>− Rp{id(exR.jobCost)}</td></tr>
+        <tr><td>Iuran JHT 2% + JP 1% setahun</td><td>− Rp{id(exR.pension)}</td></tr>
+        <tr><td>PTKP TK/0</td><td>− Rp{id(exR.ptkp)}</td></tr>
+        <tr><td>PKP</td><td>Rp{id(exR.pkp)}</td></tr>
+        <tr><td>PPh 21 setahun (Pasal 17)</td><td>Rp{id(exR.annualTax)}</td></tr>
+        <tr><td><strong>PPh 21 Desember</strong></td><td><strong>Rp{id(exR.december)}</strong></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Potongan PPh 21 per gaji</h2>
+    <p>PPh 21 bulanan (Januari–November) untuk beberapa besaran gaji, termasuk premi BPJS yang dibayar perusahaan:</p>
+    <table>
+      <thead><tr><th>Gaji + tunjangan tetap</th><th>TK/0 (A)</th><th>K/1 (B)</th><th>K/3 (C)</th></tr></thead>
+      <tbody>
+        {SALARIES.map((g) => (
+          <tr><td>Rp{id(g)}</td>{(['TK/0', 'K/1', 'K/3'] as const).map((st) => <td>Rp{id(calc(g, st).monthly)}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+
+    <h2>Kategori TER dan PTKP 2026</h2>
+    <table>
+      <thead><tr><th>Status</th><th>PTKP setahun</th><th>Kategori TER</th></tr></thead>
+      <tbody>
+        {PTKP_ROWS.map(([label, st]) => <tr><td>{label}</td><td>Rp{id(ptkp(st))}</td><td>{terCategory(st)}</td></tr>)}
+      </tbody>
+    </table>
+
+    <h2>Tabel TER PPh 21 kategori A, B, dan C</h2>
+    <p>Tarif efektif bulanan sesuai lampiran PP 58/2023, dipakai untuk Januari–November. Rentang adalah penghasilan bruto sebulan.</p>
+    {(['A', 'B', 'C'] as const).map((k) => (
+      <details class="ter-table" open={k === 'A'}>
+        <summary>TER kategori {k} ({k === 'A' ? 'TK/0, TK/1, K/0' : k === 'B' ? 'TK/2, TK/3, K/1, K/2' : 'K/3'}) · {TER_TABLES[k].length} lapisan</summary>
+        <table>
+          <thead><tr><th>Penghasilan bruto sebulan</th><th>Tarif</th></tr></thead>
+          <tbody>
+            {TER_TABLES[k].map(([from, to, rate]) => (
+              <tr><td>{to === null ? `Lebih dari Rp${id(from - 1)}` : `Rp${id(from)} – Rp${id(to)}`}</td><td>{fmtRate(rate)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    ))}
+
+    <h2>Tarif Pasal 17 (UU HPP)</h2>
+    <table>
+      <thead><tr><th>PKP setahun</th><th>Tarif</th></tr></thead>
+      <tbody>
+        <tr><td>Sampai Rp60 juta</td><td>5%</td></tr>
+        <tr><td>Rp60 juta – Rp250 juta</td><td>15%</td></tr>
+        <tr><td>Rp250 juta – Rp500 juta</td><td>25%</td></tr>
+        <tr><td>Rp500 juta – Rp5 miliar</td><td>30%</td></tr>
+        <tr><td>Di atas Rp5 miliar</td><td>35%</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Kenapa hasilnya bisa beda dengan slip gaji</h2>
+    <ul>
+      <li>Perusahaan memakai metode <em>gross-up</em> (pajak ditanggung perusahaan dan ditambahkan sebagai tunjangan pajak).</li>
+      <li>Ada penghasilan tidak tetap bulan itu: lembur, insentif, komisi, atau tunjangan natura yang menjadi objek pajak.</li>
+      <li>Tarif JKK perusahaanmu bukan 0,24% (tarif JKK bergantung pada tingkat risiko pekerjaan, 0,24%–1,74%).</li>
+      <li>Kamu tidak bekerja penuh setahun di perusahaan yang sama, sehingga perhitungan ulang dilakukan di bulan terakhir bekerja.</li>
+    </ul>
+  </Fragment>
+</CalcPage>
+
+<script>
+  import { calculator, pct, rupiah } from '../../scripts/calc';
+  import { pph21, type Ptkp } from '../../scripts/pph21';
+
+  calculator(document.getElementById('calc-form') as HTMLFormElement, (c) => {
+    const salary = Math.max(0, c.num('gaji'));
+    const bonus = Math.max(0, c.num('bonus'));
+    const status = `${c.val('kawin') === 'K' ? 'K' : 'TK'}/${c.val('tanggungan') || '0'}` as Ptkp;
+    const r = pph21({
+      status,
+      salary,
+      bonus,
+      employerPremiums: c.checked('premi'),
+      employeeContributions: c.checked('iuran'),
+      jpCap: c.num('jpcap', 10_547_400),
+    });
+    const bpjs = r.deductions.jht + r.deductions.jp + r.deductions.kes;
+    c.out('monthly', rupiah(r.monthly));
+    c.out('status', status);
+    c.out('cat', r.category);
+    c.out('rate', pct(r.rate));
+    c.out('gross', rupiah(r.gross));
+    c.out('takehome', rupiah(r.takeHome));
+    c.stack('pay', [
+      { label: 'Gaji bersih', value: Math.max(0, r.takeHome), color: '#c6f135', note: rupiah(r.takeHome) },
+      { label: 'PPh 21', value: r.monthly, color: '#ff8a65', note: rupiah(r.monthly) },
+      { label: 'Iuran BPJS karyawan', value: bpjs, color: '#8ab4ff', note: rupiah(bpjs) },
+    ]);
+    c.show('bonus', bonus > 0);
+    c.out('bonusmonth', `${rupiah(r.bonusMonth)} (tarif ${pct(r.bonusRate)})`);
+    c.out('annual', rupiah(r.annualTax));
+    c.out('dec-label', r.december < 0 ? 'Dikembalikan di Desember' : 'Potongan Desember');
+    c.out('december', rupiah(Math.abs(r.december)));
+
+    c.out('b-gaji', rupiah(salary));
+    c.out('b-premi', rupiah(r.premiums));
+    c.out('b-gross', rupiah(r.gross));
+    c.out('b-iuran', `${rupiah(r.deductions.jht)} / ${rupiah(r.deductions.jp)} / ${rupiah(r.deductions.kes)}`);
+    c.out('b-agross', rupiah(r.annualGross));
+    c.out('b-job', '− ' + rupiah(r.jobCost));
+    c.out('b-pension', '− ' + rupiah(r.pension));
+    c.out('b-net', rupiah(r.net));
+    c.out('b-ptkp', '− ' + rupiah(r.ptkp));
+    c.out('b-pkp', rupiah(r.pkp));
+    c.out('b-annual', rupiah(r.annualTax));
+    c.out('b-jannov', rupiah(r.janNov));
+  });
+</script>

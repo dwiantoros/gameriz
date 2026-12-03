@@ -577,3 +577,13 @@ main > h1 { font-family: var(--display); font-size: 2.6rem; text-transform: uppe
 .footer__col h2 { font-family: var(--display); font-weight: 700; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink); margin-bottom: 4px; }
 .footer__legal { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 16px; padding-bottom: 20px; font-size: 0.8rem; color: var(--muted); }
 
+/* ---------- "Coba kalkulator" box on articles and hubs (calculator pages use /styles/calc.css) ---------- */
+.calc-links { margin: 22px 0; border: 2px solid var(--ink); border-radius: var(--r); background: var(--surface); box-shadow: 4px 4px 0 var(--volt); padding: 12px 14px; }
+.calc-links__label { margin: 0 0 6px; font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.95rem; }
+.calc-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.calc-links a { display: flex; flex-direction: column; padding: 6px 0; line-height: 1.35; }
+.calc-links li + li a { border-top: 1px dashed var(--line); padding-top: 10px; }
+.calc-links a strong { font-size: 1rem; }
+.calc-links a span { font-size: 0.86rem; color: var(--muted); }
+.calc-links a:hover strong { text-decoration: underline; text-decoration-color: var(--volt-deep); text-decoration-thickness: 2px; }
+.archive-header .calc-links { font-size: 1rem; }

@@ -1,0 +1,113 @@
+---
+import CalcPage from '../../components/CalcPage.astro';
+import Field from '../../components/calc/Field.astro';
+
+// Same pricing as the calculator defaults; the guide's numbers are computed, not typed.
+const SINGLE = 60;
+const FIVE = 270;
+const PRICE = 250;
+const id = (n: number) => n.toLocaleString('id-ID');
+const cost = (draws: number) => Math.floor(draws / 5) * FIVE + (draws % 5) * SINGLE;
+const CORES = [0, 50, 100, 150, 180];
+---
+<CalcPage slug="magic-wheel-ml" lead="Masukkan Magic Core dan Magic Potion yang sudah kamu punya. Kalkulator Magic Wheel ML ini menghitung sisa draw, diamond, dan biaya rupiah paling banyak yang dibutuhkan untuk menukar skin Legend di Magic Wheel Mobile Legends.">
+  <Field name="core" label="Magic Core yang dimiliki" value="0" stepper min={0} max={999} chips={[0, 50, 100, 150].map((v) => ({ label: String(v), value: v }))} />
+  <Field name="potion" label="Magic Potion yang dimiliki" value="0" stepper min={0} max={999} hint="1 Magic Potion = 1 kali draw gratis." />
+  <Field name="target" label="Target Magic Core" value="200" stepper min={1} max={999} hint="Skin Legend: 200 Magic Core." />
+  <details class="calc__more">
+    <summary>Pengaturan harga</summary>
+    <div class="calc__more-body">
+      <Field name="single" label="Harga draw 1x" value="60" suffix="dm" min={1} />
+      <Field name="five" label="Harga draw 5x" value="270" suffix="dm" min={1} />
+      <Field name="price" label="Harga 1 diamond" value="250" kind="money" prefix="Rp" />
+    </div>
+  </details>
+
+  <Fragment slot="result">
+    <span class="result__label" data-primary-label>Diamond paling banyak</span>
+    <strong class="result__big" data-primary data-pulse data-out="dm">0</strong>
+    <p class="result__sub">Sekitar <b data-out="rp">Rp0</b> untuk skin Legend</p>
+    <div class="meter" aria-hidden="true">
+      <span class="meter__fill meter__fill--alt" data-meter="with-potion"></span>
+      <span class="meter__fill" data-meter="core"></span>
+    </div>
+    <div class="meter__scale" aria-hidden="true"><span>0</span><span><b data-out="progress">0</b> terkumpul</span><span data-out="target-label">200</span></div>
+    <ul class="legend" style="margin-top:12px">
+      <li><i style="background:var(--volt)"></i><span>Magic Core dimiliki</span></li>
+      <li><i style="background:var(--accent)"></i><span>Ditambah Magic Potion</span></li>
+    </ul>
+    <dl class="result__stats">
+      <div><dt>Sisa Magic Core</dt><dd data-pulse data-out="need">0</dd></div>
+      <div><dt>Draw berbayar</dt><dd data-pulse data-out="draws">0</dd></div>
+      <div class="is-wide"><dt>Cara beli paling hemat</dt><dd data-pulse data-out="split">–</dd></div>
+    </dl>
+    <p class="result__note">Hitungan jaminan (1 Magic Core per draw). Bonus Magic Core dari draw yang beruntung membuat biaya aslinya bisa lebih rendah.</p>
+  </Fragment>
+
+  <Fragment slot="guide">
+    <h2>Cara pakai kalkulator Magic Wheel</h2>
+    <ol>
+      <li>Buka <strong>Draw → Magic Wheel</strong> di Mobile Legends dan lihat jumlah Magic Core di pojok layar.</li>
+      <li>Cek jumlah <strong>Magic Potion</strong> di Tas (Bag). Setiap potion dipakai untuk satu draw gratis.</li>
+      <li>Isi keduanya ke kalkulator. Target bawaan 200 Magic Core untuk skin Legend.</li>
+      <li>Ubah harga per diamond di <em>Pengaturan harga</em> sesuai harga top up yang biasa kamu pakai.</li>
+    </ol>
+
+    <h2>Cara kerja Magic Wheel ML</h2>
+    <p>Magic Wheel adalah event draw permanen Mobile Legends dengan hadiah utama skin Legend. Setiap draw memberi Magic Core, dan skin Legend bisa ditukar setelah Magic Core mencapai 200. Itu sebabnya 200 draw disebut jaminan skin Legend. Selain Magic Core, draw juga bisa memberi hadiah lain seperti fragmen, skin trial, atau item.</p>
+
+    <h2>Rumus biaya skin Legend</h2>
+    <ol>
+      <li>Sisa draw = target Magic Core − Magic Core dimiliki − Magic Potion.</li>
+      <li>Draw dibeli sebanyak mungkin dengan paket 5x ({FIVE} diamond), sisanya draw 1x ({SINGLE} diamond).</li>
+      <li>Biaya rupiah = total diamond × harga per diamond saat top up.</li>
+    </ol>
+    <p>Dari nol, 200 draw = 40 paket 5x × {FIVE} diamond = <strong>{id(cost(200))} diamond</strong>. Dengan harga Rp{PRICE} per diamond, itu sekitar Rp{id(cost(200) * PRICE)}.</p>
+
+    <h2>Tabel diamond Magic Wheel dari Magic Core yang dimiliki</h2>
+    <table>
+      <thead><tr><th>Magic Core dimiliki</th><th>Sisa draw</th><th>Diamond paling banyak</th><th>Perkiraan rupiah</th></tr></thead>
+      <tbody>
+        {CORES.map((c) => (
+          <tr><td>{id(c)}</td><td>{id(200 - c)}</td><td>{id(cost(200 - c))}</td><td>Rp{id(cost(200 - c) * PRICE)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+
+    <h2>Tips hemat diamond untuk Magic Wheel</h2>
+    <ul>
+      <li>Kumpulkan Magic Potion dari event gratis sebelum mulai membeli draw.</li>
+      <li>Selalu pakai paket 5x, hematnya {SINGLE * 5 - FIVE} diamond setiap 5 draw.</li>
+      <li>Top up saat ada bonus diamond (misalnya bonus first top up atau promo kanal pembayaran) agar harga per diamond turun.</li>
+      <li>Tunggu skin Legend yang benar-benar kamu incar: Magic Core tidak hangus, jadi bisa ditabung.</li>
+    </ul>
+  </Fragment>
+</CalcPage>
+
+<script>
+  import { calculator, fmt, rupiah } from '../../scripts/calc';
+
+  calculator(document.getElementById('calc-form') as HTMLFormElement, (c) => {
+    const int = (k: string, d = 0) => Math.max(0, Math.floor(c.num(k, d)));
+    const target = int('target', 200) || 200;
+    const core = int('core');
+    const potion = int('potion');
+    const need = Math.max(0, target - core);
+    const draws = Math.max(0, need - potion);
+    const single = int('single', 60) || 60;
+    const five = int('five', 270) || 270;
+    // Use a 5x pack only while it is cheaper than five singles.
+    const packs = five < single * 5 ? Math.floor(draws / 5) : 0;
+    const singles = draws - packs * 5;
+    const dm = packs * five + singles * single;
+    c.out('dm', `${fmt(dm)} dm`);
+    c.out('rp', rupiah(dm * Math.max(0, c.num('price', 250))));
+    c.meter('core', (core / target) * 100);
+    c.meter('with-potion', ((core + potion) / target) * 100);
+    c.out('progress', `${fmt(Math.min(core + potion, target))}/${fmt(target)}`);
+    c.out('target-label', fmt(target));
+    c.out('need', fmt(need));
+    c.out('draws', fmt(draws));
+    c.out('split', draws ? [packs && `${fmt(packs)} × draw 5x`, singles && `${fmt(singles)} × draw 1x`].filter(Boolean).join(' + ') : 'Sudah cukup, tukar skin-nya!');
+  });
+</script>

@@ -242,7 +242,7 @@ export default {
     const id = en ? null : path.match(ARTICLE_RE);
     let row: Row | null = null;
     if (en && en[1] !== 'author') row = await findEn(env, en[1], en[2]);
-    else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en') row = await findId(env, id[1], id[2]);
+    else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en' && id[1] !== 'kalkulator') row = await findId(env, id[1], id[2]);
     if (row) {
       const res = secure(await renderArticle(env, en ? 'en' : 'id', row, url.origin));
       ctx.waitUntil(cache.put(cacheKey, res.clone()));

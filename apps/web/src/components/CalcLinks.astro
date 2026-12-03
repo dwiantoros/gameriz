@@ -1,0 +1,20 @@
+---
+// "Coba kalkulator" box on articles, subchannel hubs, and channels about the same subject (internal links that help the
+// calculator pages rank). Renders nothing when no calculator fits.
+import { calcUrl, type Calculator } from '../lib/calculators';
+
+interface Props {
+  calcs: Calculator[];
+}
+const { calcs } = Astro.props;
+---
+{calcs.length > 0 && (
+  <aside class="calc-links" aria-label="Kalkulator terkait" data-pagefind-ignore>
+    <p class="calc-links__label">Coba kalkulator</p>
+    <ul>
+      {calcs.map((c) => (
+        <li><a href={calcUrl(c)}><strong>Kalkulator {c.name}</strong><span>{c.blurb}</span></a></li>
+      ))}
+    </ul>
+  </aside>
+)}

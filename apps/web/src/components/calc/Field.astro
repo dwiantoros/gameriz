@@ -1,0 +1,54 @@
+---
+// One calculator input: label, optional −/+ stepper, prefix/suffix inside the box, quick-pick chips, and a hint.
+// "int" and "money" fields accept digits only and show thousands separators (see scripts/calc.ts).
+interface Props {
+  name: string;
+  label: string;
+  value?: string | number;
+  kind?: 'int' | 'money' | 'decimal';
+  prefix?: string;
+  suffix?: string;
+  /** Name of a [data-out] the page script fills, for a suffix that changes (e.g. the game's currency). */
+  suffixOut?: string;
+  hint?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  stepper?: boolean;
+  chips?: { label: string; value: string | number }[];
+  placeholder?: string;
+  wide?: boolean;
+}
+const { name, label, value = '', kind = 'int', prefix, suffix, suffixOut, hint, min, max, step = 1, stepper = false, chips, placeholder, wide } = Astro.props;
+const id = `f-${name}`;
+const grouped = kind !== 'decimal';
+---
+<div class:list={['field', wide && 'field--wide']}>
+  <label class="field__label" for={id}>{label}</label>
+  <div class:list={['field__box', stepper && 'field__box--step']}>
+    {stepper && <button type="button" class="field__step" data-step={-step} aria-label={`Kurangi ${label}`} tabindex="-1">−</button>}
+    {prefix && <span class="field__affix" aria-hidden="true">{prefix}</span>}
+    <input
+      id={id}
+      name={name}
+      type="text"
+      inputmode={kind === 'decimal' ? 'decimal' : 'numeric'}
+      autocomplete="off"
+      value={String(value)}
+      placeholder={placeholder}
+      data-num={kind}
+      data-money={grouped ? '' : undefined}
+      data-min={min}
+      data-max={max}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+    />
+    {(suffix || suffixOut) && <span class="field__affix" aria-hidden="true" data-out={suffixOut}>{suffix}</span>}
+    {stepper && <button type="button" class="field__step" data-step={step} aria-label={`Tambah ${label}`} tabindex="-1">+</button>}
+  </div>
+  {chips && (
+    <div class="field__chips" role="group" aria-label={`Pilihan cepat ${label}`}>
+      {chips.map((c) => <button type="button" class="chip" data-set={c.value} aria-pressed="false">{c.label}</button>)}
+    </div>
+  )}
+  {hint && <p class="field__hint" id={`${id}-hint`}>{hint}</p>}
+</div>

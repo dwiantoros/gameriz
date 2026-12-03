@@ -11,8 +11,9 @@ import { existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const BUDGET = { htmlKB: 120, cssKB: 40 };
-// Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, and Pagefind on /cari only.
-const ALLOWED_SCRIPTS = [/^\/scripts\/(site|search)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
+// Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, Pagefind on /cari only, and the
+// calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them).
+const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
   const out = [];
@@ -103,11 +104,14 @@ export async function runSeoCheck(dist) {
     }
 
     const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
-    if (blocking > 1 && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    // /cari loads Pagefind's stylesheet; calculator pages add /styles/calc.css.
+    if (blocking > (page.startsWith('/kalkulator') ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
     for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
       const src = attr(s, 'src');
+      if (src.startsWith('/_astro/') && !page.startsWith('/kalkulator')) err(`skrip kalkulator di luar /kalkulator: ${src}`);
       if (!ALLOWED_SCRIPTS.some((re) => re.test(src))) err(`skrip tidak diizinkan di halaman publik: ${src}`);
-      if (!/\s(async|defer)[\s>=]/.test(s) && !src.startsWith('/pagefind/')) err(`skrip render-blocking (tanpa async/defer): ${src}`);
+      // type="module" scripts are deferred by the browser.
+      if (!/\s(async|defer)[\s>=]/.test(s) && !/\stype="module"/.test(s) && !src.startsWith('/pagefind/')) err(`skrip render-blocking (tanpa async/defer): ${src}`);
     }
   }
 

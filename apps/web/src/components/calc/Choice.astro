@@ -1,0 +1,24 @@
+---
+// Segmented choice (radio group styled as buttons): faster than a dropdown for 2–6 options.
+interface Props {
+  name: string;
+  label: string;
+  options: { value: string; label: string; sub?: string }[];
+  value: string;
+  /** Buttons per row on wide screens. */
+  cols?: number;
+  wide?: boolean;
+}
+const { name, label, options, value, cols = options.length, wide } = Astro.props;
+---
+<fieldset class:list={['choice', wide && 'field--wide']} style={`--cols:${cols}`}>
+  <legend class="field__label">{label}</legend>
+  <div class="choice__opts">
+    {options.map((o) => (
+      <label class="choice__opt">
+        <input type="radio" name={name} value={o.value} checked={o.value === value} />
+        <span class="choice__face"><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>
+      </label>
+    ))}
+  </div>
+</fieldset>

@@ -1,0 +1,207 @@
+---
+// Shell for one /kalkulator page:
+//   hero (breadcrumb, H1, lead, byline) → calculator (inputs left, sticky result panel right; a result dock on mobile)
+//   → guide with a sticky table of contents → FAQ accordion → sources → related articles → other calculators.
+// Slots: default = the form's fields, "result" = the result panel, "guide" = the explanation (its <h2>s feed the TOC).
+// The page script wires the form with calculator(document.getElementById('calc-form'), ...).
+// JSON-LD: WebPage + WebApplication + FAQPage + BreadcrumbList.
+import { formatDateId, slugify } from '@gameriz/shared';
+import Breadcrumb from './Breadcrumb.astro';
+import Icon from './calc/Icon.astro';
+import PostCard from './PostCard.astro';
+import Layout from '../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../lib/data';
+import { CALC_BASE, CALCULATORS, GROUP_ACCENT, calcArticles, calcOgPath, calcUrl, getCalculator } from '../lib/calculators';
+
+interface Props {
+  slug: string;
+  /** One paragraph under the H1: what to enter and what you get. */
+  lead: string;
+}
+
+const { slug, lead } = Astro.props;
+const d = getData('id');
+const calc = getCalculator(slug);
+const path = calcUrl(calc);
+const url = absolute(d, path);
+const siteUrl = absolute(d, '/').replace(/\/$/, '');
+const ogImage = siteUrl + calcOgPath(calc);
+const date = (iso: string) => formatDateId(iso + 'T00:00:00+07:00', false);
+const redaksi = d.pages.find((p) => p.key === 'redaksi');
+const accent = GROUP_ACCENT[calc.group];
+
+// Give every guide <h2> an id and list them as the table of contents (jump links can show as sitelinks in Google).
+const toc: { id: string; label: string }[] = [];
+const rawGuide = Astro.slots.has('guide') ? await Astro.slots.render('guide') : '';
+const guide = rawGuide.replace(/<h2>([\s\S]*?)<\/h2>/g, (_, inner: string) => {
+  const label = inner.replace(/<[^>]+>/g, '').trim();
+  const id = slugify(label) || `bagian-${toc.length + 1}`;
+  toc.push({ id, label });
+  return `<h2 id="${id}">${inner}</h2>`;
+});
+toc.push({ id: 'faq', label: 'Pertanyaan yang sering ditanyakan' });
+
+const crumbs = [
+  { name: 'Beranda', url: d.paths.home },
+  { name: 'Kalkulator', url: CALC_BASE },
+  { name: calc.name },
+];
+const org = { '@id': `${siteUrl}/#organization` };
+const jsonLd = [
+  {
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: calc.metaTitle,
+    headline: calc.title,
+    description: calc.description,
+    inLanguage: 'id-ID',
+    isPartOf: { '@id': `${siteUrl}/#website` },
+    datePublished: calc.published,
+    dateModified: calc.updated,
+    primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    about: calc.about.map((name) => ({ '@type': 'Thing', name })),
+    author: org,
+    publisher: org,
+    breadcrumb: { '@id': `${url}#breadcrumb` },
+    mainEntity: { '@id': `${url}#app` },
+    citation: calc.sources.map((s) => s.url),
+  },
+  {
+    '@type': 'WebApplication',
+    '@id': `${url}#app`,
+    name: `Kalkulator ${calc.name}`,
+    url,
+    description: calc.description,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Web browser',
+    browserRequirements: 'Requires JavaScript',
+    inLanguage: 'id-ID',
+    isAccessibleForFree: true,
+    image: ogImage,
+    dateModified: calc.updated,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+    publisher: org,
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: calc.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    '@id': `${url}#breadcrumb`,
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, ...(c.url ? { item: absolute(d, c.url) } : {}) })),
+  },
+];
+const articles = calcArticles(d, calc, 4);
+const others = CALCULATORS.filter((c) => c.slug !== slug);
+---
+<Layout title={calc.metaTitle} description={calc.description} path={path} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/calc.css']}>
+  <div class="calc-page" style={`--accent:${accent}`}>
+    <article data-pagefind-body>
+      <header class="calc-hero">
+        <div class="calc-hero__text">
+          <Breadcrumb items={crumbs} />
+          <p class="calc-hero__kicker"><span>Kalkulator</span>{calc.group}</p>
+          <h1>{calc.title}</h1>
+          <p class="calc-hero__lead">{lead}</p>
+          <ul class="calc-hero__meta" data-pagefind-ignore>
+            <li>Oleh {redaksi ? <a href={redaksi.url}>Redaksi {d.settings.site.name}</a> : <>Redaksi {d.settings.site.name}</>}</li>
+            <li>Diperbarui <time datetime={calc.updated}>{date(calc.updated)}</time></li>
+            <li class="calc-hero__badge">Gratis · tanpa login</li>
+          </ul>
+        </div>
+        <div class="calc-hero__art" aria-hidden="true"><Icon name={calc.slug} size={72} /></div>
+      </header>
+
+      <section class="calc" aria-label={`Kalkulator ${calc.name}`} data-pagefind-ignore>
+        <div class="calc__grid">
+          <form class="calc__form" id="calc-form" novalidate>
+            <div class="calc__head">
+              <h2 class="calc__title">Isi data</h2>
+              <button type="button" class="calc__reset" data-calc-reset>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                Atur ulang
+              </button>
+            </div>
+            <div class="calc__fields"><slot /></div>
+            <noscript><p class="calc__note">Aktifkan JavaScript agar kalkulator bisa menghitung.</p></noscript>
+          </form>
+          <aside class="calc__panel" id="hasil" aria-live="polite">
+            <slot name="result" />
+            <div class="calc__actions">
+              <button type="button" class="btn-calc btn-calc--primary" data-calc-share hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+                <span>Bagikan hasil</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="calc-dock" data-dock data-pagefind-ignore>
+        <div><span data-dock-label>Hasil</span><strong data-dock-value>–</strong></div>
+        <a href="#hasil">Lihat hasil</a>
+      </div>
+
+      <div class="calc-body">
+        <nav class="calc-toc" aria-label="Daftar isi" data-pagefind-ignore>
+          <p class="calc-toc__title">Daftar isi</p>
+          <ol>{toc.map((t) => <li><a href={`#${t.id}`}>{t.label}</a></li>)}</ol>
+        </nav>
+        <div class="calc-body__main">
+          <div class="prose calc-guide">
+            <Fragment set:html={guide} />
+            <h2 id="faq">Pertanyaan yang sering ditanyakan</h2>
+          </div>
+          <div class="faq">
+            {calc.faq.map((f, i) => (
+              <details class="faq__item" open={i === 0}>
+                <summary><h3>{f.q}</h3></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+
+          {calc.sources.length > 0 && (
+            <aside class="sources" data-pagefind-ignore>
+              <h2>Sumber dan rujukan</h2>
+              <ul>{calc.sources.map((s) => <li><a href={s.url} rel="noopener" target="_blank">{s.label}</a></li>)}</ul>
+            </aside>
+          )}
+          <p class="calc-updated" data-pagefind-ignore>
+            Terbit {date(calc.published)}, rumus dan angka terakhir diperiksa {date(calc.updated)}. Hasil kalkulator adalah perkiraan.
+            Menemukan kesalahan? Hubungi redaksi agar kami perbaiki.
+          </p>
+        </div>
+      </div>
+    </article>
+
+    {articles.length > 0 && (
+      <section class="calc-related" data-pagefind-ignore>
+        <h2 class="rule rule--small">Baca juga</h2>
+        <div class="calc-related__grid">
+          {articles.map((p) => <PostCard post={p} variant="card" />)}
+        </div>
+      </section>
+    )}
+
+    <nav class="calc-more" aria-label="Kalkulator lainnya" data-pagefind-ignore>
+      <h2 class="rule rule--small">Kalkulator lainnya</h2>
+      <ul class="calc-grid">
+        {others.map((c) => (
+          <li>
+            <a class="calc-card" href={calcUrl(c)} style={`--accent:${GROUP_ACCENT[c.group]}`}>
+              <span class="calc-card__icon"><Icon name={c.slug} size={26} /></span>
+              <span class="calc-card__group">{c.group}</span>
+              <strong>Kalkulator {c.name}</strong>
+              <span class="calc-card__blurb">{c.blurb}</span>
+              <span class="calc-card__go" aria-hidden="true">Buka kalkulator →</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</Layout>

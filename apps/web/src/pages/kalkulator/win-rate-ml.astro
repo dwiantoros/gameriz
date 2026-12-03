@@ -1,0 +1,153 @@
+---
+import CalcPage from '../../components/CalcPage.astro';
+import Field from '../../components/calc/Field.astro';
+
+// Worked numbers in the guide are computed with the same formula as the calculator, so text and tool never disagree.
+const streak = (total: number, wr: number, target: number) => {
+  const wins = Math.round(total * wr);
+  return Math.max(0, Math.ceil((target * total - wins) / (1 - target) - 1e-9));
+};
+const id = (n: number) => n.toLocaleString('id-ID');
+const TABLE_TOTALS = [100, 300, 500, 1000, 2000];
+const TABLE_STEPS: [number, number][] = [[0.5, 0.55], [0.5, 0.6], [0.55, 0.6], [0.6, 0.65], [0.6, 0.7]];
+---
+<CalcPage slug="win-rate-ml" lead="Masukkan total match dan win rate (WR) sekarang dari profil Mobile Legends, lalu target WR yang kamu incar. Kalkulator WR ML ini langsung menghitung berapa kali harus menang beruntun, berapa kali boleh kalah, dan berapa match yang dibutuhkan dengan WR harianmu.">
+  <Field name="total" label="Total match" value="500" stepper min={0} hint="Lihat di Profil → Statistik." />
+  <Field name="wr" label="Win rate sekarang" value="52.4" kind="decimal" suffix="%" hint="Isi dengan 2 angka desimal bila ada." />
+  <Field
+    name="target"
+    label="Target win rate"
+    value="60"
+    kind="decimal"
+    suffix="%"
+    wide
+    chips={[55, 60, 65, 70, 75].map((v) => ({ label: `${v}%`, value: v }))}
+  />
+  <Field name="pace" label="WR rata-rata ke depan (opsional)" value="65" kind="decimal" suffix="%" wide hint="Untuk skenario realistis: perkiraan WR-mu di match berikutnya." />
+
+  <Fragment slot="result">
+    <div data-show="err" hidden><p class="result__error" data-out="err"></p></div>
+    <div data-show="ok" data-state-for="wr">
+      <span class="result__label" data-primary-label data-out="headline-label">Menang beruntun yang dibutuhkan</span>
+      <strong class="result__big" data-primary data-pulse data-out="headline">0</strong>
+      <p class="result__sub" data-out="headline-note"></p>
+      <div class="meter" aria-hidden="true">
+        <span class="meter__fill" data-meter="wr"></span>
+        <span class="meter__mark" data-mark="target" data-label="Target"></span>
+      </div>
+      <div class="meter__scale" aria-hidden="true"><span>0%</span><span>WR sekarang <b data-out="wr-now">0%</b></span><span>100%</span></div>
+      <dl class="result__stats">
+        <div><dt>Menang sekarang</dt><dd data-pulse data-out="wins">0</dd></div>
+        <div><dt>Kalah sekarang</dt><dd data-pulse data-out="losses">0</dd></div>
+        <div class="is-wide"><dt>Boleh kalah beruntun sebelum WR di bawah target</dt><dd data-pulse data-out="buffer">0</dd></div>
+        <div class="is-wide" data-show="pace"><dt>Match yang dibutuhkan dengan WR <span data-out="pace-wr"></span></dt><dd data-pulse data-out="pace-matches">0</dd></div>
+      </dl>
+    </div>
+  </Fragment>
+
+  <Fragment slot="guide">
+    <h2>Cara pakai kalkulator WR ML</h2>
+    <ol>
+      <li>Buka Mobile Legends, ketuk foto profil, lalu pilih tab <strong>Statistik</strong> (Battlefield). Untuk WR satu hero, buka <strong>Favorit</strong> lalu pilih hero-nya.</li>
+      <li>Pilih mode yang ingin dihitung (misalnya <em>Ranked</em> atau <em>Semua</em>), lalu catat <strong>total match</strong> dan <strong>WR</strong>.</li>
+      <li>Isi kedua angka itu ke kalkulator, lalu isi <strong>target WR</strong>. Hasilnya langsung muncul tanpa perlu menekan tombol.</li>
+      <li>Opsional: isi <strong>WR rata-rata ke depan</strong> untuk tahu jumlah match yang realistis bila kamu tidak selalu menang.</li>
+    </ol>
+
+    <h2>Rumus menghitung WR ML</h2>
+    <p>Win rate adalah persentase match yang dimenangkan: <strong>WR = menang ÷ total match × 100%</strong>. Dari total match dan WR, jumlah menang sekarang adalah total × WR.</p>
+    <p>Untuk naik ke target WR <em>t</em> dengan menang beruntun sebanyak <em>n</em> kali, berlaku (menang + n) ÷ (total + n) ≥ t. Hasilnya:</p>
+    <p><strong>n = (t × total − menang) ÷ (1 − t)</strong>, dibulatkan ke atas.</p>
+    <p>Kalau ke depan kamu tidak selalu menang tetapi rata-rata WR-mu <em>p</em> lebih tinggi dari target, jumlah match yang dibutuhkan adalah <strong>(t × total − menang) ÷ (p − t)</strong>. Semakin dekat WR harianmu ke target, semakin banyak match yang diperlukan.</p>
+    <p>Sebaliknya, jumlah kekalahan beruntun yang masih aman sebelum WR jatuh di bawah target adalah <strong>menang ÷ t − total</strong>, dibulatkan ke bawah.</p>
+
+    <h2>Contoh menghitung WR Mobile Legends</h2>
+    <p>Akun dengan 500 match dan WR 52,4% punya 262 kemenangan. Untuk mencapai 60% tanpa kalah, dibutuhkan (0,6 × 500 − 262) ÷ 0,4 = <strong>{id(streak(500, 0.524, 0.6))} kemenangan beruntun</strong>. Dengan WR rata-rata 65%, dibutuhkan sekitar (300 − 262) ÷ 0,05 = 760 match.</p>
+    <p>Bandingkan dengan akun yang baru 100 match di WR yang sama: cukup {id(streak(100, 0.524, 0.6))} kemenangan beruntun. Itu sebabnya menaikkan WR jauh lebih mudah di awal season atau di hero yang baru dipakai.</p>
+
+    <h2>Tabel win streak untuk naik WR</h2>
+    <p>Jumlah kemenangan beruntun yang dibutuhkan, dihitung dengan rumus di atas:</p>
+    <table>
+      <thead>
+        <tr><th>Dari → ke</th>{TABLE_TOTALS.map((t) => <th>{id(t)} match</th>)}</tr>
+      </thead>
+      <tbody>
+        {TABLE_STEPS.map(([from, to]) => (
+          <tr>
+            <td>{from * 100}% → {to * 100}%</td>
+            {TABLE_TOTALS.map((t) => <td>{id(streak(t, from, to))}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    <h2>Kenapa WR ML susah naik</h2>
+    <p>Setiap match baru bobotnya semakin kecil seiring bertambahnya total match. Di 100 match, satu kemenangan menggeser WR sekitar 0,5 poin; di 2.000 match, satu kemenangan hanya menggeser sekitar 0,02 poin. Kalah beruntun juga terasa lebih berat karena kamu butuh lebih dari satu kemenangan untuk menutup setiap kekalahan bila target WR di atas 50%.</p>
+
+    <h2>Tips menaikkan WR ML</h2>
+    <ul>
+      <li>Fokus pada 2–3 hero per role yang paling kamu kuasai; WR per hero naik lebih cepat dari WR akun.</li>
+      <li>Pelajari meta hero dan item terbaru sebelum push rank, terutama setelah patch besar.</li>
+      <li>Berhenti main setelah kalah 2 kali beruntun. Bermain dalam keadaan kesal biasanya memperpanjang lose streak.</li>
+      <li>Main bareng teman satu party agar komunikasi dan pembagian role lebih jelas.</li>
+      <li>Pakai mode Klasik untuk mencoba hero baru agar WR Ranked tidak turun.</li>
+    </ul>
+  </Fragment>
+</CalcPage>
+
+<script>
+  import { calculator, fmt, pct } from '../../scripts/calc';
+
+  calculator(document.getElementById('calc-form') as HTMLFormElement, (c) => {
+    const total = Math.floor(c.num('total', NaN));
+    const wr = c.num('wr', NaN) / 100;
+    const t = c.num('target', NaN) / 100;
+    const p = c.num('pace', NaN) / 100;
+    const err =
+      !(total >= 0) ? 'Isi total match dengan angka 0 atau lebih.'
+      : !(wr >= 0 && wr <= 1) ? 'Win rate sekarang harus antara 0 dan 100%.'
+      : !(t > 0 && t <= 1) ? 'Target win rate harus antara 0 dan 100%.'
+      : '';
+    c.show('err', !!err);
+    c.show('ok', !err);
+    if (err) return c.out('err', err);
+
+    const wins = Math.round(total * wr);
+    const losses = total - wins;
+    const current = total ? wins / total : 0;
+    c.out('wins', fmt(wins));
+    c.out('losses', fmt(losses));
+    c.out('wr-now', pct(current * 100, 1));
+    c.meter('wr', current * 100);
+    c.mark('target', t * 100, `Target ${pct(t * 100, 1)}`);
+
+    if (current >= t) {
+      c.state('wr', 'good');
+      c.out('headline-label', 'Target sudah tercapai');
+      c.out('headline', pct(current * 100));
+      c.out('headline-note', `WR-mu sudah di atas target ${pct(t * 100)}. Pertahankan!`);
+    } else if (t >= 1) {
+      c.state('wr', 'warn');
+      c.out('headline-label', 'Menang beruntun yang dibutuhkan');
+      c.out('headline', '∞');
+      c.out('headline-note', 'WR 100% tidak bisa dicapai setelah pernah kalah.');
+    } else {
+      c.state('wr', '');
+      const n = Math.max(0, Math.ceil((t * total - wins) / (1 - t) - 1e-9));
+      c.out('headline-label', 'Menang beruntun yang dibutuhkan');
+      c.out('headline', `${fmt(n)}×`);
+      c.out('headline-note', `Dari ${pct(current * 100)} ke ${pct(t * 100)} tanpa kalah sekali pun.`);
+    }
+
+    // Losses in a row before the displayed WR drops below the target: wins / (total + L) >= t.
+    const buffer = current >= t ? Math.max(0, Math.floor(wins / t - total + 1e-9)) : 0;
+    c.out('buffer', current >= t ? `${fmt(buffer)} kali` : 'Belum ada, WR masih di bawah target');
+
+    const paceOk = Number.isFinite(p) && current < t && t < 1;
+    c.show('pace', paceOk);
+    if (paceOk) {
+      c.out('pace-wr', pct(p * 100, 1));
+      c.out('pace-matches', p > t ? `± ${fmt(Math.ceil((t * total - wins) / (p - t)))} match` : 'Tidak tercapai: WR ke depan harus di atas target');
+    }
+  });
+</script>

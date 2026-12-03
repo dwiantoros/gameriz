@@ -6,6 +6,8 @@ import PostCard from '../PostCard.astro';
 import { absolute, getData, pageUrl, topicPosts } from '../../lib/data';
 import type { TopicProps } from '../../lib/routes';
 import type { Lang } from '@gameriz/shared';
+import CalcLinks from '../CalcLinks.astro';
+import { calculatorsFor } from '../../lib/calculators';
 
 const { lang, topic, featured, posts, page, totalPages } = Astro.props as TopicProps & { lang: Lang };
 const d = getData(lang);
@@ -29,6 +31,7 @@ const collectionLd = {
     itemListElement: shown.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: p.absUrl, name: p.title })),
   },
 };
+const calcs = lang === 'id' && page === 1 ? calculatorsFor({ topic: topic.slug }) : [];
 ---
 <Archive
   base={topic.url}
@@ -51,6 +54,7 @@ const collectionLd = {
 >
   <Fragment slot="intro">
     {intro.map((para) => <p>{para}</p>)}
+    <CalcLinks calcs={calcs} />
   </Fragment>
   {page === 1 && featured.length > 0 && (
     <section class="related" slot="before-list">

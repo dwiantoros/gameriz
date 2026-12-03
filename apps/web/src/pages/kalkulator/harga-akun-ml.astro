@@ -1,0 +1,157 @@
+---
+import CalcPage from '../../components/CalcPage.astro';
+import Field from '../../components/calc/Field.astro';
+import Choice from '../../components/calc/Choice.astro';
+
+// Diamond-equivalent value per skin tier: what a player typically spends to get one (draw events included).
+// Kept in the page so the guide table and the script use the same numbers.
+const TIERS = [
+  { key: 'legend', label: 'Skin Legend', short: 'Legend', dm: 8000, value: 0, color: '#c6f135' },
+  { key: 'collector', label: 'Skin Collector / Grand Collection', short: 'Collector', dm: 6000, value: 0, color: '#7dd3fc' },
+  { key: 'collab', label: 'Skin kolaborasi terbatas (KOF, Transformers, dll.)', short: 'Kolaborasi (KOF, dll.)', dm: 3000, value: 0, color: '#f0abfc' },
+  { key: 'epic', label: 'Skin Epic', short: 'Epic', dm: 900, value: 2, color: '#fdba74' },
+  { key: 'starlight', label: 'Skin Starlight / Lightborn', short: 'Starlight / Lightborn', dm: 600, value: 4, color: '#a5b4fc' },
+  { key: 'special', label: 'Skin Special / Elite / lainnya', short: 'Special / Elite', dm: 250, value: 15, color: '#5eead4' },
+];
+const RANKS = [
+  { v: '1', label: 'Di bawah Legend', short: '< Legend' },
+  { v: '1.03', label: 'Legend', short: 'Legend' },
+  { v: '1.06', label: 'Mythic', short: 'Mythic' },
+  { v: '1.1', label: 'Mythical Honor', short: 'Honor' },
+  { v: '1.15', label: 'Mythical Glory', short: 'Glory' },
+  { v: '1.25', label: 'Mythical Immortal', short: 'Immortal' },
+];
+// Same constants as the script below; used for the worked example and tables in the guide.
+const HERO_DM = 100;
+const LOW = 0.12;
+const HIGH = 0.25;
+const PRICE = 250;
+const id = (n: number) => n.toLocaleString('id-ID');
+const example = { legend: 2, collector: 1, epic: 8, starlight: 6, special: 20, hero: 90 };
+const exampleDm = TIERS.reduce((s, t) => s + (example[t.key as keyof typeof example] ?? 0) * t.dm, 0) + example.hero * HERO_DM;
+const round10k = (n: number) => Math.round(n / 10000) * 10000;
+const exampleLow = round10k(exampleDm * PRICE * LOW * 1.15);
+const exampleHigh = round10k(exampleDm * PRICE * HIGH * 1.15);
+---
+<CalcPage slug="harga-akun-ml" lead="Isi jumlah skin per tier, jumlah hero, dan rank tertinggi akun Mobile Legends kamu untuk cek harga akun ML secara instan. Kalkulator menghitung nilai belanja diamond yang setara, lalu memperkirakan kisaran harga akun di pasar akun bekas.">
+  <p class="calc__group-title">Jumlah skin per tier</p>
+  {TIERS.map((t) => <Field name={t.key} label={t.short} value={t.value} stepper min={0} max={999} />)}
+  <p class="calc__group-title">Akun</p>
+  <Field name="hero" label="Jumlah hero" value="60" stepper min={0} max={200} chips={[30, 60, 90, 120].map((v) => ({ label: String(v), value: v }))} />
+  <Choice name="rank" label="Rank tertinggi (season mana pun)" value="1.06" cols={3} wide options={RANKS.map((r) => ({ value: r.v, label: r.short, sub: r.v === '1' ? 'tanpa bonus' : `+${Math.round((Number(r.v) - 1) * 100)}%` }))} />
+  <Choice
+    name="bind"
+    label="Kelengkapan data akun"
+    value="1"
+    cols={3}
+    wide
+    options={[
+      { value: '1', label: 'Lengkap', sub: 'Moonton + email asli' },
+      { value: '0.8', label: 'Sosmed saja', sub: 'Google/FB/TikTok' },
+      { value: '0.6', label: 'Tidak lengkap', sub: 'pernah dipulihkan' },
+    ]}
+  />
+  <details class="calc__more">
+    <summary>Pengaturan harga diamond</summary>
+    <div class="calc__more-body">
+      <Field name="price" label="Harga 1 diamond" value="250" kind="money" prefix="Rp" hint="Rata-rata top up resmi Rp230–Rp280 per diamond." />
+    </div>
+  </details>
+  <div hidden data-tiers={JSON.stringify(TIERS.map(({ key, dm, short, color }) => ({ key, dm, short, color })))}></div>
+
+  <Fragment slot="result">
+    <span class="result__label" data-primary-label>Perkiraan harga akun</span>
+    <strong class="result__big" data-primary data-pulse data-out="mid">Rp0</strong>
+    <p class="result__sub">Kisaran pasar <b data-out="range">Rp0 – Rp0</b></p>
+    <div class="stack" data-stack="value" aria-hidden="true"></div>
+    <ul class="legend" data-legend="value"></ul>
+    <dl class="result__stats">
+      <div><dt>Total skin</dt><dd data-pulse data-out="skins">0</dd></div>
+      <div><dt>Nilai setara diamond</dt><dd data-pulse data-out="dm">0</dd></div>
+      <div class="is-wide"><dt>Nilai belanja dengan harga top up</dt><dd data-pulse data-out="spend">Rp0</dd></div>
+    </dl>
+    <p class="result__note">Estimasi, bukan penawaran. Ketentuan Moonton melarang jual beli akun, dan akun yang dijual berisiko diambil kembali lewat pemulihan akun.</p>
+  </Fragment>
+
+  <Fragment slot="guide">
+    <h2>Cara cek harga akun ML dengan kalkulator</h2>
+    <ol>
+      <li>Buka <strong>Profil → Koleksi</strong> (Skin) di Mobile Legends dan hitung jumlah skin per tier. Label tier tertulis di pojok kartu skin.</li>
+      <li>Catat <strong>jumlah hero</strong> dari menu Hero, dan <strong>rank tertinggi</strong> yang pernah dicapai dari riwayat season di profil.</li>
+      <li>Isi angka itu ke kalkulator dan pilih kelengkapan data akun. Kisaran harga langsung muncul.</li>
+      <li>Buka <em>Pengaturan harga</em> bila harga diamond yang biasa kamu beli berbeda dari Rp250 per diamond.</li>
+    </ol>
+
+    <h2>Cara kalkulator menghitung harga akun ML</h2>
+    <ol>
+      <li>Setiap skin diberi nilai setara diamond sesuai tier-nya (tabel di bawah). Hero dihitung {HERO_DM} diamond per hero.</li>
+      <li>Total diamond dikalikan harga diamond untuk mendapat nilai belanja dalam rupiah.</li>
+      <li>Akun bekas biasanya terjual di kisaran <strong>{LOW * 100}–{HIGH * 100}% dari nilai belanja</strong>. Angka itu dikalikan bonus rank tertinggi dan dikurangi bila data akun tidak lengkap.</li>
+    </ol>
+    <table>
+      <thead><tr><th>Tier skin</th><th>Nilai setara</th><th>Setara rupiah*</th></tr></thead>
+      <tbody>
+        {TIERS.map((t) => <tr><td>{t.label}</td><td>{id(t.dm)} diamond</td><td>Rp{id(t.dm * PRICE)}</td></tr>)}
+      </tbody>
+    </table>
+    <p>*Dengan harga Rp{PRICE} per diamond. Nilai skin Legend, Collector, dan kolaborasi adalah rata-rata biaya event draw, bukan harga tertinggi. Skin yang sudah tidak bisa didapat lagi sering dihargai lebih tinggi oleh pembeli.</p>
+
+    <h2>Contoh perhitungan harga akun ML</h2>
+    <p>Akun dengan {example.legend} skin Legend, {example.collector} Collector, {example.epic} Epic, {example.starlight} Starlight, {example.special} skin Elite/Special, dan {example.hero} hero setara {id(exampleDm)} diamond, atau Rp{id(exampleDm * PRICE)} bila dibeli dengan harga top up. Dengan rank tertinggi Mythical Glory dan data akun lengkap, perkiraan harganya <strong>Rp{id(exampleLow)} – Rp{id(exampleHigh)}</strong>.</p>
+
+    <h2>Faktor yang menaikkan dan menurunkan harga akun</h2>
+    <table>
+      <thead><tr><th>Faktor</th><th>Pengaruh di kalkulator</th></tr></thead>
+      <tbody>
+        {RANKS.map((r) => <tr><td>Rank tertinggi {r.label}</td><td>{r.v === '1' ? 'tanpa bonus' : `+${Math.round((Number(r.v) - 1) * 100)}%`}</td></tr>)}
+        <tr><td>Hanya terhubung ke akun media sosial</td><td>−20%</td></tr>
+        <tr><td>Data tidak lengkap atau pernah dipulihkan</td><td>−40%</td></tr>
+      </tbody>
+    </table>
+    <p>Di luar kalkulator, pembeli juga melihat riwayat banned, Credit Score, emblem, dan apakah skin yang dimiliki termasuk skin yang sudah tidak dijual lagi. Skin murah (Elite/Special) dalam jumlah banyak tidak menaikkan harga sebanyak satu skin Legend.</p>
+
+    <h2>Risiko jual beli akun Mobile Legends</h2>
+    <ul>
+      <li>Ketentuan layanan Moonton melarang jual beli akun; akun bisa diblokir bila terdeteksi.</li>
+      <li>Pemilik lama bisa memulihkan akun lewat layanan pelanggan bila ia masih punya bukti kepemilikan, misalnya email atau riwayat pembelian.</li>
+      <li>Penipuan sering terjadi lewat rekening bersama palsu. Jangan pernah memberikan kode verifikasi akun ke siapa pun.</li>
+    </ul>
+    <p>Karena itu, angka dari kalkulator ini paling berguna untuk mengetahui seberapa besar nilai koleksimu, bukan sebagai patokan untuk menjual akun.</p>
+  </Fragment>
+</CalcPage>
+
+<script>
+  import { calculator, fmt, rupiah } from '../../scripts/calc';
+
+  const tiers = JSON.parse(document.querySelector<HTMLElement>('[data-tiers]')!.dataset.tiers!) as { key: string; dm: number; short: string; color: string }[];
+  const HERO_DM = 100;
+  const LOW = 0.12;
+  const HIGH = 0.25;
+  const round10k = (n: number) => Math.round(n / 10000) * 10000;
+
+  calculator(document.getElementById('calc-form') as HTMLFormElement, (c) => {
+    const count = (k: string) => Math.max(0, Math.floor(c.num(k)));
+    const price = Math.max(0, c.num('price', 250));
+    const heroes = Math.min(200, count('hero'));
+    const skins = tiers.reduce((s, t) => s + count(t.key), 0);
+    const dm = tiers.reduce((s, t) => s + count(t.key) * t.dm, 0) + heroes * HERO_DM;
+    const spend = dm * price;
+    const factor = c.num('rank', 1) * c.num('bind', 1);
+    const low = round10k(spend * LOW * factor);
+    const high = round10k(spend * HIGH * factor);
+    c.out('mid', rupiah(round10k((low + high) / 2)));
+    c.out('range', `${rupiah(low)} – ${rupiah(high)}`);
+    c.out('skins', fmt(skins));
+    c.out('dm', fmt(dm) + ' dm');
+    c.out('spend', rupiah(spend));
+    c.stack(
+      'value',
+      [
+        ...tiers.map((t) => ({ label: t.short, value: count(t.key) * t.dm, color: t.color })),
+        { label: 'Hero', value: heroes * HERO_DM, color: '#8b93a7' },
+      ]
+        .filter((s) => s.value > 0)
+        .sort((a, b) => b.value - a.value),
+    );
+  });
+</script>

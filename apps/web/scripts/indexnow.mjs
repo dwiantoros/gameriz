@@ -47,6 +47,15 @@ for (const t of data.post_translations ?? []) {
   urls.add(`${site}/en/${catsEn.get(p.category_id)}/${t.slug}`);
   urls.add(`${site}/en`);
 }
+// Calculator pages (not in D1): the sitemap carries each one's last-checked date; submit those changed recently.
+try {
+  const pagesXml = await readFile(join(root, 'dist', 'sitemaps', 'pages.xml'), 'utf8');
+  for (const m of pagesXml.matchAll(/<url><loc>([^<]*\/kalkulator[^<]*)<\/loc><lastmod>([^<]+)<\/lastmod>/g)) {
+    if (m[2] >= since.slice(0, 10)) urls.add(m[1]);
+  }
+} catch {
+  // No build output next to the script: nothing to add.
+}
 if (!urls.size) {
   console.log('[indexnow] tidak ada URL baru.');
   process.exit(0);

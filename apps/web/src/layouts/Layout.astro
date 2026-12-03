@@ -2,6 +2,7 @@
 import { LANG_TAG, OG_LOCALE, jsonForScript } from '@gameriz/shared';
 import { getData, isPreviewHost, langOf, organizationLd, type PageAds } from '../lib/data';
 import Ad from '../components/Ad.astro';
+import { CALC_BASE } from '../lib/calculators';
 
 interface Props {
   title: string;
@@ -19,6 +20,8 @@ interface Props {
   needsScript?: boolean;
   article?: { publishedAt: string; updatedAt: string; section: string; tags: string[]; author: string };
   rss?: { title: string; href: string };
+  /** Extra stylesheets after site.css, for page types that need their own (e.g. /styles/calc.css). */
+  stylesheets?: string[];
   /** Show the "Terkini" headline strip under the masthead. */
   ticker?: boolean;
   /**
@@ -45,7 +48,9 @@ const description = (p.description || s.site.description).slice(0, 300);
 const ogImage = p.ogImage ?? `${siteUrl}/og/default.png`;
 const ads = p.ads;
 const colorFor = (url: string) => d.categories.find((c) => c.url === url)?.color ?? 'var(--volt)';
-const headerMenu = (d.menus.header.length ? d.menus.header : d.categories.map((c) => ({ label: c.name, url: c.url }))).map((m) => ({ ...m, color: colorFor(m.url) }));
+// Header menu = "Menu header" in CMS Settings. Empty there = the channels, plus Kalkulator in the Indonesian edition.
+const defaultMenu = [...d.categories.map((c) => ({ label: c.name, url: c.url })), ...(lang === 'id' ? [{ label: 'Kalkulator', url: CALC_BASE }] : [])];
+const headerMenu = (d.menus.header.length ? d.menus.header : defaultMenu).map((m) => ({ ...m, color: colorFor(m.url) }));
 const footerPages = d.pages.filter((pg) => pg.inFooter);
 const websiteLd = {
   '@type': 'WebSite',
@@ -96,6 +101,7 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
     {p.rss && <link rel="alternate" type="application/rss+xml" title={p.rss.title} href={p.rss.href} />}
     <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles/site.css" />
+    {p.stylesheets?.map((href) => <link rel="stylesheet" href={href} />)}
     {p.preloadImage && <link rel="preload" as="image" href={p.preloadImage.src} imagesrcset={p.preloadImage.srcset} imagesizes="(max-width: 760px) 100vw, 760px" fetchpriority="high" />}
 
     <meta property="og:site_name" content={s.site.name} />
