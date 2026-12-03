@@ -30,7 +30,7 @@ async function allPosts(now) {
   let lastId = 0;
   for (;;) {
     const batch = await query(
-      `SELECT id, title, slug, excerpt, content_html, status, author_id, category_id, featured_media_id, featured_alt, featured_credit,
+      `SELECT id, title, slug, excerpt, content_html, status, author_id, category_id, topic_id, featured_media_id, featured_alt, featured_credit,
               published_at, updated_at, meta_title, meta_description, og_media_id, canonical_url, noindex, disable_ads, sources, key_points
          FROM posts
         WHERE (status = 'published' OR (status = 'scheduled' AND published_at <= ?)) AND id > ?
@@ -45,7 +45,7 @@ async function allPosts(now) {
 
 async function fromD1() {
   const now = new Date().toISOString();
-  const [posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations] = await Promise.all([
+  const [posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations, topics] = await Promise.all([
     allPosts(now),
     query('SELECT * FROM categories WHERE active = 1 ORDER BY sort_order, name'),
     // Public author fields only: never ship emails into the static site.
@@ -67,11 +67,13 @@ async function fromD1() {
       `SELECT post_id, lang, enabled, title, slug, excerpt, key_points, content_html, meta_title, meta_description, featured_alt, updated_at
          FROM post_translations WHERE lang = 'en' AND enabled = 1`,
     ),
+    // Subchannel hubs (/gaming/mobile-legends) of active channels.
+    query('SELECT t.* FROM topics t JOIN categories c ON c.id = t.category_id WHERE t.active = 1 AND c.active = 1 ORDER BY t.sort_order, t.name'),
   ]);
-  return { generatedAt: now, mediaBase, source: 'd1', posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations };
+  return { generatedAt: now, mediaBase, source: 'd1', posts, categories, users, media, tags, post_tags, pages, menus, settings, ad_slots, redirects, post_translations, topics };
 }
 
 const data = token && account && dbId ? await fromD1() : sampleData(mediaBase);
 await mkdir(dirname(out), { recursive: true });
 await writeFile(out, JSON.stringify(data));
-console.log(`[fetch-data] ${data.source}: ${data.posts.length} artikel (${(data.post_translations ?? []).length} versi Inggris), ${data.categories.length} kanal, ${data.pages.length} halaman -> ${out}`);
+console.log(`[fetch-data] ${data.source}: ${data.posts.length} artikel (${(data.post_translations ?? []).length} versi Inggris), ${data.categories.length} kanal, ${(data.topics ?? []).length} subkanal, ${data.pages.length} halaman -> ${out}`);

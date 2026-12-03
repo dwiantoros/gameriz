@@ -43,6 +43,27 @@ const CHANNEL_COLORS: Record<string, string> = {
 };
 const FALLBACK_COLORS = ['#db2777', '#0891b2', '#65a30d', '#9333ea', '#ea580c'];
 
+/**
+ * Subchannel hub inside a channel, e.g. Gaming › Mobile Legends at /gaming/mobile-legends.
+ * Articles keep their /{kanal}/{slug} URL and only point to it (breadcrumb, hub list, related articles).
+ */
+export interface Topic {
+  id: number;
+  name: string;
+  slug: string;
+  /** Hub intro, one entry per paragraph. */
+  intro: string[];
+  metaTitle: string;
+  metaDescription: string;
+  /** Curated "Panduan pilihan" shown first on the hub, in this order. */
+  featuredIds: number[];
+  category: Category;
+  url: string;
+  /** Same hub in the other edition, when that edition has it. */
+  alternate: string | null;
+  updatedAt: string;
+}
+
 export interface Tag {
   id: number;
   name: string;
@@ -84,6 +105,7 @@ export interface Post {
   /** Absolute URL of the same article in the other language, when it exists. */
   alternate: string | null;
   category: Category;
+  topic: Topic | null;
   tags: Tag[];
   author: Author;
   publishedAt: string;
@@ -124,6 +146,8 @@ export interface SiteData {
   mediaBase: string;
   settings: AllSettings;
   categories: Category[];
+  /** Subchannel hubs that have a page in this edition (English: only those with English articles). */
+  topics: Topic[];
   tags: Tag[];
   authors: Author[];
   posts: Post[];
@@ -251,6 +275,39 @@ function load(): Record<Lang, SiteData> {
   const authorById = { id: new Map(authors.id.map((a) => [a.id, a])), en: new Map(authors.en.map((a) => [a.id, a])) };
 
   const rows = (raw.posts as Raw[]).filter((p) => catById.id.has(p.category_id) && authorById.id.has(p.author_id));
+
+  // Subchannels. The English edition only gets the hubs it has English articles for.
+  const topicRows = ((raw.topics ?? []) as Raw[]).filter((t) => catById.id.has(t.category_id));
+  const enTopicIds = new Set(rows.filter((p) => trByPost.has(p.id)).map((p) => p.topic_id).filter(Boolean));
+  const paragraphs = (s: unknown) => String(s || '').split(/\n\s*\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const topicSlugEn = (t: Raw) => t.slug_en || t.slug;
+  const topicsFor = (lang: Lang): Topic[] =>
+    topicRows.filter((t) => lang === 'id' || enTopicIds.has(t.id)).map((t) => {
+      const en = lang === 'en';
+      const category = catById[lang].get(t.category_id)!;
+      const idUrl = `/${catById.id.get(t.category_id)!.slug}/${t.slug}`;
+      const enUrl = `/en/${catById.en.get(t.category_id)!.slug}/${topicSlugEn(t)}`;
+      return {
+        id: t.id,
+        name: (en && t.name_en) || t.name,
+        slug: en ? topicSlugEn(t) : t.slug,
+        intro: paragraphs(en ? t.intro_en : t.intro),
+        metaTitle: (en ? t.meta_title_en : t.meta_title) || '',
+        metaDescription: (en ? t.meta_description_en : t.meta_description) || '',
+        featuredIds: json<unknown[]>(t.featured_post_ids, []).map(Number).filter((n) => Number.isInteger(n) && n > 0),
+        category,
+        url: en ? enUrl : idUrl,
+        alternate: en ? idUrl : enTopicIds.has(t.id) ? enUrl : null,
+        updatedAt: t.updated_at || '',
+      };
+    });
+  const topics = { id: topicsFor('id'), en: topicsFor('en') };
+  const topicById = { id: new Map(topics.id.map((t) => [t.id, t])), en: new Map(topics.en.map((t) => [t.id, t])) };
+  // An article only joins a hub of its own channel (the API enforces it; this guards older data).
+  const topicOf = (lang: Lang, p: Raw) => {
+    const t = p.topic_id ? topicById[lang].get(p.topic_id) : undefined;
+    return t && t.category.id === p.category_id ? t : null;
+  };
   const byDate = (a: Post, b: Post) => (a.publishedAt < b.publishedAt ? 1 : -1);
   const enUrl = (p: Raw, t: Raw) => `/en/${catById.en.get(p.category_id)!.slug}/${t.slug}`;
 
@@ -262,7 +319,7 @@ function load(): Record<Lang, SiteData> {
     return {
       id: p.id, lang: 'id', title: p.title, slug: p.slug, excerpt: p.excerpt, rawHtml: p.content_html, url, absUrl: siteUrl + url,
       alternate: tr ? siteUrl + enUrl(p, tr) : null,
-      category, tags: tagsByPost.get(p.id) ?? [], author: authorById.id.get(p.author_id)!,
+      category, topic: topicOf('id', p), tags: tagsByPost.get(p.id) ?? [], author: authorById.id.get(p.author_id)!,
       publishedAt: p.published_at, updatedAt: p.updated_at || p.published_at,
       image: img(p.featured_media_id, p.featured_alt, p.featured_credit),
       ogImage: og?.large ?? `${siteUrl}/og/${p.id}.png`,
@@ -281,7 +338,7 @@ function load(): Record<Lang, SiteData> {
       id: p.id, lang: 'en', title: t.title, slug: t.slug, excerpt: t.excerpt, rawHtml: t.content_html, url, absUrl: siteUrl + url,
       alternate: siteUrl + `/${catById.id.get(p.category_id)!.slug}/${p.slug}`,
       // Tags are Indonesian and only have Indonesian pages: kept for "related" scoring, not shown.
-      category, tags: tagsByPost.get(p.id) ?? [], author: authorById.en.get(p.author_id)!,
+      category, topic: topicOf('en', p), tags: tagsByPost.get(p.id) ?? [], author: authorById.en.get(p.author_id)!,
       publishedAt: p.published_at, updatedAt: t.updated_at || p.published_at,
       image: img(p.featured_media_id, t.featured_alt || p.featured_alt, p.featured_credit),
       ogImage: og?.large ?? `${siteUrl}/og/en-${p.id}.png`,
@@ -323,13 +380,13 @@ function load(): Record<Lang, SiteData> {
   const common = { generatedAt: raw.generatedAt, mediaBase, adSlots, redirects: raw.redirects };
   return {
     id: {
-      ...common, lang: 'id', prefix: '', t: DICT.id, paths: PATHS.id, settings, categories: cats.id,
+      ...common, lang: 'id', prefix: '', t: DICT.id, paths: PATHS.id, settings, categories: cats.id, topics: topics.id,
       tags: tagsAll.filter((t) => usedTagIds.has(t.id)), authors: authors.id, posts: postsId, pages: pagesId,
       menus: { header: menu('header'), footer: menu('footer') },
     },
     en: {
       // Custom menus link to Indonesian pages, so the English edition uses its own sections instead.
-      ...common, lang: 'en', prefix: '/en', t: DICT.en, paths: PATHS.en, settings: enSettings, categories: cats.en,
+      ...common, lang: 'en', prefix: '/en', t: DICT.en, paths: PATHS.en, settings: enSettings, categories: cats.en, topics: topics.en,
       tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: [], footer: [] },
     },
   };
@@ -351,6 +408,27 @@ export function paginate<T>(items: T[], size = PAGE_SIZE): T[][] {
 /** URL of page n (1-based) of a listing whose first page lives at `base`. */
 export const pageUrl = (base: string, n: number) => (n <= 1 ? base : `${base}/page/${n}`);
 
+/** Articles of a subchannel hub, newest first. */
+export const topicPosts = (d: SiteData, topic: Topic) => d.posts.filter((p) => p.topic?.id === topic.id);
+
+/** The hub's curated picks (in the editor's order), and the rest of its articles. */
+export function topicListing(d: SiteData, topic: Topic): { featured: Post[]; rest: Post[] } {
+  const all = topicPosts(d, topic);
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const featured = topic.featuredIds.map((id) => byId.get(id)).filter(Boolean) as Post[];
+  const picked = new Set(featured.map((p) => p.id));
+  return { featured, rest: all.filter((p) => !picked.has(p.id)) };
+}
+
+/** Hubs of a channel that have articles (the ones worth linking to). */
+export const channelTopics = (d: SiteData, cat: Category) =>
+  d.topics.filter((t) => t.category.id === cat.id && d.posts.some((p) => p.topic?.id === t.id));
+
+/** Breadcrumb trail for an article or hub: Home › Channel › Subchannel. */
+export function trail(d: SiteData, cat: Category, topic: Topic | null): { name: string; url: string }[] {
+  return [{ name: d.t.home, url: d.paths.home }, { name: cat.name, url: cat.url }, ...(topic ? [{ name: topic.name, url: topic.url }] : [])];
+}
+
 export function popularPosts(d: SiteData, limit = 5): Post[] {
   const byId = new Map(d.posts.map((p) => [p.id, p]));
   const picked = d.settings.home.popular_post_ids.map((id) => byId.get(id)).filter(Boolean) as Post[];
@@ -361,7 +439,11 @@ export function relatedPosts(d: SiteData, post: Post, limit = 4): Post[] {
   const tagIds = new Set(post.tags.map((t) => t.id));
   return d.posts
     .filter((p) => p.id !== post.id)
-    .map((p) => ({ p, score: (p.category.id === post.category.id ? 2 : 0) + p.tags.filter((t) => tagIds.has(t.id)).length * 3 }))
+    .map((p) => ({
+      p,
+      score: (p.category.id === post.category.id ? 2 : 0) + (post.topic && p.topic?.id === post.topic.id ? 4 : 0) +
+        p.tags.filter((t) => tagIds.has(t.id)).length * 3,
+    }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score || (a.p.publishedAt < b.p.publishedAt ? 1 : -1))
     .slice(0, limit)

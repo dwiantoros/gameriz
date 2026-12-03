@@ -2,10 +2,18 @@ import type { Env } from './env';
 
 export const nowIso = () => new Date().toISOString();
 
-/** Returns `base`, or `base-2`, `base-3`, ... whichever is free in `table.slug`. */
-export async function uniqueSlug(env: Env, table: 'posts' | 'pages' | 'categories' | 'tags' | 'users', base: string, exceptId?: number): Promise<string> {
-  const { results } = await env.DB.prepare(`SELECT slug FROM ${table} WHERE (slug = ? OR slug LIKE ?) AND id != ?`)
-    .bind(base, `${base}-%`, exceptId ?? -1).all<{ slug: string }>();
+/**
+ * Returns `base`, or `base-2`, `base-3`, ... whichever is free in `table.slug`.
+ * Posts and topics (subchannel hubs) share the /{kanal}/{slug} URL space, so each also avoids the other's slugs.
+ */
+export async function uniqueSlug(
+  env: Env, table: 'posts' | 'pages' | 'categories' | 'tags' | 'users' | 'topics', base: string, exceptId?: number,
+): Promise<string> {
+  const other = table === 'posts' ? 'topics' : table === 'topics' ? 'posts' : null;
+  const sql = `SELECT slug FROM ${table} WHERE (slug = ? OR slug LIKE ?) AND id != ?` +
+    (other ? ` UNION SELECT slug FROM ${other} WHERE slug = ? OR slug LIKE ?` : '');
+  const args = other ? [base, `${base}-%`, exceptId ?? -1, base, `${base}-%`] : [base, `${base}-%`, exceptId ?? -1];
+  const { results } = await env.DB.prepare(sql).bind(...args).all<{ slug: string }>();
   const taken = new Set(results.map((r) => r.slug));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;

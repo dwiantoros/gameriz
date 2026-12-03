@@ -1,0 +1,66 @@
+---
+// Subchannel hub in either edition: /gaming/mobile-legends, /gaming/mobile-legends/page/2, /en/gaming/mobile-legends.
+// Page 1 is the pillar page: the redaksi's intro, curated "featured guides", then every other article of the hub.
+import Archive from '../Archive.astro';
+import PostCard from '../PostCard.astro';
+import { absolute, getData, pageUrl, topicPosts } from '../../lib/data';
+import type { TopicProps } from '../../lib/routes';
+import type { Lang } from '@gameriz/shared';
+
+const { lang, topic, featured, posts, page, totalPages } = Astro.props as TopicProps & { lang: Lang };
+const d = getData(lang);
+const t = d.t;
+const all = topicPosts(d, topic);
+const shown = page === 1 ? [...featured, ...posts] : posts;
+const intro = topic.intro;
+
+const collectionLd = {
+  '@type': 'CollectionPage',
+  '@id': `${absolute(d, pageUrl(topic.url, page))}#collection`,
+  name: topic.name,
+  url: absolute(d, pageUrl(topic.url, page)),
+  description: topic.metaDescription || t.topicDesc(topic.name),
+  inLanguage: lang === 'en' ? 'en' : 'id',
+  isPartOf: { '@id': `${absolute(d, '/')}#website` },
+  about: { '@type': 'Thing', name: topic.name },
+  ...(all[0] ? { dateModified: all.map((p) => p.updatedAt).sort().at(-1) } : {}),
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: shown.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: p.absUrl, name: p.title })),
+  },
+};
+---
+<Archive
+  base={topic.url}
+  title={topic.metaTitle || t.topicTitle(topic.name)}
+  heading={topic.name}
+  description={topic.metaDescription || (intro[0] ? intro[0].slice(0, 300) : t.topicDesc(topic.name))}
+  posts={posts}
+  page={page}
+  totalPages={totalPages}
+  showCategory={false}
+  crumb={topic.name}
+  parents={[{ name: topic.category.name, url: topic.category.url }]}
+  color={topic.category.color}
+  label={topic.category.name}
+  noindex={all.length === 0}
+  hasOtherPosts={page === 1 && featured.length > 0}
+  alternate={topic.alternate}
+  switchTo={topic.alternate ?? topic.category.alternate}
+  jsonLd={[collectionLd]}
+>
+  <Fragment slot="intro">
+    {intro.map((para) => <p>{para}</p>)}
+  </Fragment>
+  {page === 1 && featured.length > 0 && (
+    <section class="related" slot="before-list">
+      <h2 class="rule"><span>{t.featuredGuides}</span></h2>
+      <div class="grid-small grid-small--4">
+        {featured.map((p) => <PostCard post={p} variant="card" showCategory={false} />)}
+      </div>
+    </section>
+  )}
+  {page === 1 && posts.length > 0 && featured.length > 0 && (
+    <h2 class="rule rule--small" slot="before-list"><span>{t.allAbout(topic.name)}</span></h2>
+  )}
+</Archive>

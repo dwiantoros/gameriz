@@ -13,7 +13,7 @@ import { EnglishPanel } from '../components/EnglishPanel';
 type Form = Omit<PostFull, 'revisions' | 'can_edit' | 'tags'> & { tagsText: string; mark_updated: boolean };
 
 export function PostEdit({ id }: { id: number }) {
-  const { me, categories, site } = useApp();
+  const { me, categories, topics, site } = useApp();
   const isEditor = me.role !== 'writer';
   const [post, setPost] = useState<PostFull | null>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -29,7 +29,7 @@ export function PostEdit({ id }: { id: number }) {
   const toast = useToast();
 
   // Ctrl+S saves with the current status; drafts autosave every 30 s. Both read the latest state via refs.
-  const saveRef = useRef<(status: PostStatus, opts?: { silent?: boolean }) => Promise<void>>();
+  const saveRef = useRef<(status: PostStatus, opts?: { silent?: boolean; publishedAt?: string }) => Promise<void>>();
   const live = useRef({ form, dirty, saving, canEdit: false });
   live.current = { form, dirty, saving, canEdit: !!post?.can_edit };
   useEffect(() => {
@@ -78,6 +78,8 @@ export function PostEdit({ id }: { id: number }) {
   };
 
   const category = categories.find((c) => c.id === form?.category_id);
+  const channelTopics = topics.filter((t) => t.category_id === form?.category_id);
+  const topic = channelTopics.find((t) => t.id === form?.topic_id);
   const publicUrl = `${site.url}/${category?.slug ?? 'kanal'}/${form?.slug ?? ''}`;
   const enPrefix = `${site.url}/en/${category ? category.slug_en || category.slug : 'section'}/`;
   const enUrl = form?.en?.slug ? enPrefix + form.en.slug : '';
@@ -106,7 +108,7 @@ export function PostEdit({ id }: { id: number }) {
   }
   const readOnly = !post.can_edit;
 
-  async function save(status: PostStatus, opts: { silent?: boolean } = {}) {
+  async function save(status: PostStatus, opts: { silent?: boolean; publishedAt?: string } = {}) {
     if (!form) return;
     if (!opts.silent && (status === 'published' || status === 'scheduled') && checks.some((c) => !c.ok)) {
       const failed = checks.filter((c) => !c.ok).map((c) => '• ' + c.text).join('\n');
@@ -117,6 +119,7 @@ export function PostEdit({ id }: { id: number }) {
     try {
       const res = await api.put<{ status: PostStatus; slug: string; published_at: string | null; updated_at: string | null; en_slug: string }>(`/posts/${id}`, {
         ...form,
+        ...(opts.publishedAt ? { published_at: opts.publishedAt } : {}),
         status,
         tags: form.tagsText.split(',').map((t) => t.trim()).filter(Boolean),
         noindex: !!form.noindex,
@@ -193,7 +196,7 @@ export function PostEdit({ id }: { id: number }) {
           )}
           {!readOnly && (
             <>
-              {form.status !== 'published' && (
+              {form.status !== 'published' && form.status !== 'scheduled' && (
                 <button className="btn" disabled={saving} onClick={() => save('draft')} title="Ctrl+S">
                   <Icon name="save" size={16} /> <span className="hide-mobile">Simpan draf</span>
                 </button>
@@ -202,6 +205,9 @@ export function PostEdit({ id }: { id: number }) {
                 <button className="btn primary" disabled={saving} onClick={() => save('review')}><Icon name="send" size={16} /> Ajukan review</button>
               ) : form.status === 'published' ? (
                 <button className="btn primary" disabled={saving} onClick={() => save('published')} title="Ctrl+S"><Icon name="check" size={16} /> Perbarui</button>
+              ) : form.status === 'scheduled' && futureDate ? (
+                // Saving a scheduled article keeps it scheduled (no hidden fall-back to draft).
+                <button className="btn primary" disabled={saving} onClick={() => save('scheduled')} title="Ctrl+S"><Icon name="clock" size={16} /> Simpan jadwal</button>
               ) : futureDate ? (
                 <button className="btn primary" disabled={saving} onClick={() => save('scheduled')}><Icon name="clock" size={16} /> Jadwalkan</button>
               ) : (
@@ -359,6 +365,29 @@ export function PostEdit({ id }: { id: number }) {
                     </label>
                   )}
                   {post.status === 'published' && <button className="btn" disabled={saving} onClick={() => save('draft')}>Tarik ke draf</button>}
+                  {post.status === 'scheduled' && (
+                    <>
+                      <p className="notice small">Terbit otomatis {fmtDate(form.published_at)}. Ubah tanggal di atas lalu klik Simpan jadwal untuk menggesernya.</p>
+                      <button
+                        className="btn"
+                        disabled={saving}
+                        onClick={() => {
+                          if (window.confirm('Terbitkan artikel ini sekarang, bukan sesuai jadwal?')) save('published', { publishedAt: new Date(Date.now() - 60_000).toISOString() });
+                        }}
+                      >
+                        Terbitkan sekarang
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={saving}
+                        onClick={() => {
+                          if (window.confirm('Batalkan jadwal? Artikel kembali menjadi draf dan tidak akan terbit otomatis.')) save('draft');
+                        }}
+                      >
+                        Batalkan jadwal
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               {(isEditor || form.status === 'draft') && <button className="btn danger" onClick={remove}>Hapus</button>}
@@ -384,7 +413,15 @@ export function PostEdit({ id }: { id: number }) {
           <h3>Kanal & tag</h3>
           <label>
             Kategori
-            <select value={form.category_id ?? ''} onChange={(e) => set('category_id', e.target.value ? Number(e.target.value) : null)}>
+            <select
+              value={form.category_id ?? ''}
+              onChange={(e) => {
+                const cat = e.target.value ? Number(e.target.value) : null;
+                set('category_id', cat);
+                // A subchannel belongs to one channel: drop it when the channel changes.
+                if (topics.find((t) => t.id === form.topic_id)?.category_id !== cat) set('topic_id', null);
+              }}
+            >
               <option value="">— pilih —</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -394,6 +431,25 @@ export function PostEdit({ id }: { id: number }) {
               ))}
             </select>
           </label>
+          {channelTopics.length > 0 && (
+            <label>
+              Subkanal <span className="muted small">(opsional)</span>
+              <select value={form.topic_id ?? ''} onChange={(e) => set('topic_id', e.target.value ? Number(e.target.value) : null)}>
+                <option value="">— tanpa subkanal —</option>
+                {channelTopics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {t.active ? '' : ' (nonaktif)'}
+                  </option>
+                ))}
+              </select>
+              {topic && category && (
+                <span className="muted small">
+                  Masuk hub {site.url}/{category.slug}/{topic.slug}. URL artikel tetap {site.url}/{category.slug}/{form.slug}.
+                </span>
+              )}
+            </label>
+          )}
           <label>
             Tag (pisahkan dengan koma)
             <input value={form.tagsText} onChange={(e) => set('tagsText', e.target.value)} />

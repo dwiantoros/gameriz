@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type Category, type Tag } from '../lib/api';
+import { api, type Category, type PostListItem, type Tag, type Topic } from '../lib/api';
 import { useApp } from '../App';
 
 const EMPTY: Partial<Category> = {
@@ -7,9 +7,18 @@ const EMPTY: Partial<Category> = {
   name_en: '', slug_en: '', description_en: '', disclaimer_en: '', meta_title_en: '', meta_description_en: '',
 };
 
+const EMPTY_TOPIC: Partial<Topic> = {
+  name: '', slug: '', intro: '', featured_post_ids: [], meta_title: '', meta_description: '', sort_order: 0, active: 1,
+  name_en: '', slug_en: '', intro_en: '', meta_title_en: '', meta_description_en: '',
+};
+const MAX_FEATURED = 6;
+
 export function Taxonomies() {
-  const { me, categories, reloadCategories } = useApp();
+  const { me, categories, topics, reloadCategories, reloadTopics, site } = useApp();
   const [edit, setEdit] = useState<Partial<Category> | null>(null);
+  const [editTopic, setEditTopic] = useState<Partial<Topic> | null>(null);
+  /** Published articles of the subchannel being edited: candidates for "Panduan pilihan". */
+  const [topicPosts, setTopicPosts] = useState<PostListItem[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [msg, setMsg] = useState('');
 
@@ -41,6 +50,48 @@ export function Taxonomies() {
       setMsg((e as Error).message);
     }
   }
+
+  useEffect(() => {
+    setTopicPosts([]);
+    if (!editTopic?.id) return;
+    api.get<{ items: PostListItem[] }>(`/posts?topic=${editTopic.id}&status=published`).then((r) => setTopicPosts(r.items)).catch(() => {});
+  }, [editTopic?.id]);
+
+  async function saveTopic() {
+    if (!editTopic) return;
+    try {
+      const body = { ...editTopic, active: !!editTopic.active };
+      if (editTopic.id) await api.put(`/topics/${editTopic.id}`, body);
+      else await api.post('/topics', body);
+      setEditTopic(null);
+      setMsg('Subkanal tersimpan.');
+      reloadTopics();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  async function removeTopic(t: Topic) {
+    if (!window.confirm(`Hapus subkanal ${t.name}? Artikelnya tetap ada (URL tidak berubah), hanya dilepas dari hub ini.`)) return;
+    try {
+      await api.del(`/topics/${t.id}`);
+      reloadTopics();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+
+  function toggleFeatured(postId: number, on: boolean) {
+    if (!editTopic) return;
+    const cur = editTopic.featured_post_ids ?? [];
+    if (on && cur.length >= MAX_FEATURED) {
+      setMsg(`Maksimal ${MAX_FEATURED} panduan pilihan.`);
+      return;
+    }
+    setEditTopic({ ...editTopic, featured_post_ids: on ? [...cur, postId] : cur.filter((id) => id !== postId) });
+  }
+
+  const catOf = (id: number | undefined) => categories.find((c) => c.id === id);
 
   async function renameTag(t: Tag) {
     const name = window.prompt('Nama tag:', t.name);
@@ -112,6 +163,101 @@ export function Taxonomies() {
           <div className="row">
             <button className="btn primary" onClick={saveCategory}>Simpan</button>
             <button className="btn" onClick={() => setEdit(null)}>Batal</button>
+          </div>
+        </div>
+      )}
+
+      <h2>Subkanal</h2>
+      <p className="muted">
+        Hub di dalam kanal, misalnya Gaming › Mobile Legends di <code>/gaming/mobile-legends</code>. URL artikel tidak berubah
+        (tetap <code>/kanal/judul-artikel</code>); subkanal muncul di breadcrumb, halaman hub, dan artikel terkait. Hub tanpa artikel
+        otomatis <em>noindex</em>.
+      </p>
+      <div className="row spread">
+        <button className="btn" onClick={() => setEditTopic({ ...EMPTY_TOPIC, category_id: categories[0]?.id })}>+ Subkanal</button>
+      </div>
+      <table className="table">
+        <thead><tr><th>Nama</th><th>URL hub</th><th>Artikel</th><th>Intro</th><th>Status</th><th /></tr></thead>
+        <tbody>
+          {topics.map((t) => (
+            <tr key={t.id}>
+              <td>{t.name}</td>
+              <td className="muted">/{catOf(t.category_id)?.slug ?? '?'}/{t.slug}</td>
+              <td>{t.post_count}</td>
+              <td>{t.intro.trim() ? '✓' : <span className="muted">belum ditulis</span>}</td>
+              <td>{t.active ? 'Aktif' : 'Nonaktif'}</td>
+              <td className="right">
+                <button className="btn small" onClick={() => setEditTopic(t)}>Edit</button>
+                {me.role === 'admin' && <button className="btn small danger" onClick={() => removeTopic(t)}>Hapus</button>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {editTopic && (
+        <div className="box form">
+          <h3>{editTopic.id ? `Edit ${editTopic.name}` : 'Subkanal baru'}</h3>
+          <label>
+            Kanal induk
+            <select value={editTopic.category_id ?? ''} onChange={(e) => setEditTopic({ ...editTopic, category_id: Number(e.target.value) })}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label>Nama<input value={editTopic.name} placeholder="Mobile Legends" onChange={(e) => setEditTopic({ ...editTopic, name: e.target.value })} /></label>
+          <label>
+            Slug (URL) <span className="muted small">{site.url}/{catOf(editTopic.category_id)?.slug ?? 'kanal'}/{editTopic.slug || '…'}</span>
+            <input value={editTopic.slug} onChange={(e) => setEditTopic({ ...editTopic, slug: e.target.value })} />
+          </label>
+          <label>
+            Intro hub <span className="muted small">(pisahkan paragraf dengan baris kosong)</span>
+            <textarea
+              rows={6}
+              value={editTopic.intro}
+              placeholder="Siapa yang menulis panduan ini, pengalaman tim dengan game-nya, cara kami menguji tips, dan kapan panduan diperbarui setelah patch."
+              onChange={(e) => setEditTopic({ ...editTopic, intro: e.target.value })}
+            />
+            <span className="muted small">
+              Ini yang membuat hub layak tampil di Google: tulis dari pengalaman langsung, bukan ringkasan umum. Paragraf pertama juga
+              dipakai sebagai meta description bila field di bawah kosong.
+            </span>
+          </label>
+          {editTopic.id ? (
+            <fieldset className="box">
+              <legend>Panduan pilihan (maks. {MAX_FEATURED}, tampil paling atas di hub)</legend>
+              {topicPosts.length === 0 && <p className="muted small">Belum ada artikel terbit di subkanal ini. Pilih subkanal di editor artikel.</p>}
+              {topicPosts.map((p) => {
+                const order = (editTopic.featured_post_ids ?? []).indexOf(p.id);
+                return (
+                  <label key={p.id} className="check">
+                    <input type="checkbox" checked={order >= 0} onChange={(e) => toggleFeatured(p.id, e.target.checked)} />
+                    {order >= 0 && <strong>{order + 1}. </strong>}
+                    {p.title}
+                  </label>
+                );
+              })}
+              {topicPosts.length >= 30 && <p className="muted small">Menampilkan 30 artikel terbaru.</p>}
+            </fieldset>
+          ) : (
+            <p className="muted small">Panduan pilihan bisa diatur setelah subkanal disimpan dan punya artikel.</p>
+          )}
+          <label>Urutan<input type="number" value={editTopic.sort_order} onChange={(e) => setEditTopic({ ...editTopic, sort_order: Number(e.target.value) })} /></label>
+          <label>Meta title<input value={editTopic.meta_title} placeholder={`${editTopic.name || 'Nama'}: panduan, tips, dan berita terbaru`} onChange={(e) => setEditTopic({ ...editTopic, meta_title: e.target.value })} /></label>
+          <label>Meta description<textarea rows={2} value={editTopic.meta_description} onChange={(e) => setEditTopic({ ...editTopic, meta_description: e.target.value })} /></label>
+          <fieldset className="box">
+            <legend>Edisi bahasa Inggris (/en)</legend>
+            <p className="muted small">Hub Inggris hanya terbit bila ada artikel Inggris di subkanal ini.</p>
+            <label>Nama (English)<input value={editTopic.name_en ?? ''} placeholder={editTopic.name} onChange={(e) => setEditTopic({ ...editTopic, name_en: e.target.value })} /></label>
+            <label>Slug (English)<input value={editTopic.slug_en ?? ''} placeholder={editTopic.slug} onChange={(e) => setEditTopic({ ...editTopic, slug_en: e.target.value })} /></label>
+            <label>Intro (English)<textarea rows={4} value={editTopic.intro_en ?? ''} onChange={(e) => setEditTopic({ ...editTopic, intro_en: e.target.value })} /></label>
+            <label>Meta title (English)<input value={editTopic.meta_title_en ?? ''} onChange={(e) => setEditTopic({ ...editTopic, meta_title_en: e.target.value })} /></label>
+            <label>Meta description (English)<textarea rows={2} value={editTopic.meta_description_en ?? ''} onChange={(e) => setEditTopic({ ...editTopic, meta_description_en: e.target.value })} /></label>
+          </fieldset>
+          <label className="check"><input type="checkbox" checked={!!editTopic.active} onChange={(e) => setEditTopic({ ...editTopic, active: e.target.checked ? 1 : 0 })} /> Aktif</label>
+          <p className="muted small">Mengganti slug membuat redirect 301 otomatis dari alamat hub lama.</p>
+          <div className="row">
+            <button className="btn primary" onClick={saveTopic}>Simpan</button>
+            <button className="btn" onClick={() => setEditTopic(null)}>Batal</button>
           </div>
         </div>
       )}

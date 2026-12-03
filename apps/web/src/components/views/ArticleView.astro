@@ -3,10 +3,11 @@ import { LANG_TAG, formatDate } from '@gameriz/shared';
 import Layout from '../../layouts/Layout.astro';
 import Breadcrumb from '../Breadcrumb.astro';
 import ShareButtons from '../ShareButtons.astro';
+import GoogleFavorite from '../GoogleFavorite.astro';
 import Sidebar from '../Sidebar.astro';
 import PostCard from '../PostCard.astro';
 import Ad from '../Ad.astro';
-import { absolute, adsFor, articleHtml, getData, relatedPosts, type Post } from '../../lib/data';
+import { absolute, adsFor, articleHtml, getData, relatedPosts, trail, type Post } from '../../lib/data';
 
 // One article page, used for both editions: /{kanal}/{slug} (Indonesian) and /en/{section}/{slug} (English).
 const { post } = Astro.props as { post: Post };
@@ -23,6 +24,9 @@ const initials = post.author.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join
 const siteUrl = absolute(d, '');
 const altPath = post.alternate ? post.alternate.slice(siteUrl.length) : null;
 const otherLang = lang === 'id' ? 'en' : 'id';
+// Home › Channel › Subchannel (when set). The article URL itself stays /{kanal}/{slug}.
+const crumbs = trail(d, post.category, post.topic);
+const kicker = post.topic ?? post.category;
 
 const jsonLd = [
   {
@@ -48,6 +52,7 @@ const jsonLd = [
     publisher: { '@id': `${absolute(d, '/')}#organization` },
     isPartOf: { '@id': `${absolute(d, '/')}#website` },
     articleSection: post.category.name,
+    about: post.topic ? { '@type': 'Thing', name: post.topic.name, url: absolute(d, post.topic.url) } : undefined,
     keywords: lang === 'id' ? post.tags.map((x) => x.name).join(', ') || undefined : undefined,
     wordCount: post.wordCount,
     inLanguage: LANG_TAG[lang],
@@ -64,11 +69,8 @@ const jsonLd = [
   },
   {
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: t.home, item: absolute(d, d.paths.home) },
-      { '@type': 'ListItem', position: 2, name: post.category.name, item: absolute(d, post.category.url) },
-      { '@type': 'ListItem', position: 3, name: post.title, item: post.absUrl },
-    ],
+    itemListElement: [...crumbs.map((c) => ({ name: c.name, item: absolute(d, c.url) })), { name: post.title, item: post.absUrl }]
+      .map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })),
   },
 ];
 ---
@@ -90,9 +92,9 @@ const jsonLd = [
 >
   <div class="with-sidebar" style={`--c:${post.category.color}`}>
     <article class="article" data-pagefind-body>
-      <Breadcrumb items={[{ name: t.home, url: d.paths.home }, { name: post.category.name, url: post.category.url }, { name: post.title }]} />
+      <Breadcrumb items={[...crumbs, { name: post.title }]} />
       <header class="article__head">
-        <a class="kicker kicker--chip" href={post.category.url}>{post.category.name}</a>
+        <a class="kicker kicker--chip" href={kicker.url}>{kicker.name}</a>
         <h1 class="article__title">{post.title}</h1>
         {post.excerpt && <p class="article__lead">{post.excerpt}</p>}
         <div class="byline">
@@ -109,6 +111,7 @@ const jsonLd = [
               {' '}· {t.readMinutes(readMinutes)}
             </span>
           </div>
+          <GoogleFavorite />
         </div>
         <ShareButtons url={post.absUrl} title={post.title} compact />
         {altPath && (
@@ -163,6 +166,7 @@ const jsonLd = [
       <div class="share-end" data-pagefind-ignore>
         <p>{t.shareEnd}</p>
         <ShareButtons url={post.absUrl} title={post.title} />
+        <GoogleFavorite variant="block" />
       </div>
       {ads.slots.article_end && <Ad html={ads.slots.article_end} />}
 

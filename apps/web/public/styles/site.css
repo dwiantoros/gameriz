@@ -446,6 +446,22 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; min-height: 60vh; }
 .share--compact .share__btn { height: 36px; min-width: 36px; }
 .share--compact .share__btn--wa { flex: 0 0 auto; }
 
+/* Google "Add to favorites": paper chip, ink border, hard channel-colour shadow (house style). G mark untouched. */
+.gfav { display: inline-flex; align-items: center; gap: 10px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r); box-shadow: 3px 3px 0 var(--c); padding: 6px 12px 6px 6px; line-height: 1.1; text-decoration: none; transition: transform 0.15s, box-shadow 0.15s; }
+.gfav:hover { text-decoration: none; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--c); }
+.gfav:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--c); }
+.gfav:focus-visible { outline: 3px solid var(--volt); outline-offset: 2px; }
+.gfav__g { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.gfav__text { display: flex; flex-direction: column; }
+.gfav__label { font-family: var(--display); font-weight: 700; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.gfav__kicker { font-size: 0.74rem; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+.gfav__star { flex: none; color: var(--ink); background: var(--volt); border-radius: 4px; padding: 3px; width: 22px; height: 22px; }
+.gfav--inline { margin-left: auto; }
+.gfav--block { padding: 10px 16px 10px 10px; margin-top: 14px; }
+.gfav--block .gfav__g { width: 38px; height: 38px; }
+.byline { flex-wrap: wrap; }
+@media (max-width: 559px) { .gfav--inline { margin-left: 0; width: 100%; justify-content: flex-start; } .gfav--inline .gfav__star { margin-left: auto; } }
+
 /* embeds (click to load) */
 .embed { position: relative; margin: 1.6em 0; background: #000; border-radius: var(--r); overflow: hidden; }
 .embed--youtube { aspect-ratio: 16 / 9; }

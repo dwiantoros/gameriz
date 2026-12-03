@@ -91,6 +91,26 @@ export interface Category {
   post_count: number;
 }
 
+/** Subchannel hub inside a channel (Gaming › Mobile Legends at /gaming/mobile-legends). */
+export interface Topic {
+  id: number;
+  category_id: number;
+  name: string;
+  slug: string;
+  intro: string;
+  featured_post_ids: number[];
+  meta_title: string;
+  meta_description: string;
+  sort_order: number;
+  active: number;
+  name_en: string;
+  slug_en: string;
+  intro_en: string;
+  meta_title_en: string;
+  meta_description_en: string;
+  post_count: number;
+}
+
 export interface Tag {
   id: number;
   name: string;
@@ -153,6 +173,7 @@ export interface PostFull {
   status: PostStatus;
   author_id: number;
   category_id: number | null;
+  topic_id: number | null;
   featured_media_id: number | null;
   featured_alt: string;
   featured_credit: string;

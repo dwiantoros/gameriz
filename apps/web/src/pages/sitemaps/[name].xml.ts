@@ -37,6 +37,17 @@ export const GET: APIRoute = ({ params }) => {
           lastmod: en.posts.find((p) => p.category.id === c.id)?.updatedAt,
           alternates: pairAlternates(abs(c.alternate), abs(c.url)),
         })),
+      // Subchannel hubs with articles (empty hubs are noindex). English hubs only exist when they have English articles.
+      ...[id, en].flatMap((d) =>
+        d.topics
+          .map((t) => ({ t, latest: d.posts.find((p) => p.topic?.id === t.id) }))
+          .filter(({ latest }) => latest)
+          .map(({ t, latest }) => ({
+            loc: abs(t.url),
+            lastmod: [latest!.updatedAt, t.updatedAt].sort().at(-1),
+            alternates: t.alternate ? (d === id ? pairAlternates(abs(t.url), abs(t.alternate)) : pairAlternates(abs(t.alternate), abs(t.url))) : undefined,
+          })),
+      ),
       ...id.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.url), p.alternate && abs(p.alternate)) })),
       ...en.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.alternate!), abs(p.url)) })),
       ...id.authors

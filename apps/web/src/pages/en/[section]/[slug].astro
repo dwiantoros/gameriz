@@ -1,12 +1,13 @@
 ---
-// English article: /en/{section}/{english-slug}
+// English article (/en/{section}/{english-slug}) or page 1 of an English subchannel hub.
 import ArticleView from '../../../components/views/ArticleView.astro';
-import { articlePaths } from '../../../lib/routes';
+import TopicView from '../../../components/views/TopicView.astro';
+import { articlePaths, type TopicProps } from '../../../lib/routes';
 import type { Post } from '../../../lib/data';
 
 export function getStaticPaths() {
   return articlePaths('en');
 }
-const { post } = Astro.props as { post: Post };
+const props = Astro.props as { kind: 'article'; post: Post } | (TopicProps & { lang: 'en' });
 ---
-<ArticleView post={post} />
+{props.kind === 'topic' ? <TopicView {...props} /> : <ArticleView post={props.post} />}

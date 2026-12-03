@@ -3,7 +3,8 @@
 import { formatDate } from '@gameriz/shared';
 import Archive from '../Archive.astro';
 import Layout from '../../layouts/Layout.astro';
-import { getData } from '../../lib/data';
+import TopicView from './TopicView.astro';
+import { channelTopics, getData } from '../../lib/data';
 import type { SectionProps } from '../../lib/routes';
 import type { Lang } from '@gameriz/shared';
 
@@ -13,8 +14,12 @@ const t = d.t;
 // A channel's English twin is only a real equivalent (hreflang) once the English edition has posts in it.
 const enPosts = (catId: number) => getData('en').posts.some((p) => p.category.id === catId);
 const altCat = props.kind === 'category' && enPosts(props.cat.id) ? props.cat.alternate : null;
+// Subchannel hubs of this channel, linked from page 1 (internal links that tell search engines how the channel is organised).
+const hubs = props.kind === 'category' && props.page === 1 ? channelTopics(d, props.cat) : [];
 ---
-{props.kind === 'category' ? (
+{props.kind === 'topic' ? (
+  <TopicView {...props} />
+) : props.kind === 'category' ? (
   <Archive
     base={props.cat.url}
     title={props.cat.metaTitle || t.channelTitle(props.cat.name)}
@@ -32,7 +37,13 @@ const altCat = props.kind === 'category' && enPosts(props.cat.id) ? props.cat.al
     alternate={altCat}
     switchTo={props.cat.alternate}
     rss={d.lang === 'id' ? { title: t.rssOf(props.cat.name), href: `${props.cat.url}/rss.xml` } : { title: t.rssOf(d.settings.site.name), href: d.paths.rss }}
-  />
+  >
+    {hubs.length > 0 && (
+      <nav class="tags" aria-label={t.topicsIn(props.cat.name)} slot="before-list">
+        {hubs.map((h) => <a href={h.url}>{h.name}</a>)}
+      </nav>
+    )}
+  </Archive>
 ) : (
   <Layout
     title={props.page.title}

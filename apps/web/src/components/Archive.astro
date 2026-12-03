@@ -20,6 +20,8 @@ interface Props {
   showCategory?: boolean;
   jsonLd?: Record<string, unknown>[];
   crumb: string;
+  /** Levels between Home and this listing, e.g. the channel above a subchannel hub. */
+  parents?: { name: string; url: string }[];
   rss?: { title: string; href: string };
   noindex?: boolean;
   color?: string;
@@ -28,6 +30,8 @@ interface Props {
   alternate?: string | null;
   /** Language-switch target when there is no real equivalent (see Layout `switchTo`). */
   switchTo?: string | null;
+  /** The page already shows articles elsewhere (a hub's featured guides): no "empty" card when `posts` is empty. */
+  hasOtherPosts?: boolean;
 }
 const p = Astro.props;
 const d = getData(langOf(Astro.url));
@@ -35,12 +39,10 @@ const t = d.t;
 const ads = adsFor(d, 'category');
 const path = pageUrl(p.base, p.page);
 const title = p.page > 1 ? `${p.title} — ${t.pageN(p.page)}` : p.title;
+const crumbs = [{ name: t.home, url: d.paths.home }, ...(p.parents ?? []), { name: p.crumb, url: p.base }];
 const breadcrumbLd = {
   '@type': 'BreadcrumbList',
-  itemListElement: [
-    { '@type': 'ListItem', position: 1, name: t.home, item: absolute(d, d.paths.home) },
-    { '@type': 'ListItem', position: 2, name: p.crumb, item: absolute(d, p.base) },
-  ],
+  itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: absolute(d, c.url) })),
 };
 ---
 <Layout title={title} description={p.description} path={path} ads={ads} jsonLd={[breadcrumbLd, ...(p.jsonLd ?? [])]} rss={p.rss} noindex={p.noindex}
@@ -48,14 +50,15 @@ const breadcrumbLd = {
   switchTo={p.switchTo ?? p.alternate}>
   <div class="with-sidebar" style={p.color ? `--c:${p.color}` : undefined}>
     <div>
-      <Breadcrumb items={[{ name: t.home, url: d.paths.home }, { name: p.crumb }]} />
+      <Breadcrumb items={[...crumbs.slice(0, -1), { name: p.crumb }]} />
       <header class="archive-header">
         {p.label && <p class="kicker">{p.label}</p>}
         <h1>{p.heading}{p.page > 1 && <small> · {t.pageN(p.page)}</small>}</h1>
         {p.page === 1 && <slot name="intro" />}
         {p.page === 1 && p.intro && <p>{p.intro}</p>}
       </header>
-      {p.posts.length ? <PostList posts={p.posts} ads={ads} showCategory={p.showCategory} /> : (
+      <slot name="before-list" />
+      {p.posts.length ? <PostList posts={p.posts} ads={ads} showCategory={p.showCategory} /> : p.hasOtherPosts ? null : (
         <div class="empty-card">
           <span class="empty-card__icon" aria-hidden="true"></span>
           <h2>{t.emptyTitle}</h2>

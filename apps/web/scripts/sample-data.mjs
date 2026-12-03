@@ -66,6 +66,27 @@ const body = (title) => `
 <blockquote><p>Kutipan contoh dari narasumber resmi.</p></blockquote>
 <p>Paragraf penutup dengan <a href="/kebutuhan-publik">tautan internal ke kanal lain</a>.</p>`;
 
+// Subchannel hubs under Gaming (/gaming/mobile-legends). Minecraft has no articles yet, to preview an empty (noindex) hub.
+const topics = [
+  {
+    id: 1, category_id: 2, name: 'Mobile Legends', slug: 'mobile-legends', sort_order: 1, active: 1,
+    intro: 'Contoh intro hub: panduan Mobile Legends dari pemain yang memainkannya tiap hari, dari sistem rank sampai pilihan emblem.\n\nParagraf kedua menjelaskan cara redaksi menguji tiap panduan dan kapan panduan diperbarui setelah patch.',
+    featured_post_ids: '[15]', meta_title: '', meta_description: '',
+    name_en: '', slug_en: '', intro_en: 'Sample hub intro: Mobile Legends guides from players who play it every day.', meta_title_en: '', meta_description_en: '',
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 2, category_id: 2, name: 'Free Fire', slug: 'free-fire', sort_order: 2, active: 1, intro: '', featured_post_ids: '[]', meta_title: '',
+    meta_description: '', name_en: '', slug_en: '', intro_en: '', meta_title_en: '', meta_description_en: '', updated_at: new Date().toISOString(),
+  },
+  {
+    id: 3, category_id: 2, name: 'Minecraft', slug: 'minecraft', sort_order: 3, active: 1, intro: '', featured_post_ids: '[]', meta_title: '',
+    meta_description: '', name_en: '', slug_en: '', intro_en: '', meta_title_en: '', meta_description_en: '', updated_at: new Date().toISOString(),
+  },
+];
+/** post id -> topic id */
+const SAMPLE_TOPIC_OF_POST = { 7: 1, 15: 1, 14: 2 };
+
 export function sampleData(mediaBase) {
   const now = Date.now();
   const posts = titles.map(([cat, title], i) => {
@@ -80,6 +101,7 @@ export function sampleData(mediaBase) {
       status: 'published',
       author_id: i % 2 ? 2 : 1,
       category_id: cat,
+      topic_id: SAMPLE_TOPIC_OF_POST[i + 1] ?? null,
       featured_media_id: null,
       featured_alt: '',
       featured_credit: '',
@@ -147,7 +169,7 @@ export function sampleData(mediaBase) {
     generatedAt: new Date(now).toISOString(),
     mediaBase,
     source: 'sample',
-    posts, categories, users, media: [], tags, post_tags, pages, post_translations,
+    posts, categories, topics, users, media: [], tags, post_tags, pages, post_translations,
     menus: [{ location: 'header', items_json: '[]' }, { location: 'footer', items_json: '[]' }],
     settings, ad_slots, redirects: [],
   };

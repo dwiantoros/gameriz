@@ -21,6 +21,7 @@ interface PostRow {
   status: PostStatus;
   author_id: number;
   category_id: number | null;
+  topic_id: number | null;
   featured_media_id: number | null;
   featured_alt: string;
   featured_credit: string;
@@ -120,11 +121,13 @@ function cleanSources(input: unknown): string {
 const cleanKeyPoints = (s: unknown) =>
   String(s ?? '').split('\n').map((l) => cleanText(l, 400)).filter(Boolean).slice(0, 6).join('\n');
 
-/** English slug that no other post uses yet ("slug", "slug-2", ...). */
+/** English slug that no other post or English subchannel hub uses yet ("slug", "slug-2", ...). */
 async function uniqueSlugEn(env: Env, base: string, postId: number): Promise<string> {
   const { results } = await env.DB.prepare(
-    "SELECT slug FROM post_translations WHERE lang = 'en' AND post_id != ? AND (slug = ? OR slug LIKE ?)",
-  ).bind(postId, base, `${base}-%`).all<{ slug: string }>();
+    `SELECT slug FROM post_translations WHERE lang = 'en' AND post_id != ? AND (slug = ? OR slug LIKE ?)
+     UNION SELECT CASE WHEN slug_en != '' THEN slug_en ELSE slug END FROM topics
+      WHERE (CASE WHEN slug_en != '' THEN slug_en ELSE slug END) = ? OR (CASE WHEN slug_en != '' THEN slug_en ELSE slug END) LIKE ?`,
+  ).bind(postId, base, `${base}-%`, base, `${base}-%`).all<{ slug: string }>();
   const taken = new Set(results.map((r) => r.slug));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;
@@ -136,7 +139,7 @@ const pageOffset = (page: string | undefined, limit: number) => (Math.min(1000, 
 
 posts.get('/', async (c) => {
   const user = c.get('user');
-  const { status, q, category, page } = c.req.query();
+  const { status, q, category, topic, page } = c.req.query();
   const where: string[] = [];
   const args: unknown[] = [];
   if (!hasRole(user, 'editor')) {
@@ -150,6 +153,10 @@ posts.get('/', async (c) => {
   if (category) {
     where.push('p.category_id = ?');
     args.push(Number(category) || 0);
+  }
+  if (topic) {
+    where.push('p.topic_id = ?');
+    args.push(Number(topic) || 0);
   }
   if (q) {
     where.push('p.title LIKE ?');
@@ -178,6 +185,10 @@ posts.get('/', async (c) => {
   if (category) {
     countWhere.push('category_id = ?');
     countArgs.push(Number(category) || 0);
+  }
+  if (topic) {
+    countWhere.push('topic_id = ?');
+    countArgs.push(Number(topic) || 0);
   }
   if (q) {
     countWhere.push('title LIKE ?');
@@ -266,6 +277,8 @@ interface SaveBody {
   content_html: string;
   status: PostStatus;
   category_id: number | null;
+  /** Subchannel (hub) inside the channel; must belong to category_id. */
+  topic_id?: number | null;
   author_id?: number;
   tags: string[];
   featured_media_id: number | null;
@@ -335,6 +348,14 @@ posts.put('/:id{[0-9]+}', async (c) => {
     }
   }
 
+  // --- subchannel: optional, and only one that belongs to the chosen channel
+  let topicId = b.topic_id === undefined ? old.topic_id : intOrNull(b.topic_id);
+  if (topicId) {
+    const t = await env.DB.prepare('SELECT category_id FROM topics WHERE id = ?').bind(topicId).first<{ category_id: number }>();
+    if (!t) topicId = null;
+    else if (t.category_id !== categoryId) throw new HTTPException(400, { message: 'Subkanal tidak cocok dengan kanal artikel. Pilih ulang subkanalnya.' });
+  }
+
   // --- canonical: empty (automatic) or a full https URL
   const canonicalInput = String(b.canonical_url ?? '').trim();
   const canonical = canonicalInput ? safeHttpUrl(canonicalInput, { httpsOnly: true }) : '';
@@ -365,12 +386,12 @@ posts.put('/:id{[0-9]+}', async (c) => {
 
   const stmts: D1PreparedStatement[] = [
     env.DB.prepare(
-      `UPDATE posts SET title=?, slug=?, excerpt=?, content_json=?, content_html=?, status=?, author_id=?, category_id=?,
+      `UPDATE posts SET title=?, slug=?, excerpt=?, content_json=?, content_html=?, status=?, author_id=?, category_id=?, topic_id=?,
         featured_media_id=?, featured_alt=?, featured_credit=?, published_at=?, updated_at=?, meta_title=?, meta_description=?,
         og_media_id=?, canonical_url=?, noindex=?, disable_ads=?, focus_keyword=?, sources=?, key_points=?, social_json=?, saved_at=?
        WHERE id=?`,
     ).bind(
-      title, slug, excerpt, contentJson, html, status, authorId, categoryId,
+      title, slug, excerpt, contentJson, html, status, authorId, categoryId, topicId,
       intOrNull(b.featured_media_id), cleanText(b.featured_alt, 300), cleanText(b.featured_credit, 300), publishedAt, updatedAt,
       cleanText(b.meta_title, 120), cleanText(b.meta_description, 300), intOrNull(b.og_media_id), canonical,
       b.noindex ? 1 : 0, b.disable_ads ? 1 : 0, cleanText(b.focus_keyword, 100), cleanSources(b.sources),

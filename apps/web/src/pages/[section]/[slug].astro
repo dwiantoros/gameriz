@@ -1,11 +1,13 @@
 ---
+// /{kanal}/{slug}: an article, or page 1 of a subchannel hub (/gaming/mobile-legends).
 import ArticleView from '../../components/views/ArticleView.astro';
-import { articlePaths } from '../../lib/routes';
+import TopicView from '../../components/views/TopicView.astro';
+import { articlePaths, type TopicProps } from '../../lib/routes';
 import type { Post } from '../../lib/data';
 
 export function getStaticPaths() {
   return articlePaths('id');
 }
-const { post } = Astro.props as { post: Post };
+const props = Astro.props as { kind: 'article'; post: Post } | (TopicProps & { lang: 'id' });
 ---
-<ArticleView post={post} />
+{props.kind === 'topic' ? <TopicView {...props} /> : <ArticleView post={props.post} />}

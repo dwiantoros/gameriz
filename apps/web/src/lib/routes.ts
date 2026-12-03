@@ -1,11 +1,24 @@
 import type { Lang } from '@gameriz/shared';
-import { getData, paginate, type Author, type Category, type Post, type StaticPage } from './data';
+import { getData, paginate, topicListing, type Author, type Category, type Post, type StaticPage, type Topic } from './data';
 
 // getStaticPaths() helpers shared by the Indonesian routes (src/pages/...) and the English ones (src/pages/en/...).
 
 export type SectionProps =
   | { kind: 'category'; cat: Category; posts: Post[]; page: number; totalPages: number }
+  | TopicProps
   | { kind: 'page'; page: StaticPage };
+
+/** Subchannel hub page n: /gaming/mobile-legends (via [slug]) and /gaming/mobile-legends/page/2 (via [...p]). */
+export type TopicProps = { kind: 'topic'; topic: Topic; featured: Post[]; posts: Post[]; page: number; totalPages: number };
+
+function topicPages(lang: Lang) {
+  const d = getData(lang);
+  return d.topics.map((topic) => {
+    const { featured, rest } = topicListing(d, topic);
+    const pages = paginate(rest);
+    return pages.map((posts, i) => ({ topic, props: { lang, kind: 'topic', topic, featured, posts, page: i + 1, totalPages: pages.length } satisfies TopicProps & { lang: Lang } }));
+  });
+}
 
 /** Channels (paginated) and static pages at the top level of an edition. */
 export function sectionPaths(lang: Lang) {
@@ -20,12 +33,22 @@ export function sectionPaths(lang: Lang) {
       }),
     );
   }
+  // Hub pages 2+ (page 1 shares the article route: see articlePaths).
+  for (const pages of topicPages(lang)) {
+    for (const { topic, props } of pages.slice(1)) {
+      paths.push({ params: { section: topic.category.slug, p: `${topic.slug}/page/${props.page}` }, props });
+    }
+  }
   for (const page of d.pages) paths.push({ params: { section: page.slug, p: undefined }, props: { lang, kind: 'page', page } });
   return paths;
 }
 
+/** Everything at /{kanal}/{slug}: articles, and page 1 of subchannel hubs (the API keeps their slugs apart). */
 export function articlePaths(lang: Lang) {
-  return getData(lang).posts.map((post) => ({ params: { section: post.category.slug, slug: post.slug }, props: { post } }));
+  return [
+    ...getData(lang).posts.map((post) => ({ params: { section: post.category.slug, slug: post.slug }, props: { kind: 'article' as const, post } })),
+    ...topicPages(lang).map(([{ topic, props }]) => ({ params: { section: topic.category.slug, slug: topic.slug }, props })),
+  ];
 }
 
 export interface AuthorProps {

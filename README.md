@@ -71,6 +71,18 @@ Bahasa Indonesia tetap edisi utama di root (`/`). Edisi Inggris ada di `/en` dan
   gambar OG Inggris, Google News sitemap per bahasa, IndexNow. Beranda/kanal Inggris tanpa artikel otomatis `noindex`.
 - Mengganti slug Inggris (artikel/kanal/halaman) otomatis membuat redirect 301, sama seperti edisi Indonesia.
 
+## Subkanal (hub per game)
+
+Kanal bisa punya **subkanal**, misalnya Gaming › Mobile Legends di `/gaming/mobile-legends` (migrasi `0006_topics.sql`, sudah berisi
+6 hub game awal). Kelola di **Kanal & tag → Subkanal**, lalu pilih subkanal di editor artikel (kotak *Kanal & tag*).
+
+- **URL artikel tidak berubah**: tetap `/{kanal}/{slug}`. Subkanal hanya muncul di breadcrumb (+ BreadcrumbList JSON-LD), kicker artikel,
+  `about` di JSON-LD, halaman hub, dan skor artikel terkait. Memindah/menghapus subkanal tidak pernah memutus URL artikel.
+- **Halaman hub** = intro dari redaksi (tulis dari pengalaman langsung), *Panduan pilihan* (maks. 6, dipilih manual), lalu semua artikel
+  lain dengan paginasi (`/gaming/mobile-legends/page/2`). Schema `CollectionPage` + `ItemList`, masuk sitemap. Hub tanpa artikel otomatis `noindex`.
+- Halaman kanal menautkan hub yang sudah punya artikel. Hub Inggris (`/en/gaming/mobile-legends`) hanya terbit bila ada artikel Inggris di dalamnya.
+- Slug hub dan slug artikel berbagi alamat `/{kanal}/…`, jadi API menolak slug yang bentrok di kedua arah. Ganti slug/hapus hub = redirect 301 otomatis.
+
 ## Keamanan
 
 **Sudah di kode**
