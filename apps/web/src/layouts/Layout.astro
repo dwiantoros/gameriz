@@ -156,11 +156,21 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
       <div class="ticker" aria-label={t.latestNews}>
         <div class="wrap ticker__inner">
           <span class="ticker__label">{t.latest}</span>
-          <ul class="ticker__list">
-            {latest.map((t) => (
-              <li><time datetime={t.publishedAt}>{shortTime(t.publishedAt)}</time><a href={t.url}>{t.title}</a></li>
-            ))}
-          </ul>
+          <div class="ticker__viewport">
+            {/* The list is rendered twice so the marquee loops seamlessly; the copy is hidden from AT and tab order. */}
+            <div class="ticker__track" style={`--ticker-dur: ${Math.max(20, latest.length * 7)}s`}>
+              <ul class="ticker__list">
+                {latest.map((t) => (
+                  <li><time datetime={t.publishedAt}>{shortTime(t.publishedAt)}</time><a href={t.url}>{t.title}</a></li>
+                ))}
+              </ul>
+              <ul class="ticker__list ticker__list--clone" aria-hidden="true">
+                {latest.map((t) => (
+                  <li><time datetime={t.publishedAt}>{shortTime(t.publishedAt)}</time><a href={t.url} tabindex="-1">{t.title}</a></li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     )}

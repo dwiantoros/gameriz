@@ -126,11 +126,27 @@ button { font: inherit; }
   flex: none; background: var(--ink); color: var(--volt); font-family: var(--display); font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 10px 2px; transform: skewX(-10deg);
 }
-.ticker__list { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-.ticker__list::-webkit-scrollbar { display: none; }
-.ticker__list li { display: flex; gap: 8px; align-items: baseline; }
+.ticker__viewport {
+  flex: 1; min-width: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);
+}
+.ticker__track { display: flex; width: max-content; animation: ticker-scroll var(--ticker-dur, 40s) linear infinite; }
+.ticker:hover .ticker__track, .ticker:focus-within .ticker__track { animation-play-state: paused; }
+/* Each copy carries trailing padding equal to the item gap so -50% lands exactly on the seam. */
+.ticker__list { display: flex; gap: 36px; padding: 0 36px 0 0; list-style: none; margin: 0; white-space: nowrap; }
+.ticker__list li { display: flex; gap: 8px; align-items: center; }
+.ticker__list li::before { content: ""; width: 6px; height: 6px; background: var(--volt); transform: skewX(-10deg); flex: none; }
 .ticker__list time { color: var(--volt-deep); font-variant-numeric: tabular-nums; font-weight: 700; }
-.ticker__list a:hover { text-decoration: underline; }
+.ticker__list a { font-weight: 600; }
+.ticker__list a:hover { color: var(--volt-deep); text-decoration: underline; }
+@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ticker__viewport { overflow-x: auto; scrollbar-width: none; -webkit-mask-image: none; mask-image: none; }
+  .ticker__viewport::-webkit-scrollbar { display: none; }
+  .ticker__track { animation: none; }
+  .ticker__list--clone { display: none; }
+}
 
 main.wrap { padding-top: 24px; padding-bottom: 56px; min-height: 60vh; }
 
@@ -560,3 +576,4 @@ main > h1 { font-family: var(--display); font-size: 2.6rem; text-transform: uppe
 .footer__col { display: flex; flex-direction: column; gap: 8px; }
 .footer__col h2 { font-family: var(--display); font-weight: 700; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink); margin-bottom: 4px; }
 .footer__legal { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 16px; padding-bottom: 20px; font-size: 0.8rem; color: var(--muted); }
+
