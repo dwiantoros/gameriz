@@ -37,8 +37,18 @@ async function emailFromAccess(req: Request, env: Env): Promise<string> {
     const email = typeof payload.email === 'string' ? payload.email.trim() : '';
     if (!email || email.length > 254 || !email.includes('@')) throw new Error('no email');
     return email;
-  } catch {
-    throw new HTTPException(401, { message: 'Token Cloudflare Access tidak valid.' });
+  } catch (e) {
+    // Say which check failed, using only the caller's own token claims (never the configured values), so a wrong
+    // ACCESS_AUD / ACCESS_TEAM_DOMAIN after moving the Access app can be fixed from the error alone.
+    let hint = '';
+    try {
+      const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { aud?: string | string[]; iss?: string };
+      const aud = Array.isArray(claims.aud) ? claims.aud[0] : claims.aud;
+      if (claims.iss && claims.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) hint = ` Issuer token: ${claims.iss} (cek ACCESS_TEAM_DOMAIN).`;
+      else if (aud && aud !== env.ACCESS_AUD) hint = ` AUD token: ${aud} (cek ACCESS_AUD).`;
+      else if (e instanceof Error && /exp/i.test(e.message)) hint = ' Sesi kedaluwarsa, muat ulang halaman.';
+    } catch {}
+    throw new HTTPException(401, { message: `Token Cloudflare Access tidak valid.${hint}` });
   }
 }
 
