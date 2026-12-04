@@ -138,7 +138,8 @@ admin.post('/redirects', requireRole('editor'), async (c) => {
   const from = cleanPath(b.from_path);
   const to = cleanTarget(b.to_path);
   await addRedirect(c.env, from, to);
-  await c.env.DB.prepare('DELETE FROM not_found_log WHERE path = ?').bind(from).run();
+  // Old log rows may hold the same path with doubled slashes ("//game/x"); the site now 301s those to "/game/x".
+  await c.env.DB.prepare("DELETE FROM not_found_log WHERE path = ? OR replace(replace(path, '//', '/'), '//', '/') = ?").bind(from, from).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, 'redirect ditambah'));
   return c.json({ ok: true }, 201);
 });

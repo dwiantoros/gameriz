@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, fmtDate } from '../lib/api';
 
 interface Redirect {
@@ -15,52 +15,112 @@ interface NotFound {
   last_seen: string;
 }
 
+/** "//game/x/" -> "/game/x": the public site 301s doubled slashes to this form, and the API only accepts it. */
+const cleanFrom = (p: string) => {
+  const s = p.trim().replace(/\/{2,}/g, '/');
+  return s.length > 1 ? s.replace(/\/$/, '') : s;
+};
+
 export function Redirects() {
   const [items, setItems] = useState<Redirect[]>([]);
   const [log, setLog] = useState<NotFound[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  // Inline "buat redirect" form on a 404 row.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [rowTo, setRowTo] = useState('');
+  const [saving, setSaving] = useState(false);
+  const rowInput = useRef<HTMLInputElement>(null);
 
   const load = () => {
     api.get<Redirect[]>('/redirects').then(setItems);
     api.get<NotFound[]>('/not-found').then(setLog);
   };
   useEffect(load, []);
+  useEffect(() => {
+    if (editing) rowInput.current?.focus();
+  }, [editing]);
+
+  async function save(fromPath: string, toPath: string): Promise<boolean> {
+    const f = cleanFrom(fromPath);
+    const t = toPath.trim();
+    if (!f || !t) {
+      setMsg({ text: 'Isi path lama dan tujuan redirect.', error: true });
+      return false;
+    }
+    setSaving(true);
+    try {
+      await api.post('/redirects', { from_path: f, to_path: t });
+      setMsg({ text: `Redirect ${f} → ${t} ditambahkan. Situs akan dibangun ulang dalam beberapa menit.` });
+      load();
+      return true;
+    } catch (e) {
+      setMsg({ text: (e as Error).message, error: true });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function add() {
-    try {
-      await api.post('/redirects', { from_path: from, to_path: to });
+    if (await save(from, to)) {
       setFrom('');
       setTo('');
-      setMsg('Redirect ditambahkan.');
-      load();
-    } catch (e) {
-      setMsg((e as Error).message);
+    }
+  }
+
+  async function saveRow(path: string) {
+    if (await save(path, rowTo)) {
+      setEditing(null);
+      setRowTo('');
     }
   }
 
   return (
     <div>
-      {msg && <p className="notice">{msg}</p>}
+      {msg && <p className={msg.error ? 'notice error' : 'notice'}>{msg.text}</p>}
       <div className="row box">
         <input placeholder="/path-lama" value={from} onChange={(e) => setFrom(e.target.value)} />
         →
-        <input placeholder="/kanal/path-baru" value={to} onChange={(e) => setTo(e.target.value)} />
-        <button className="btn primary" onClick={add}>Tambah 301</button>
+        <input placeholder="/kanal/path-baru atau https://..." value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <button className="btn primary" onClick={add} disabled={saving}>Tambah 301</button>
       </div>
 
       <h2>Halaman tidak ditemukan (404)</h2>
-      <p className="muted">Dicatat oleh Worker situs publik. Klik "buat redirect" untuk mengarahkan ke halaman yang benar.</p>
+      <p className="muted">Dicatat oleh Worker situs publik. Klik "buat redirect", isi tujuan, lalu Simpan. Path dengan garis miring dobel (//) otomatis dirapikan.</p>
       <table className="table">
         <thead><tr><th>Path</th><th>Hit</th><th>Terakhir</th><th /></tr></thead>
         <tbody>
           {log.map((l) => (
             <tr key={l.path}>
-              <td>{l.path}</td>
+              <td>
+                {l.path}
+                {editing === l.path && (
+                  <div className="row" style={{ marginBottom: 0 }}>
+                    <span className="muted small">{cleanFrom(l.path)} →</span>
+                    <input
+                      ref={rowInput}
+                      placeholder="/kanal/path-baru atau https://..."
+                      value={rowTo}
+                      onChange={(e) => setRowTo(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveRow(l.path);
+                        if (e.key === 'Escape') setEditing(null);
+                      }}
+                    />
+                    <button className="btn small primary" onClick={() => saveRow(l.path)} disabled={saving}>Simpan</button>
+                    <button className="btn small" onClick={() => setEditing(null)}>Batal</button>
+                  </div>
+                )}
+              </td>
               <td>{l.hits}</td>
               <td className="muted small">{fmtDate(l.last_seen)}</td>
-              <td className="right"><button className="btn small" onClick={() => setFrom(l.path)}>buat redirect</button></td>
+              <td className="right">
+                {editing !== l.path && (
+                  <button className="btn small" onClick={() => { setEditing(l.path); setRowTo(''); setMsg(null); }}>buat redirect</button>
+                )}
+              </td>
             </tr>
           ))}
           {!log.length && <tr><td colSpan={4} className="muted">Belum ada.</td></tr>}

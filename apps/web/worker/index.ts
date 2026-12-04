@@ -4,6 +4,7 @@
 //     (Indonesian /{kanal}/{slug} and English /en/{section}/{slug}).
 //  2. Redirects added after the last build (and beyond the static _redirects limit) are served from D1.
 //  3. Real 404s are logged to D1 (CMS-10) and answered with the static 404 page (/en/404 for English URLs).
+//  Paths with repeated slashes ("//game/x") are first 301-redirected to their single-slash form.
 import { escapeHtml, formatDate, jsonForScript, mediaSrcset, mediaUrl, renderArticleBody, safeHttpUrl, type Lang } from '@gameriz/shared';
 
 interface Env {
@@ -228,8 +229,14 @@ export default {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }));
     }
+    if (url.pathname.length > 1000) return secure(new Response('URI too long', { status: 414 }));
+    // "//game/x" (old links, typos) -> 301 to "/game/x", so one redirect rule covers both. The collapsed path
+    // always starts with a single "/", so the Location can never point at another host.
+    if (/\/{2,}/.test(url.pathname)) {
+      const clean = url.pathname.replace(/\/{2,}/g, '/');
+      return secure(Response.redirect(url.origin + (clean.length > 1 ? clean.replace(/\/$/, '') : clean) + url.search, 301));
+    }
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
-    if (path.length > 1000) return secure(new Response('URI too long', { status: 414 }));
 
     // Fallback pages AND 404s are cached for 60 s at the edge, so bots probing random URLs cannot turn every
     // request into D1 reads. Query strings are ignored for the cache key (?utm_... must not bypass it).
