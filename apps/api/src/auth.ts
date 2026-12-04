@@ -44,7 +44,7 @@ async function emailFromAccess(req: Request, env: Env): Promise<string> {
     try {
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { aud?: string | string[]; iss?: string };
       const aud = Array.isArray(claims.aud) ? claims.aud[0] : claims.aud;
-      if (claims.iss && claims.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) hint = ` Issuer token: ${claims.iss} (cek ACCESS_TEAM_DOMAIN).`;
+      if (claims.iss && claims.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) hint = ` Sesi login dari team Access lama (${claims.iss}). Buka /cdn-cgi/access/logout lalu login lagi.`;
       else if (aud && aud !== env.ACCESS_AUD) hint = ` AUD token: ${aud} (cek ACCESS_AUD).`;
       else if (e instanceof Error && /exp/i.test(e.message)) hint = ' Sesi kedaluwarsa, muat ulang halaman.';
     } catch {}
