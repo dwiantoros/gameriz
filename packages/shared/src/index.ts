@@ -73,7 +73,7 @@ export const RESERVED_SLUGS = [
   'tag', 'penulis', 'cari', 'link', 'og', 'rss.xml', 'sitemap.xml', 'sitemaps', 'news-sitemap.xml',
   'robots.txt', 'ads.txt', 'pagefind', 'styles', 'scripts', 'page', '404', 'api', 'admin', 'media', 'en', 'fonts',
   'favicon.svg', 'favicon.ico', 'favicon-48.png', 'favicon-96.png', 'favicon-192.png', 'favicon-512.png',
-  'apple-touch-icon.png', 'site.webmanifest', 'llms.txt', '_astro', 'cdn-cgi', 'kalkulator',
+  'apple-touch-icon.png', 'site.webmanifest', 'llms.txt', '_astro', 'cdn-cgi', 'kalkulator', 'hero-ml', 'game-online', 'pasang-iklan',
 ];
 
 /** Paths under /en that an English channel or page slug must never take. */
@@ -123,6 +123,55 @@ export interface AdsenseSettings {
   kill_switch: boolean;
 }
 
+/**
+ * Iklan langsung (dijual sendiri, bukan AdSense) dan isi halaman /pasang-iklan.
+ * Slot game: sidebar 300x600 di samping pemutar (desktop) + banner 320x100 di bawah pemutar (HP), dan popup 1:1 yang muncul
+ * di antara ronde (setelah game over, sebelum main lagi). AdSense tidak dipakai di dekat game: kebijakannya melarang iklan
+ * di popup dan mewajibkan jarak dari area game, jadi slot ini khusus sponsor langsung.
+ */
+export interface SponsorSettings {
+  /** Kontak pengiklan di /pasang-iklan. */
+  contact_email: string;
+  /** Nomor WhatsApp, format internasional tanpa + (628xxxxxxxxxx). */
+  contact_whatsapp: string;
+  /** Angka audiens yang ditampilkan apa adanya, mis. "1,2 juta". Kosong = kartu tidak ditampilkan. */
+  audience_views: string;
+  audience_users: string;
+  /** Satu baris bebas tentang audiens, mis. "72% pembaca dari HP, mayoritas usia 18-34". */
+  audience_note: string;
+  /** Rate card, satu paket per baris: "Nama paket | Harga | Keterangan". Kosong = "minta rate card". */
+  rate_card: string;
+  /** Nama kampanye yang sedang tayang di slot game; dipakai sebagai label di laporan tayang/klik. */
+  campaign: string;
+  /** Hari terakhir kampanye tayang (YYYY-MM-DD, WIB). Lewat dari itu, slot game otomatis disembunyikan di browser. */
+  ends_at: string;
+  game_sidebar_enabled: boolean;
+  /** 300x600 (desktop). */
+  game_sidebar_image: string;
+  /** 320x100 (HP), tampil di bawah pemutar. */
+  game_sidebar_image_mobile: string;
+  game_sidebar_url: string;
+  game_sidebar_alt: string;
+  game_popup_enabled: boolean;
+  /** 600x600 (1:1). */
+  game_popup_image: string;
+  game_popup_url: string;
+  game_popup_alt: string;
+  /** Nama merek di label "Iklan · {brand}". */
+  game_popup_brand: string;
+  /** Popup muncul setiap N kali game over (1-20). */
+  game_popup_every: number;
+  /** Detik sebelum tombol lewati aktif (3-15). */
+  game_popup_skip: number;
+  /** Saat slot sidebar kosong, tampilkan "Ruang iklan tersedia" yang menautkan ke /pasang-iklan (desktop). */
+  game_house_ad: boolean;
+  /** Paket "Sponsor game": slug game yang disponsori ('' = tidak ada). Logo tampil di layar mulai dan di bawah judul. */
+  game_brand_slug: string;
+  game_brand_name: string;
+  game_brand_logo: string;
+  game_brand_url: string;
+}
+
 export interface SeoSettings {
   robots_extra: string;
   google_site_verification: string;
@@ -135,6 +184,7 @@ export interface AllSettings {
   home: HomeSettings;
   link_page: LinkPageSettings;
   adsense: AdsenseSettings;
+  sponsor: SponsorSettings;
   seo: SeoSettings;
 }
 
@@ -154,7 +204,24 @@ export const DEFAULT_SETTINGS: AllSettings = {
   home: { hero_post_id: null, pick_post_ids: [], popular_post_ids: [], featured_category_ids: [] },
   link_page: { title: 'Link hari ini', intro: 'Artikel terbaru dari Gameriz.', items: [], latest_count: 8 },
   adsense: { publisher_id: '', auto_ads: false, kill_switch: true },
+  sponsor: {
+    contact_email: '', contact_whatsapp: '', audience_views: '', audience_users: '', audience_note: '', rate_card: '',
+    campaign: '', ends_at: '',
+    game_sidebar_enabled: false, game_sidebar_image: '', game_sidebar_image_mobile: '', game_sidebar_url: '', game_sidebar_alt: '',
+    game_popup_enabled: false, game_popup_image: '', game_popup_url: '', game_popup_alt: '', game_popup_brand: '',
+    game_popup_every: 3, game_popup_skip: 5, game_house_ad: true,
+    game_brand_slug: '', game_brand_name: '', game_brand_logo: '', game_brand_url: '',
+  },
   seo: { robots_extra: '', google_site_verification: '', cf_analytics_token: '' },
+};
+
+/** Slot iklan langsung yang tayang/kliknya dihitung (POST /api/ad-event, tabel ad_events). */
+export const SPONSOR_SLOTS = ['game_sidebar', 'game_banner', 'game_popup'] as const;
+export type SponsorSlot = (typeof SPONSOR_SLOTS)[number];
+export const SPONSOR_SLOT_LABELS: Record<SponsorSlot, string> = {
+  game_sidebar: 'Sidebar game 300×600 (desktop)',
+  game_banner: 'Banner game 320×100 (HP)',
+  game_popup: 'Popup antar-ronde 1:1',
 };
 
 export interface MenuItem {

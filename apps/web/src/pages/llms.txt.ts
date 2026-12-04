@@ -3,6 +3,8 @@ import { formatDateId } from '@gameriz/shared';
 import { absolute, getData } from '../lib/data';
 import { CALC_BASE, CALCULATORS, calcUrl } from '../lib/calculators';
 import { HERO_BASE, HEROES } from '../lib/heroes';
+import { ADVERTISE_PATH } from '../lib/advertise';
+import { GAME_BASE, GAMES, gameUrl } from '../lib/games';
 
 // /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
 // It points them at the editorial policy pages (trust signals) and the latest articles with summaries.
@@ -35,6 +37,16 @@ export const GET: APIRoute = () => {
     '',
     `Daftar ${HEROES.length} hero Mobile Legends dengan role, lane, dan penjelasan skill: ${absolute(d, HERO_BASE)}. ` +
       `Setiap hero punya halaman sendiri di ${absolute(d, HERO_BASE)}/{nama-hero}, misalnya ${absolute(d, HEROES[0].url)}.`,
+    '',
+    '## Game online gratis',
+    '',
+    `Game buatan ${d.settings.site.name} yang bisa dimainkan langsung di browser, tanpa download: ${absolute(d, GAME_BASE)}.`,
+    '',
+    ...GAMES.map((g) => `- [${g.name}](${absolute(d, gameUrl(g))}): ${g.description}`),
+    '',
+    '## Pasang iklan',
+    '',
+    `Posisi, format, dan cara pesan iklan (media kit): ${absolute(d, ADVERTISE_PATH)}.`,
     '',
     '## Redaksi & kebijakan',
     '',

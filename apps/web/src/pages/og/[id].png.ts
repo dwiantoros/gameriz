@@ -3,8 +3,9 @@ import { getData, type Post } from '../../lib/data';
 import { CALCULATORS, type Calculator } from '../../lib/calculators';
 import { ogPng } from '../../lib/og';
 import { HEROES, ROLE_COLOR, type Hero } from '../../lib/heroes';
+import { GAMES, type Game } from '../../lib/games';
 
-type Props = { post: Post | null; calc?: Calculator | 'hub'; hero?: Hero | 'hub' };
+type Props = { post: Post | null; calc?: Calculator | 'hub'; hero?: Hero | 'hub'; game?: Game | 'hub' };
 
 export function getStaticPaths() {
   return [
@@ -18,18 +19,25 @@ export function getStaticPaths() {
     // Hero ML: /og/hero-ml.png and /og/hero-{slug}.png (see heroOgPath).
     { params: { id: 'hero-ml' }, props: { post: null, hero: 'hub' } },
     ...HEROES.map((hero) => ({ params: { id: `hero-${hero.slug}` }, props: { post: null, hero } })),
+    // Game online: /og/game-online.png and /og/game-{slug}.png (see gameOgPath).
+    { params: { id: 'game-online' }, props: { post: null, game: 'hub' } },
+    ...GAMES.map((game) => ({ params: { id: `game-${game.slug}` }, props: { post: null, game } })),
   ];
 }
 
 const CALC_COLOR = '#4d7300';
 
 export const GET: APIRoute = async ({ props }) => {
-  const { post, calc, hero } = props as Props;
+  const { post, calc, hero, game } = props as Props;
   const d = getData(post?.lang ?? 'id');
   const host = new URL(d.settings.site.url).host;
   const brand = d.settings.site.name;
   const png = await ogPng(
-    hero === 'hub'
+    game === 'hub'
+      ? { title: `${GAMES.length} game online gratis tanpa download: langsung main di HP dan PC`, kicker: 'Game Online', site: host, brand, color: '#7c3aed' }
+      : game
+        ? { title: `Main ${game.name} online gratis: ${game.tagline.toLowerCase()}`, kicker: `Game · ${game.genre}`, site: host, brand, color: game.color2 }
+        : hero === 'hub'
       ? { title: `Daftar ${HEROES.length} hero Mobile Legends: role, lane, dan semua skill`, kicker: 'Hero ML', site: host, brand, color: '#b7791f' }
       : hero
         ? { title: `${hero.name}: skill, role, dan lane`, kicker: `Hero ML · ${hero.roles.join('/')}`, site: host, brand, color: ROLE_COLOR[hero.roles[0]] }

@@ -3,6 +3,8 @@ import { absolute, getData, paginate } from '../../lib/data';
 import { monthKey, pairAlternates, urlset, xmlResponse, type UrlEntry } from '../../lib/feeds';
 import { CALC_BASE, CALCULATORS, calcOgPath, calcUrl } from '../../lib/calculators';
 import { HERO_BASE, HEROES, HEROES_UPDATED, heroOgPath } from '../../lib/heroes';
+import { ADVERTISE_PATH, ADVERTISE_UPDATED } from '../../lib/advertise';
+import { GAME_BASE, GAMES, GAMES_UPDATED, gameOgPath, gameUrl } from '../../lib/games';
 
 // Both editions in one sitemap set: every URL lists its language twin (hreflang) when one exists.
 export function getStaticPaths() {
@@ -57,6 +59,11 @@ export const GET: APIRoute = ({ params }) => {
       // Hero ML (Indonesian only). Heroes whose data is not verified yet are noindex, so they stay out.
       { loc: abs(HERO_BASE), lastmod: HEROES_UPDATED, image: abs(heroOgPath(null)) },
       ...HEROES.filter((h) => h.indexable).map((h) => ({ loc: abs(h.url), lastmod: HEROES_UPDATED, image: abs(heroOgPath(h)) })),
+      // Game online (Indonesian only).
+      { loc: abs(GAME_BASE), lastmod: GAMES_UPDATED, image: abs(gameOgPath(null)) },
+      ...GAMES.map((g) => ({ loc: abs(gameUrl(g)), lastmod: GAMES_UPDATED, image: abs(gameOgPath(g)) })),
+      // Media kit for advertisers (Indonesian only).
+      { loc: abs(ADVERTISE_PATH), lastmod: ADVERTISE_UPDATED },
       ...en.pages.map((p) => ({ loc: abs(p.url), lastmod: p.updatedAt, alternates: pairAlternates(abs(p.alternate!), abs(p.url)) })),
       ...id.authors
         .filter((a) => id.posts.some((p) => p.author.id === a.id))

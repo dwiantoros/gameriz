@@ -4,8 +4,10 @@ import {
   type AdKind, type AdPage, type AdPosition, type AdSlot, type AdsenseSettings, type AllSettings,
 } from '@gameriz/shared';
 import { api } from '../lib/api';
+import { SponsorAds } from './SponsorAds';
 
 // ADS-1..ADS-9: all AdSense configuration without touching code, with revenue guidance per position.
+// Below it: direct-sold sponsor ads on /game-online and the /pasang-iklan media kit (SponsorAds).
 
 const PAGES: { v: AdPage; label: string }[] = [
   { v: 'home', label: 'Beranda' },
@@ -202,6 +204,8 @@ export function Ads() {
           <li><strong>Optimasi:</strong> pantau laporan "Unit iklan" mingguan: unit dengan RPM paling rendah bisa dinonaktifkan atau dipindah.</li>
         </ul>
       </div>
+
+      <SponsorAds />
     </div>
   );
 }

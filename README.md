@@ -83,6 +83,27 @@ Kanal bisa punya **subkanal**, misalnya Gaming › Mobile Legends di `/gaming/mo
 - Halaman kanal menautkan hub yang sudah punya artikel. Hub Inggris (`/en/gaming/mobile-legends`) hanya terbit bila ada artikel Inggris di dalamnya.
 - Slug hub dan slug artikel berbagi alamat `/{kanal}/…`, jadi API menolak slug yang bentrok di kedua arah. Ganti slug/hapus hub = redirect 301 otomatis.
 
+## Game online (`/game-online`)
+
+Halaman game gaya menu konsol di `/game-online` (pilih game dengan klik, tombol panah, atau stik) dan satu halaman per game di
+`/game-online/{slug}`. Enam game buatan sendiri (HTML5 Canvas, tanpa aset/library, ±2–5 KB per game): Ular Neon, Pecah Bata,
+Gabung Angka, Kurir Lompat, Ingat Kartu, Hujan Meteor.
+
+- **Data & teks** (nama, deskripsi, cara main, kontrol, tips, FAQ): `apps/web/src/lib/games.ts`. Hub, halaman game, sitemap,
+  `llms.txt`, IndexNow, dan gambar OG membaca daftar ini.
+- **Kode**: `public/scripts/game-shell.js` (pemutar bersama: loop, keyboard/sentuh/swipe/gamepad, skor & rekor, suara, layar penuh,
+  jeda otomatis, gerbang email) + `public/scripts/games/{slug}.js` per game. Game baru = entri di `games.ts` + satu file game
+  (`GZ.register(api => ({ reset, update, draw, press, release, pointer, swipe }))`) + sampul di `components/game/GameCover.astro`.
+- **Gerbang email**: setelah `GATE_SECONDS` (300 detik, total semua game di satu browser) game dijeda dan meminta email + centang
+  persetujuan. Worker situs publik menyimpannya di D1 `game_emails` (`POST /api/game-email`: cek Origin, honeypot, maks 5 email per IP
+  per jam, IP hanya disimpan sebagai hash). Jika server gagal, pemain tetap boleh lanjut. Lihat, cari, unduh CSV, dan hapus email
+  (permintaan hapus data UU PDP) di **CMS → Email pemain** (khusus Admin). Hitungan waktu ada di localStorage, jadi bisa direset
+  pengguna yang menghapus data browser: ini pengumpul email, bukan paywall.
+- **SEO**: setiap game punya teks unik yang terbaca tanpa JS, JSON-LD `VideoGame` + `FAQPage` + `BreadcrumbList`, gambar OG sendiri,
+  dan tautan ke game lain + berita gaming. Rekor dan "terakhir dimainkan" disimpan di browser untuk membuat pemain kembali.
+- **Iklan**: halaman game hanya memuat Auto ads (tanpa slot manual). Kebijakan AdSense melarang iklan di dekat kontrol game; pantau
+  posisi Anchor ad di HP agar tidak menutupi tombol sentuh, dan matikan Anchor untuk `/game-online/*` bila perlu.
+
 ## Keamanan
 
 **Sudah di kode**

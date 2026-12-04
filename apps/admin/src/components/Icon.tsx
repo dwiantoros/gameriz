@@ -25,6 +25,7 @@ const PATHS: Record<string, string> = {
   save: 'M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM7 3v5h8M7 21v-7h10v7',
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
 };
 
 export type IconName = keyof typeof PATHS;

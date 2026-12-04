@@ -7,7 +7,7 @@ import { triggerBuild } from '../build';
 import { parseJson } from '../db';
 import { cleanText } from '../sanitize';
 
-// CMS-8 (site, menu, featured categories, social), ADS-1/3/9 (AdSense), ADS-4/5 (slots).
+// CMS-8 (site, menu, featured categories, social), ADS-1/3/9 (AdSense), ADS-4/5 (slots), sponsor (iklan langsung + /pasang-iklan).
 const settings = new Hono<AppEnv>();
 
 type Key = keyof AllSettings;
@@ -51,7 +51,7 @@ function coerceSettings(key: Key, body: Record<string, unknown>): Record<string,
     const raw = k in body ? body[k] : d;
     if (typeof d === 'boolean') v[k] = !!raw;
     else if (typeof d === 'number') v[k] = Math.max(0, Math.min(100, Math.floor(Number(raw)) || 0));
-    else if (typeof d === 'string') v[k] = cleanText(raw, k.startsWith('description') || k === 'robots_extra' ? 1000 : 300);
+    else if (typeof d === 'string') v[k] = cleanText(raw, k === 'rate_card' ? 3000 : k.startsWith('description') || k === 'robots_extra' ? 1000 : 300);
     else v[k] = raw;
   }
   switch (key) {
@@ -86,6 +86,26 @@ function coerceSettings(key: Key, body: Record<string, unknown>): Record<string,
       const pub = String(v.publisher_id ?? '').trim();
       if (pub && !PUB_RE.test(pub)) throw bad('Publisher ID harus berformat ca-pub-XXXXXXXXXXXXXXXX.');
       v.publisher_id = pub;
+      break;
+    }
+    case 'sponsor': {
+      const email = String(v.contact_email);
+      if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) throw bad('Email kontak iklan tidak valid.');
+      const wa = String(v.contact_whatsapp).replace(/[\s+()-]/g, '').replace(/^0/, '62');
+      if (wa && !/^[1-9]\d{7,15}$/.test(wa)) throw bad('Nomor WhatsApp harus angka, contoh 6281234567890.');
+      v.contact_whatsapp = wa;
+      if (v.ends_at && !/^\d{4}-\d{2}-\d{2}$/.test(String(v.ends_at))) throw bad('Tanggal selesai kampanye harus YYYY-MM-DD.');
+      v.campaign = String(v.campaign).replace(/[^\w .-]/g, '').slice(0, 60);
+      for (const k of ['game_sidebar_image', 'game_sidebar_image_mobile', 'game_popup_image', 'game_brand_logo']) v[k] = urlField(v[k], 'URL gambar iklan');
+      v.game_brand_slug = /^[a-z0-9-]{0,60}$/.test(String(v.game_brand_slug)) ? v.game_brand_slug : '';
+      if (v.game_brand_slug && !v.game_brand_name) throw bad('Sponsor game butuh nama merek.');
+      for (const k of ['game_sidebar_url', 'game_popup_url', 'game_brand_url']) v[k] = urlField(v[k], 'URL tujuan iklan', false);
+      v.game_popup_every = Math.min(20, Math.max(1, Number(v.game_popup_every) || 3));
+      v.game_popup_skip = Math.min(15, Math.max(3, Number(v.game_popup_skip) || 5));
+      if (v.game_sidebar_enabled && (!v.game_sidebar_url || (!v.game_sidebar_image && !v.game_sidebar_image_mobile))) {
+        throw bad('Sidebar game aktif butuh URL tujuan dan minimal satu gambar (300×600 atau 320×100).');
+      }
+      if (v.game_popup_enabled && (!v.game_popup_url || !v.game_popup_image)) throw bad('Popup game aktif butuh gambar dan URL tujuan.');
       break;
     }
     case 'seo':

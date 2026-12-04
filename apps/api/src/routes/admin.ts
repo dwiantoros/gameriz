@@ -160,6 +160,48 @@ admin.delete('/not-found', requireRole('editor'), async (c) => {
   return c.json({ ok: true });
 });
 
+// ----- player emails from the /game-online email gate (personal data: admins only, like user emails)
+
+admin.get('/game-emails', requireRole('admin'), async (c) => {
+  const q = (c.req.query('q') ?? '').trim().toLowerCase().slice(0, 100);
+  const all = c.req.query('all') === '1'; // CSV export: every row
+  const where = q ? 'WHERE email LIKE ? ESCAPE \'\\\'' : '';
+  const args = q ? [`%${q.replace(/[\\%_]/g, (m) => '\\' + m)}%`] : [];
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, email, game, play_seconds, consent_at, created_at FROM game_emails ${where} ORDER BY id DESC ${all ? '' : 'LIMIT 200'}`,
+  ).bind(...args).all();
+  const stats = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS total,
+            SUM(created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')) AS day,
+            SUM(created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 day')) AS week
+       FROM game_emails`,
+  ).first<{ total: number; day: number | null; week: number | null }>();
+  return c.json({ items: results, total: stats?.total ?? 0, day: stats?.day ?? 0, week: stats?.week ?? 0 });
+});
+
+// Deleting one row answers a data-deletion request (UU PDP) for that address.
+admin.delete('/game-emails/:id{[0-9]+}', requireRole('admin'), async (c) => {
+  await c.env.DB.prepare('DELETE FROM game_emails WHERE id = ?').bind(Number(c.req.param('id'))).run();
+  return c.json({ ok: true });
+});
+
+// ----- direct-sold (sponsor) ads: views and clicks counted by the public site's Worker (POST /api/ad-event)
+
+admin.get('/ad-stats', requireRole('admin'), async (c) => {
+  const days = Math.min(365, Math.max(1, Number(c.req.query('days')) || 30));
+  const since = `-${days - 1} day`;
+  const [totals, daily] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT campaign, slot, SUM(views) AS views, SUM(clicks) AS clicks, MIN(day) AS first_day, MAX(day) AS last_day
+         FROM ad_events WHERE day >= date('now', '+7 hours', ?) GROUP BY campaign, slot ORDER BY last_day DESC, campaign, slot`,
+    ).bind(since).all(),
+    c.env.DB.prepare(
+      `SELECT day, SUM(views) AS views, SUM(clicks) AS clicks FROM ad_events WHERE day >= date('now', '+7 hours', ?) GROUP BY day ORDER BY day DESC`,
+    ).bind(since).all(),
+  ]);
+  return c.json({ days, totals: totals.results, daily: daily.results });
+});
+
 // ----- builds
 
 admin.get('/builds', requireRole('editor'), async (c) => {

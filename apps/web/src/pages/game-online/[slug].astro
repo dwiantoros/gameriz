@@ -1,0 +1,329 @@
+---
+// Satu game: pemutar (kanvas + HUD + overlay mulai/jeda/selesai/email + tombol sentuh), lalu cara main, kontrol, tips, FAQ,
+// game lain, dan berita gaming. Pemutarnya /scripts/game-shell.js (sama untuk semua game) + /scripts/games/{slug}.js.
+// Setelah GATE_SECONDS detik bermain (total semua game, dihitung di browser), shell meminta email sebelum game lanjut;
+// email dikirim ke POST /api/game-email (worker/index.ts) dan disimpan di D1 (tabel game_emails).
+// JSON-LD: VideoGame + FAQPage + BreadcrumbList.
+import { formatDateId, safeHttpUrl } from '@gameriz/shared';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import GameCover from '../../components/game/GameCover.astro';
+import PostCard from '../../components/PostCard.astro';
+import Layout from '../../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../../lib/data';
+import {
+  GAME_BASE, GAMES, GAMES_PUBLISHED, GAMES_UPDATED, GATE_SECONDS, gameOgPath, gameUrl, gamingArticles, otherGames, type Game,
+} from '../../lib/games';
+
+export function getStaticPaths() {
+  return GAMES.map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+
+const { game: g } = Astro.props as { game: Game };
+const d = getData('id');
+const siteName = d.settings.site.name;
+const siteUrl = absolute(d, '/').replace(/\/$/, '');
+const url = absolute(d, gameUrl(g));
+const ogImage = siteUrl + gameOgPath(g);
+const date = (iso: string) => formatDateId(iso + 'T00:00:00+07:00', false);
+const redaksi = d.pages.find((p) => p.key === 'redaksi');
+const privacy = d.pages.find((p) => p.key === 'kebijakan-privasi');
+const others = otherGames(g, 5);
+
+// Iklan langsung (CMS → Iklan → Iklan langsung). AdSense tidak dipakai di dekat game (lihat SponsorSettings).
+const sp = d.settings.sponsor;
+const side = sp.game_sidebar_enabled && safeHttpUrl(sp.game_sidebar_url)
+  ? { url: safeHttpUrl(sp.game_sidebar_url), img: safeHttpUrl(sp.game_sidebar_image, { httpsOnly: true }), mob: safeHttpUrl(sp.game_sidebar_image_mobile, { httpsOnly: true }), alt: sp.game_sidebar_alt || 'Iklan' }
+  : null;
+const popup = sp.game_popup_enabled && safeHttpUrl(sp.game_popup_url) && safeHttpUrl(sp.game_popup_image, { httpsOnly: true })
+  ? { url: safeHttpUrl(sp.game_popup_url), img: safeHttpUrl(sp.game_popup_image, { httpsOnly: true }), alt: sp.game_popup_alt || 'Iklan', brand: sp.game_popup_brand }
+  : null;
+const brand = sp.game_brand_slug === g.slug && sp.game_brand_name
+  ? { name: sp.game_brand_name, logo: safeHttpUrl(sp.game_brand_logo, { httpsOnly: true }), url: safeHttpUrl(sp.game_brand_url) }
+  : null;
+const houseAd = !side?.img && sp.game_house_ad;
+const hasAside = !!side?.img || houseAd;
+const adData = { 'data-campaign': sp.campaign, 'data-ends': sp.ends_at || undefined };
+const articles = gamingArticles(d, 4);
+
+const title = `Main ${g.name} Online Gratis Tanpa Download`;
+const crumbs = [
+  { name: 'Beranda', url: d.paths.home },
+  { name: 'Game Online', url: GAME_BASE },
+  { name: g.name },
+];
+const jsonLd = [
+  {
+    '@type': 'VideoGame',
+    '@id': `${url}#game`,
+    name: g.name,
+    url,
+    description: g.description,
+    abstract: g.intro,
+    genre: [g.genre, ...g.tags],
+    image: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    inLanguage: 'id-ID',
+    gamePlatform: ['Web browser', 'Android', 'iOS', 'PC'],
+    applicationCategory: 'Game',
+    operatingSystem: 'Semua (browser modern)',
+    playMode: 'SinglePlayer',
+    numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 1 },
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'IDR', availability: 'https://schema.org/InStock', url },
+    datePublished: GAMES_PUBLISHED,
+    dateModified: GAMES_UPDATED,
+    author: { '@id': `${siteUrl}/#organization` },
+    publisher: { '@id': `${siteUrl}/#organization` },
+    mainEntityOfPage: url,
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: g.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Game Online', item: absolute(d, GAME_BASE) },
+      { '@type': 'ListItem', position: 3, name: g.name },
+    ],
+  },
+];
+const pads: Record<string, { btn: string; label: string; icon: string }[]> = {
+  dpad: [
+    { btn: 'up', label: 'Atas', icon: 'M12 6l-6 8h12z' },
+    { btn: 'left', label: 'Kiri', icon: 'M6 12l8-6v12z' },
+    { btn: 'down', label: 'Bawah', icon: 'M12 18l-6-8h12z' },
+    { btn: 'right', label: 'Kanan', icon: 'M18 12l-8-6v12z' },
+  ],
+  lr: [
+    { btn: 'left', label: 'Kiri', icon: 'M6 12l8-6v12z' },
+    { btn: 'right', label: 'Kanan', icon: 'M18 12l-8-6v12z' },
+  ],
+  a: [{ btn: 'a', label: 'Lompat', icon: 'M12 5l-7 9h4v5h6v-5h4z' }],
+};
+const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, icon: 'M9 7L4 12l5 5v-3.5h5a3.5 3.5 0 0 1 0 7h-2v2h2a5.5 5.5 0 0 0 0-11H9z' }] : [])];
+---
+<Layout title={title} description={g.description} path={gameUrl(g)} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/game.css']}>
+  <div class="gx gx--game" style={`--gc:${g.color};--gc2:${g.color2}`} data-pagefind-body>
+    <Breadcrumb items={crumbs} />
+    <header class="gx-gamehead">
+      <p class="gx-kicker"><span>{g.era}</span>{g.tags.filter((t) => t !== g.era).join(' · ')}</p>
+      <h1>Main {g.name} Online Gratis</h1>
+      <p class="gx-gamehead__lead">{g.tagline}. Langsung main di browser HP atau PC, tanpa download dan tanpa login.</p>
+      {brand && (
+        <p class="gx-brand" data-sponsor {...adData}>
+          Dipersembahkan oleh{' '}
+          {brand.url
+            ? <a href={brand.url} target="_blank" rel="sponsored noopener">{brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : brand.name}</a>
+            : brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : <b>{brand.name}</b>}
+        </p>
+      )}
+    </header>
+
+    <div class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
+
+    <section
+      class="gp"
+      data-player
+      data-slug={g.slug}
+      data-name={g.name}
+      data-url={url}
+      data-w={g.w}
+      data-h={g.h}
+      data-score-label={g.scoreLabel}
+      data-lower={g.lowerIsBetter ? '1' : undefined}
+      data-gate={GATE_SECONDS}
+      aria-label={`Permainan ${g.name}`}
+      data-pagefind-ignore
+    >
+      <div class="gp-hud">
+        <p class="gp-hud__stat"><span>{g.scoreLabel}</span><b data-hud-score>0</b></p>
+        <p class="gp-hud__stat"><span>Rekor</span><b data-hud-best>-</b></p>
+        <p class="gp-hud__stat gp-hud__stat--extra" data-hud-extra-wrap hidden><span data-hud-extra-label></span><b data-hud-extra></b></p>
+        <div class="gp-hud__btns">
+          <button type="button" class="gp-icon" data-act="pause" aria-label="Jeda" title="Jeda (P)">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="gp-icon" data-act="sound" aria-label="Suara" aria-pressed="true" title="Suara (M)">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="gp-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="gp-icon" data-act="fullscreen" aria-label="Layar penuh" title="Layar penuh (F)">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="gp-screen" style={`aspect-ratio:${g.w} / ${g.h};--ar:${(g.w / g.h).toFixed(3)}`} data-screen>
+        <canvas width={g.w} height={g.h} tabindex="0" aria-label={`Area permainan ${g.name}`} data-canvas></canvas>
+
+        <div class="gp-ov" data-ov="start">
+          <p class="gp-ov__kicker">{g.genre}</p>
+          <p class="gp-ov__title">{g.name}</p>
+          <p class="gp-ov__text">{g.howTo[1]}</p>
+          <button type="button" class="gx-btn gx-btn--play" data-act="start">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+            Mulai
+          </button>
+          <p class="gp-ov__hint">Spasi / Enter untuk mulai</p>
+          {brand && (
+            <p class="gp-ov__brand" data-sponsor {...adData}>
+              <span>Dipersembahkan oleh</span>
+              {brand.logo ? <img src={brand.logo} alt={brand.name} height="32" /> : <b>{brand.name}</b>}
+            </p>
+          )}
+        </div>
+
+        <div class="gp-ov" data-ov="pause" hidden>
+          <p class="gp-ov__title">Jeda</p>
+          <button type="button" class="gx-btn gx-btn--play" data-act="resume">Lanjut</button>
+          <button type="button" class="gx-btn gx-btn--ghost" data-act="restart">Ulangi dari awal</button>
+        </div>
+
+        <div class="gp-ov" data-ov="over" hidden>
+          <p class="gp-ov__kicker">Game over</p>
+          <p class="gp-ov__score"><span data-over-label>{g.scoreLabel}</span><b data-over-score>0</b></p>
+          <p class="gp-ov__text" data-over-best></p>
+          <button type="button" class="gx-btn gx-btn--play" data-act="restart">Main lagi</button>
+          <div class="gp-ov__row">
+            <a class="gx-btn gx-btn--ghost" data-act="share" href={`https://wa.me/?text=${encodeURIComponent(`Main ${g.name} gratis di ${url}`)}`} target="_blank" rel="noopener nofollow">Tantang teman (WA)</a>
+            <a class="gx-btn gx-btn--ghost" href={GAME_BASE}>Pilih game lain</a>
+          </div>
+        </div>
+
+        <div class="gp-ov gp-ov--gate" data-ov="gate" hidden>
+          <p class="gp-ov__kicker">Kamu sudah main {GATE_SECONDS / 60} menit 🎮</p>
+          <p class="gp-ov__title">Masukkan email untuk lanjut main</p>
+          <p class="gp-ov__text">Gratis, cukup sekali. Kami kabari kalau ada game baru dan berita gaming pilihan.</p>
+          <form class="gp-gate" data-gate-form novalidate>
+            <label class="visually-hidden" for="gp-email">Alamat email</label>
+            <input id="gp-email" type="email" name="email" inputmode="email" autocomplete="email" placeholder="nama@email.com" maxlength="254" required />
+            <label class="gp-gate__hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+            <label class="gp-gate__consent">
+              <input type="checkbox" name="consent" required />
+              <span>Saya setuju {siteName} menyimpan email ini untuk mengirim info game dan berita gaming. Bisa berhenti kapan saja.{privacy && <> Baca <a href={privacy.url} target="_blank">kebijakan privasi</a>.</>}</span>
+            </label>
+            <button type="submit" class="gx-btn gx-btn--play">Lanjut main</button>
+            <p class="gp-gate__msg" data-gate-msg role="alert"></p>
+          </form>
+        </div>
+
+        {popup && (
+          <div class="gp-ov gp-ov--ad" data-ov="ad" data-ad-popup data-every={sp.game_popup_every} data-skip={sp.game_popup_skip} {...adData} hidden>
+            <p class="gp-ad__label">Iklan{popup.brand && <> · {popup.brand}</>}</p>
+            <a class="gp-ad__img" href={popup.url} target="_blank" rel="sponsored noopener" data-sp-click="game_popup">
+              <img data-src={popup.img} alt={popup.alt} width="600" height="600" decoding="async" />
+            </a>
+            <button type="button" class="gx-btn gx-btn--ghost gp-ad__skip" data-act="ad-skip" disabled>
+              Lewati dalam <b data-ad-count>{sp.game_popup_skip}</b>
+            </button>
+          </div>
+        )}
+
+        <noscript><div class="gp-ov"><p class="gp-ov__title">Aktifkan JavaScript untuk bermain {g.name}.</p></div></noscript>
+      </div>
+
+      {pad.length > 0 && (
+        <div class={`gp-pad gp-pad--${g.pad}`} data-pad>
+          {pad.map((b) => (
+            <button type="button" class={`gp-pad__btn gp-pad__btn--${b.btn}`} data-btn={b.btn} aria-label={b.label}>
+              <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d={b.icon} fill="currentColor"/></svg>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+
+    {hasAside && (
+      <aside class="gp-aside" aria-label="Iklan">
+        {side?.img ? (
+          <div class="gp-sponsor" data-sponsor data-sp-view="game_sidebar" {...adData}>
+            <span class="gp-sponsor__label">Iklan</span>
+            <a href={side.url} target="_blank" rel="sponsored noopener" data-sp-click="game_sidebar">
+              <img src={side.img} alt={side.alt} width="300" height="600" loading="lazy" decoding="async" />
+            </a>
+          </div>
+        ) : (
+          <a class="gp-house" href="/pasang-iklan#game-sidebar">
+            <span class="gp-house__size">300×600</span>
+            <b>Ruang iklan tersedia</b>
+            <span>Tampilkan merek Anda di samping game, dilihat selama pemain bermain.</span>
+            <span class="gp-house__cta">Pasang iklan →</span>
+          </a>
+        )}
+      </aside>
+    )}
+    </div>
+
+    {side?.mob && (
+      <div class="gp-sponsor gp-sponsor--mob" data-sponsor data-sp-view="game_banner" {...adData}>
+        <span class="gp-sponsor__label">Iklan</span>
+        <a href={side.url} target="_blank" rel="sponsored noopener" data-sp-click="game_banner">
+          <img src={side.mob} alt={side.alt} width="320" height="100" loading="lazy" decoding="async" />
+        </a>
+      </div>
+    )}
+
+    <div class="gx-body">
+      <div class="prose">
+        <h2>Tentang game {g.name}</h2>
+        <p>{g.intro}</p>
+        <p>Durasi: {g.minutes}. Genre: {g.genre}. Bisa dimainkan di HP (layar sentuh), tablet, dan PC (keyboard/mouse).</p>
+
+        <h2>Cara main {g.name}</h2>
+        <ol>{g.howTo.map((s) => <li>{s}</li>)}</ol>
+
+        <h2>Kontrol</h2>
+      </div>
+      <div class="gx-table-wrap">
+        <table class="gx-table">
+          <thead><tr><th scope="col">Aksi</th><th scope="col">Keyboard / mouse</th><th scope="col">HP / tablet</th></tr></thead>
+          <tbody>{g.keys.map((k) => <tr><th scope="row">{k.action}</th><td>{k.key}</td><td>{k.touch}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <div class="prose">
+        <h2>Tips skor tinggi di {g.name}</h2>
+        <ul>{g.tips.map((t) => <li>{t}</li>)}</ul>
+
+        <h2 id="faq">Pertanyaan seputar {g.name}</h2>
+      </div>
+      <div class="gx-faq">
+        {g.faq.map((f, i) => (
+          <details class="gx-faq__item" open={i === 0}>
+            <summary><h3>{f.q}</h3></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="gx-note" data-pagefind-ignore>
+        {g.name} adalah game buatan {siteName}. Oleh {redaksi ? <a href={redaksi.url}>Redaksi {siteName}</a> : <>Redaksi {siteName}</>} ·
+        Diperbarui <time datetime={GAMES_UPDATED}>{date(GAMES_UPDATED)}</time>.
+      </p>
+    </div>
+
+    <section class="gx-more" aria-labelledby="main-juga" data-pagefind-ignore>
+      <h2 id="main-juga" class="gx-title">Main juga</h2>
+      <ul class="gx-more__rail">
+        {others.map((o) => (
+          <li style={`--gc:${o.color}`}>
+            <a href={gameUrl(o)}>
+              <GameCover game={o} size={120} uid="more" />
+              <span class="gx-more__name">{o.name}</span>
+              <span class="gx-more__tag">{o.tags.join(' · ')}</span>
+            </a>
+          </li>
+        ))}
+        <li class="gx-more__all"><a href={GAME_BASE}><span>Semua game</span> →</a></li>
+      </ul>
+    </section>
+
+    {articles.length > 0 && (
+      <section class="gx-related" data-pagefind-ignore>
+        <h2 class="rule rule--small">Berita gaming terbaru</h2>
+        <div class="gx-related__grid">{articles.map((p) => <PostCard post={p} variant="card" />)}</div>
+      </section>
+    )}
+  </div>
+  <script defer src="/scripts/game-shell.js" is:inline></script>
+  <script defer src={`/scripts/games/${g.slug}.js`} is:inline></script>
+</Layout>

@@ -1,0 +1,227 @@
+---
+// /pasang-iklan: media kit untuk calon pengiklan. Posisi & format dari lib/advertise.ts; kontak, angka audiens, dan rate card
+// dari CMS → Iklan → Iklan langsung (settings.sponsor). Tanpa JavaScript. JSON-LD: WebPage + FAQPage + BreadcrumbList.
+import { formatDateId, safeHttpUrl } from '@gameriz/shared';
+import AdMock from '../components/AdMock.astro';
+import Breadcrumb from '../components/Breadcrumb.astro';
+import Layout from '../layouts/Layout.astro';
+import {
+  ADVERTISE_PATH, ADVERTISE_UPDATED, FAQ, PLACEMENT_GROUPS, PLACEMENTS, REJECTED, SPECS, STEPS,
+} from '../lib/advertise';
+import { absolute, getData } from '../lib/data';
+import { GAME_BASE, GAMES } from '../lib/games';
+
+const d = getData('id');
+const s = d.settings.sponsor;
+const siteName = d.settings.site.name;
+const url = absolute(d, ADVERTISE_PATH);
+const kontak = d.pages.find((p) => p.key === 'kontak');
+
+const subject = `Pasang iklan di ${siteName}`;
+const waText = `Halo ${siteName}, saya ingin tanya soal pasang iklan. Nama/merek: `;
+const waHref = s.contact_whatsapp ? `https://wa.me/${s.contact_whatsapp}?text=${encodeURIComponent(waText)}` : '';
+const mailHref = s.contact_email
+  ? `mailto:${s.contact_email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent('Nama/merek:\nProduk:\nPosisi yang diminati:\nPeriode tayang:\nAnggaran (opsional):\n')}`
+  : '';
+const hasContact = !!(waHref || mailHref);
+
+const stats = [
+  s.audience_views && { value: s.audience_views, label: 'tampilan halaman / bulan' },
+  s.audience_users && { value: s.audience_users, label: 'pengunjung unik / bulan' },
+  { value: d.posts.length.toLocaleString('id-ID'), label: 'artikel terbit' },
+  { value: String(GAMES.length), label: 'game gratis di browser' },
+  { value: String(d.categories.length), label: 'kanal berita' },
+].filter(Boolean) as { value: string; label: string }[];
+
+const rates = s.rate_card
+  .split('\n')
+  .map((l) => l.split('|').map((x) => x.trim()))
+  .filter((r) => r[0] && r[1])
+  .map(([name, price, note]) => ({ name, price, note: note ?? '' }));
+
+const sponsoredGame = s.game_brand_slug ? GAMES.find((g) => g.slug === s.game_brand_slug) : undefined;
+const liveGameAds = (s.game_sidebar_enabled && safeHttpUrl(s.game_sidebar_url)) || (s.game_popup_enabled && safeHttpUrl(s.game_popup_url));
+
+const title = `Pasang Iklan di ${siteName}: Posisi, Format, dan Cara Pesan`;
+const description = `Media kit ${siteName}: iklan di game online, sidebar, dalam artikel, native, dan artikel bersponsor. Lihat ukuran, spesifikasi materi, dan cara pesan.`;
+const crumbs = [{ name: 'Beranda', url: d.paths.home }, { name: 'Pasang Iklan' }];
+const jsonLd = [
+  {
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    inLanguage: 'id-ID',
+    dateModified: ADVERTISE_UPDATED,
+    isPartOf: { '@id': `${absolute(d, '/').replace(/\/$/, '')}/#website` },
+    about: { '@id': `${absolute(d, '/').replace(/\/$/, '')}/#organization` },
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: absolute(d, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Pasang Iklan' },
+    ],
+  },
+];
+---
+<Layout title={title} description={description} path={ADVERTISE_PATH} jsonLd={jsonLd} stylesheets={['/styles/iklan.css']}>
+  <div class="ik">
+    <Breadcrumb items={crumbs} />
+
+    <header class="ik-hero">
+      <p class="ik-hero__kicker"><span>Media kit</span> Untuk pengiklan &amp; merek</p>
+      <h1>Pasang iklan di {siteName}</h1>
+      <p class="ik-hero__lead">
+        Jangkau pembaca berita, gaming, teknologi, dan keuangan di Indonesia, plus pemain {GAMES.length} game gratis kami yang bisa dimainkan
+        langsung di browser. Iklan ditampilkan dengan label yang jelas, tanpa suara otomatis, dan tanpa memotong permainan.
+      </p>
+      <div class="ik-cta">
+        {waHref && <a class="ik-btn ik-btn--primary" href={waHref} target="_blank" rel="noopener">Chat WhatsApp</a>}
+        {mailHref && <a class={`ik-btn ${waHref ? '' : 'ik-btn--primary'}`} href={mailHref}>Kirim email</a>}
+        {!hasContact && kontak && <a class="ik-btn ik-btn--primary" href={kontak.url}>Hubungi kami</a>}
+        <a class="ik-btn ik-btn--ghost" href="#posisi">Lihat posisi iklan ↓</a>
+      </div>
+    </header>
+
+    <section class="ik-stats" aria-label="Angka situs">
+      {stats.map((st) => <p class="ik-stat"><b>{st.value}</b><span>{st.label}</span></p>)}
+    </section>
+    {s.audience_note && <p class="ik-note">{s.audience_note}</p>}
+
+    <section class="ik-why" aria-labelledby="kenapa">
+      <h2 id="kenapa" class="rule"><span>Kenapa beriklan di sini</span></h2>
+      <ul class="ik-why__grid">
+        <li><b>Audiens gaming yang sedang aktif</b><span>Pembaca datang untuk berita game, hero Mobile Legends, kalkulator, dan game gratis. Iklan game, top up, dan gadget tepat sasaran.</span></li>
+        <li><b>Iklan yang benar-benar dilihat</b><span>Sidebar menempel dan slot di samping game tetap di layar selama pengunjung membaca atau bermain.</span></li>
+        <li><b>Aman untuk merek</b><span>Redaksi menulis setiap artikel. Kami menolak iklan judi, pinjol ilegal, dan investasi bodong, jadi merek Anda tidak bersebelahan dengan iklan semacam itu.</span></li>
+        <li><b>Laporan yang jelas</b><span>Untuk slot game, Anda menerima jumlah tayang terlihat dan klik per hari. Tambahkan UTM untuk mengukur konversi di situs Anda.</span></li>
+      </ul>
+    </section>
+
+    <section id="posisi" class="ik-places" aria-labelledby="posisi-h">
+      <h2 id="posisi-h" class="rule"><span>Posisi &amp; format iklan</span></h2>
+      <nav class="ik-jump" aria-label="Kelompok posisi">
+        {PLACEMENT_GROUPS.map((g) => <a href={`#${g.id}`}>{g.title}</a>)}
+        <a href="#spesifikasi">Spesifikasi materi</a>
+      </nav>
+
+      {PLACEMENT_GROUPS.map((g) => (
+        <div class="ik-group" id={g.id}>
+          <h3 class="ik-group__title">{g.title}</h3>
+          <p class="ik-group__lead">
+            {g.lead}
+            {g.id === 'game' && <> <a href={GAME_BASE}>Lihat game-nya</a>.</>}
+          </p>
+          <div class="ik-cards">
+            {PLACEMENTS.filter((p) => p.group === g.id).map((p) => (
+              <article class="ik-card" id={p.id}>
+                <AdMock kind={p.mock} size={p.sizes[0].split(' ')[0]} />
+                <div class="ik-card__body">
+                  <div class="ik-card__head">
+                    <h4>{p.name}</h4>
+                    {p.badge && <span class="ik-badge">{p.badge}</span>}
+                  </div>
+                  <ul class="ik-chips">
+                    {p.sizes.map((z) => <li>{z}</li>)}
+                    <li class="ik-chips__dev">{p.devices}</li>
+                  </ul>
+                  <dl class="ik-dl">
+                    <dt>Letak</dt><dd>{p.where}</dd>
+                    <dt>Kelebihan</dt><dd>{p.why}</dd>
+                    <dt>Cocok untuk</dt><dd>{p.bestFor}</dd>
+                  </dl>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      ))}
+      {(liveGameAds || sponsoredGame) && (
+        <p class="ik-note">
+          Contoh yang sedang tayang:{' '}
+          {sponsoredGame ? <a href={`${GAME_BASE}/${sponsoredGame.slug}`}>{sponsoredGame.name}</a> : <a href={GAME_BASE}>halaman game</a>}.
+        </p>
+      )}
+    </section>
+
+    <section id="spesifikasi" class="ik-specs" aria-labelledby="spek-h">
+      <h2 id="spek-h" class="rule"><span>Spesifikasi materi</span></h2>
+      <div class="ik-table-wrap">
+        <table class="ik-table">
+          <thead><tr><th scope="col">Posisi</th><th scope="col">Ukuran materi</th><th scope="col">Perangkat</th></tr></thead>
+          <tbody>
+            {PLACEMENTS.map((p) => (
+              <tr><th scope="row"><a href={`#${p.id}`}>{p.name}</a></th><td>{p.sizes.join(' · ')}</td><td>{p.devices}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl class="ik-rules">
+        {SPECS.map((r) => <div><dt>{r.item}</dt><dd>{r.rule}</dd></div>)}
+      </dl>
+    </section>
+
+    <section class="ik-rates" aria-labelledby="harga-h">
+      <h2 id="harga-h" class="rule"><span>Harga</span></h2>
+      {rates.length > 0 ? (
+        <>
+          <div class="ik-table-wrap">
+            <table class="ik-table">
+              <thead><tr><th scope="col">Paket</th><th scope="col">Harga</th><th scope="col">Keterangan</th></tr></thead>
+              <tbody>{rates.map((r) => <tr><th scope="row">{r.name}</th><td class="ik-price">{r.price}</td><td>{r.note}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p class="ik-note">Harga belum termasuk pajak. Paket gabungan dan kontrak lebih panjang bisa didiskusikan.</p>
+        </>
+      ) : (
+        <p class="ik-lead">
+          Harga tergantung posisi, durasi, dan paket. Banner dihitung per minggu atau bulan; artikel bersponsor dan sponsor game per kampanye.
+          {hasContact ? ' Hubungi kami untuk rate card terbaru.' : ''}
+        </p>
+      )}
+    </section>
+
+    <section class="ik-steps" aria-labelledby="cara-h">
+      <h2 id="cara-h" class="rule"><span>Cara pesan</span></h2>
+      <ol class="ik-steps__list">
+        {STEPS.map((st) => <li><b>{st.title}</b><span>{st.text}</span></li>)}
+      </ol>
+    </section>
+
+    <section class="ik-policy" aria-labelledby="tolak-h">
+      <h2 id="tolak-h" class="rule"><span>Iklan yang kami tolak</span></h2>
+      <p class="ik-lead">Untuk menjaga pembaca dan pemain kami (banyak di antaranya remaja), {siteName} tidak menerima:</p>
+      <ul class="ik-x">{REJECTED.map((r) => <li>{r}</li>)}</ul>
+      <p class="ik-note">Kami berhak menolak atau menurunkan materi yang menyesatkan atau melanggar hukum, termasuk di tengah kampanye.</p>
+    </section>
+
+    <section class="ik-faq" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="rule"><span>Pertanyaan pengiklan</span></h2>
+      {FAQ.map((f, i) => (
+        <details class="ik-faq__item" open={i === 0}>
+          <summary><h3>{f.q}</h3></summary>
+          <p>{f.a}</p>
+        </details>
+      ))}
+    </section>
+
+    <section class="ik-end" aria-labelledby="mulai-h">
+      <h2 id="mulai-h">Siap mulai kampanye?</h2>
+      <p>Ceritakan produk dan target Anda. Kami bantu pilih posisi yang paling pas dengan anggaran.</p>
+      <div class="ik-cta">
+        {waHref && <a class="ik-btn ik-btn--primary" href={waHref} target="_blank" rel="noopener">Chat WhatsApp</a>}
+        {mailHref && <a class={`ik-btn ${waHref ? 'ik-btn--light' : 'ik-btn--primary'}`} href={mailHref}>{s.contact_email}</a>}
+        {!hasContact && kontak && <a class="ik-btn ik-btn--primary" href={kontak.url}>Hubungi kami</a>}
+      </div>
+    </section>
+
+    <p class="ik-updated">Diperbarui <time datetime={ADVERTISE_UPDATED}>{formatDateId(ADVERTISE_UPDATED + 'T00:00:00+07:00', false)}</time>.</p>
+  </div>
+</Layout>

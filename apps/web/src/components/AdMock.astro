@@ -1,0 +1,79 @@
+---
+// Wireframe kecil yang menunjukkan letak satu posisi iklan di halaman (dipakai /pasang-iklan). Murni HTML + CSS
+// (iklan.css): blok abu-abu = konten, blok volt = iklan. Dekoratif, jadi disembunyikan dari pembaca layar.
+import type { AdMockKind } from '../lib/advertise';
+
+const { kind, size } = Astro.props as { kind: AdMockKind; size?: string };
+const game = kind.startsWith('game');
+const lines = (n: number) => Array.from({ length: n }, (_, i) => i);
+---
+<div class={`am am--${kind}${game ? ' am--dark' : ''}`} aria-hidden="true">
+  <div class="am__bar"><i></i><i></i><i></i><span></span></div>
+  {kind === 'leaderboard' && (
+    <div class="am__page">
+      <div class="am__nav"></div>
+      <div class="am__ad am__ad--wide">{size}</div>
+      <div class="am__cols"><div class="am__card"></div><div class="am__card"></div><div class="am__card"></div></div>
+    </div>
+  )}
+  {kind === 'sidebar' && (
+    <div class="am__page am__page--split">
+      <div class="am__main"><div class="am__img"></div>{lines(5).map(() => <div class="am__line"></div>)}</div>
+      <div class="am__side"><div class="am__line am__line--s"></div><div class="am__line am__line--s"></div><div class="am__ad am__ad--tall">{size}</div></div>
+    </div>
+  )}
+  {kind === 'in-article' && (
+    <div class="am__page am__page--narrow">
+      <div class="am__h"></div>
+      {lines(3).map(() => <div class="am__line"></div>)}
+      <div class="am__ad am__ad--box">{size}</div>
+      {lines(3).map(() => <div class="am__line"></div>)}
+    </div>
+  )}
+  {kind === 'in-feed' && (
+    <div class="am__page am__page--narrow">
+      <div class="am__row"><div class="am__thumb"></div><div class="am__stack"><div class="am__line"></div><div class="am__line am__line--s"></div></div></div>
+      <div class="am__row am__row--ad"><div class="am__thumb"></div><div class="am__stack"><b>Sponsor</b><div class="am__line"></div><div class="am__line am__line--s"></div></div></div>
+      <div class="am__row"><div class="am__thumb"></div><div class="am__stack"><div class="am__line"></div><div class="am__line am__line--s"></div></div></div>
+    </div>
+  )}
+  {kind === 'article-end' && (
+    <div class="am__page am__page--narrow">
+      {lines(4).map(() => <div class="am__line"></div>)}
+      <div class="am__share"><i></i><i></i><i></i></div>
+      <div class="am__ad am__ad--box">{size}</div>
+      <div class="am__cols"><div class="am__card"></div><div class="am__card"></div></div>
+    </div>
+  )}
+  {kind === 'advertorial' && (
+    <div class="am__page am__page--narrow">
+      <b class="am__tag">Konten bersponsor</b>
+      <div class="am__h"></div>
+      <div class="am__img am__img--ad"></div>
+      {lines(4).map(() => <div class="am__line"></div>)}
+    </div>
+  )}
+  {kind === 'game-sidebar' && (
+    <div class="am__page am__page--game">
+      <div class="am__screen"><div class="am__snake"></div><div class="am__orb"></div></div>
+      <div class="am__ad am__ad--tall">300×600</div>
+      <div class="am__ad am__ad--mob">320×100 di HP</div>
+    </div>
+  )}
+  {kind === 'game-popup' && (
+    <div class="am__page am__page--game am__page--solo">
+      <div class="am__screen am__screen--dim">
+        <div class="am__pop"><small>Iklan</small><div class="am__ad am__ad--square">600×600</div><span class="am__skip">Lewati ›</span></div>
+      </div>
+    </div>
+  )}
+  {kind === 'game-brand' && (
+    <div class="am__page am__page--game am__page--solo">
+      <div class="am__screen am__screen--start">
+        <span class="am__title"></span>
+        <span class="am__play"></span>
+        <div class="am__ad am__ad--logo">Dipersembahkan oleh <b>LOGO</b></div>
+      </div>
+    </div>
+  )}
+</div>

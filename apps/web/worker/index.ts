@@ -1,11 +1,15 @@
 // Public-site Worker. Static files are served by Workers Static Assets *without* invoking this code;
-// it only runs when no file matches the URL. Three jobs:
+// it only runs when no file matches the URL. Five jobs:
 //  1. Fallback: a just-published article whose static page is not built yet is rendered from D1
 //     (Indonesian /{kanal}/{slug} and English /en/{section}/{slug}).
 //  2. Redirects added after the last build (and beyond the static _redirects limit) are served from D1.
 //  3. Real 404s are logged to D1 (CMS-10) and answered with the static 404 page (/en/404 for English URLs).
+//  4. POST /api/game-email: the email a player gives after 5 minutes on /game-online is stored in D1 (game_emails).
+//  5. POST /api/ad-event: views and clicks of the sponsor ads on /game-online, counted per day in D1 (ad_events).
 //  Paths with repeated slashes ("//game/x") are first 301-redirected to their single-slash form.
-import { escapeHtml, formatDate, jsonForScript, mediaSrcset, mediaUrl, renderArticleBody, safeHttpUrl, type Lang } from '@gameriz/shared';
+import {
+  SPONSOR_SLOTS, escapeHtml, formatDate, jsonForScript, mediaSrcset, mediaUrl, renderArticleBody, safeHttpUrl, type Lang,
+} from '@gameriz/shared';
 
 interface Env {
   ASSETS: Fetcher;
@@ -216,6 +220,84 @@ async function notFound(req: Request, env: Env, ctx: ExecutionContext, path: str
   return new Response(page.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });
 }
 
+// ----- /api/game-email (email gate on /game-online)
+
+const EMAIL_RE = /^[^\s@"'<>()[\],;:\\]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+/** Max saved emails per IP per hour: stops a script from filling the table, never bothers a real player. */
+const EMAILS_PER_IP_HOUR = 5;
+
+function json(body: unknown, status = 200): Response {
+  return secure(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }));
+}
+
+/** SHA-256 of the IP (with the site as salt): enough for rate limiting, without keeping the address itself. */
+async function ipHash(ip: string, salt: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '|' + ip));
+  return [...new Uint8Array(buf)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function saveGameEmail(req: Request, env: Env, url: URL): Promise<Response> {
+  // Only the site's own pages may post (blocks other sites from submitting on a visitor's behalf).
+  if (req.headers.get('Origin') !== url.origin) return json({ error: 'Permintaan tidak diizinkan.' }, 403);
+  if (!(req.headers.get('Content-Type') ?? '').startsWith('application/json')) return json({ error: 'Format tidak didukung.' }, 415);
+  const raw = await req.text();
+  if (raw.length > 2000) return json({ error: 'Permintaan terlalu besar.' }, 413);
+  let b: { email?: unknown; consent?: unknown; game?: unknown; seconds?: unknown; website?: unknown };
+  try {
+    b = JSON.parse(raw);
+  } catch {
+    return json({ error: 'Format tidak valid.' }, 400);
+  }
+  // Honeypot: the hidden "website" field is only ever filled by bots. Answer OK so they do not retry.
+  if (typeof b.website === 'string' && b.website.trim()) return json({ ok: true });
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return json({ error: 'Alamat email tidak valid.' }, 400);
+  if (b.consent !== true) return json({ error: 'Persetujuan wajib dicentang.' }, 400);
+  const game = typeof b.game === 'string' && /^[a-z0-9-]{1,60}$/.test(b.game) ? b.game : '';
+  const seconds = Math.max(0, Math.min(10_000_000, Math.round(Number(b.seconds) || 0)));
+  const hash = await ipHash(req.headers.get('CF-Connecting-IP') ?? '', env.SITE_URL);
+
+  const recent = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM game_emails WHERE ip_hash = ? AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')",
+  ).bind(hash).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= EMAILS_PER_IP_HOUR) return json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' }, 429);
+
+  // An email already on the list is fine (another browser, cleared data): the player just continues.
+  await env.DB.prepare(
+    `INSERT INTO game_emails (email, game, play_seconds, consent_at, ip_hash) VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)
+     ON CONFLICT(email) DO NOTHING`,
+  ).bind(email, game, seconds, hash).run();
+  return json({ ok: true });
+}
+
+// ----- /api/ad-event (sponsor ads on /game-online)
+
+/**
+ * One view or click of a sponsor ad. Sent with navigator.sendBeacon (Content-Type text/plain), so it never delays the page.
+ * Counts are a report for the advertiser, not billing-grade: the browser dedupes views per page load, and requests from
+ * other origins are refused. Nothing about the visitor is stored.
+ */
+async function saveAdEvent(req: Request, env: Env, url: URL): Promise<Response> {
+  if (req.headers.get('Origin') !== url.origin) return secure(new Response(null, { status: 403 }));
+  const raw = await req.text();
+  if (raw.length > 300) return secure(new Response(null, { status: 413 }));
+  let b: { slot?: unknown; ev?: unknown; campaign?: unknown };
+  try {
+    b = JSON.parse(raw);
+  } catch {
+    return secure(new Response(null, { status: 400 }));
+  }
+  const slot = String(b.slot ?? '');
+  if (!(SPONSOR_SLOTS as readonly string[]).includes(slot) || (b.ev !== 'view' && b.ev !== 'click')) return secure(new Response(null, { status: 400 }));
+  const campaign = String(b.campaign ?? '').replace(/[^\w .-]/g, '').slice(0, 60);
+  const col = b.ev === 'view' ? 'views' : 'clicks';
+  await env.DB.prepare(
+    `INSERT INTO ad_events (day, campaign, slot, ${col}) VALUES (date('now', '+7 hours'), ?, ?, 1)
+     ON CONFLICT(day, campaign, slot) DO UPDATE SET ${col} = ${col} + 1`,
+  ).bind(campaign, slot).run();
+  return secure(new Response(null, { status: 204 }));
+}
+
 /** Redirect targets from D1 are re-checked here: a site path (never "//host") or an absolute http(s) URL. */
 function redirectTarget(to: string, url: URL): string | null {
   if (/^https?:/i.test(to)) return safeHttpUrl(to) || null;
@@ -226,6 +308,14 @@ function redirectTarget(to: string, url: URL): string | null {
 export default {
   async fetch(req, env, ctx): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/api/game-email') {
+      if (req.method !== 'POST') return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } }));
+      return saveGameEmail(req, env, url).catch(() => json({ error: 'Gagal menyimpan. Coba lagi.' }, 500));
+    }
+    if (url.pathname === '/api/ad-event') {
+      if (req.method !== 'POST') return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } }));
+      return saveAdEvent(req, env, url).catch(() => secure(new Response(null, { status: 500 })));
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }));
     }
@@ -249,7 +339,7 @@ export default {
     const id = en ? null : path.match(ARTICLE_RE);
     let row: Row | null = null;
     if (en && en[1] !== 'author') row = await findEn(env, en[1], en[2]);
-    else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en' && id[1] !== 'kalkulator') row = await findId(env, id[1], id[2]);
+    else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en' && id[1] !== 'kalkulator' && id[1] !== 'game-online' && id[1] !== 'hero-ml') row = await findId(env, id[1], id[2]);
     if (row) {
       const res = secure(await renderArticle(env, en ? 'en' : 'id', row, url.origin));
       ctx.waitUntil(cache.put(cacheKey, res.clone()));
