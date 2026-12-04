@@ -324,6 +324,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
       </section>
     )}
   </div>
+  {(side || popup || brand) && <script defer src="/scripts/sponsor.js" is:inline></script>}
   <script defer src="/scripts/game-shell.js" is:inline></script>
   <script defer src={`/scripts/games/${g.slug}.js`} is:inline></script>
 </Layout>

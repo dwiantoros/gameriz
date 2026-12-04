@@ -124,6 +124,8 @@ export function PostEdit({ id }: { id: number }) {
         tags: form.tagsText.split(',').map((t) => t.trim()).filter(Boolean),
         noindex: !!form.noindex,
         disable_ads: !!form.disable_ads,
+        sponsored: !!form.sponsored,
+        sponsor_name: form.sponsor_name ?? '',
       });
       setForm((f) => (f ? { ...f, status: res.status, slug: res.slug, published_at: res.published_at, updated_at: res.updated_at, mark_updated: false, en: { ...f.en, slug: res.en_slug || f.en.slug } } : f));
       setPost((p) => (p ? { ...p, status: res.status } : p));
@@ -490,6 +492,19 @@ export function PostEdit({ id }: { id: number }) {
               <input type="checkbox" checked={!!form.disable_ads} onChange={(e) => set('disable_ads', e.target.checked ? 1 : 0)} /> Matikan iklan di artikel ini
             </label>
             <p className="muted small">Untuk berita duka atau konten sensitif.</p>
+            <label className="check">
+              <input type="checkbox" checked={!!form.sponsored} onChange={(e) => set('sponsored', e.target.checked ? 1 : 0)} /> Konten bersponsor (advertorial)
+            </label>
+            {!!form.sponsored && (
+              <label>
+                Nama sponsor (tampil di label)
+                <input value={form.sponsor_name ?? ''} maxLength={80} placeholder="mis. Merek X" onChange={(e) => set('sponsor_name', e.target.value)} />
+              </label>
+            )}
+            <p className="muted small">
+              Artikel diberi label "Konten bersponsor" di halaman dan kartunya, semua tautan keluar memakai <code>rel="sponsored"</code>, dan
+              artikel tidak dikirim ke Google News sitemap. Wajib dicentang untuk artikel berbayar (pedoman Dewan Pers dan Google).
+            </p>
           </div>
         )}
 

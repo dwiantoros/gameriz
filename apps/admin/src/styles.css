@@ -340,3 +340,10 @@ label.btn { margin: 0; }
 .ads-guide ul { margin: 6px 0 0; padding-left: 1.2rem; }
 .ads-guide li { margin-bottom: 4px; }
 .row.spread > :only-child { margin-left: auto; }
+
+/* Ads: direct-sold (iklan langsung) slots and their status badge. */
+.slot--direct { border-left: 4px solid #84cc16; }
+.badge { display: inline-block; align-self: center; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+.badge--ok { background: #dcfce7; color: #166534; }
+.badge--warn { background: #fef3c7; color: #92400e; }
+.badge--off { background: #f1f5f9; color: #475569; }

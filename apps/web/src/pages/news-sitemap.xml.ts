@@ -9,7 +9,7 @@ export const GET: APIRoute = () => {
   const d = getData();
   const cutoff = new Date(new Date(d.generatedAt).getTime() - 2 * 24 * 3600 * 1000).toISOString();
   // Both editions: each article carries its own language (Google News reads it per URL).
-  const posts = [...d.posts, ...getData('en').posts].filter((p) => !p.noindex && p.publishedAt >= cutoff).slice(0, 1000);
+  const posts = [...d.posts, ...getData('en').posts].filter((p) => !p.noindex && !p.sponsored && p.publishedAt >= cutoff).slice(0, 1000); // sponsored (paid) content is not news
   const name = escapeHtml(d.settings.site.name);
   return xmlResponse(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">

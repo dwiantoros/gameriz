@@ -32,8 +32,10 @@ const kicker = post.topic ?? post.category;
 
 const jsonLd = [
   {
-    '@type': post.category.schemaType,
+    // Paid content is an Article, not news, and names its sponsor.
+    '@type': post.sponsored ? 'Article' : post.category.schemaType,
     '@id': `${post.absUrl}#article`,
+    ...(post.sponsored && post.sponsorName ? { sponsor: { '@type': 'Organization', name: post.sponsorName } } : {}),
     mainEntityOfPage: post.absUrl,
     headline: post.title.slice(0, 110),
     description: post.metaDescription,
@@ -97,6 +99,11 @@ const jsonLd = [
       <Breadcrumb items={[...crumbs, { name: post.title }]} />
       <header class="article__head">
         <a class="kicker kicker--chip" href={kicker.url}>{kicker.name}</a>
+        {post.sponsored && (
+          <p class="sponsored-tag">
+            {lang === 'en' ? 'Sponsored content' : 'Konten bersponsor'}{post.sponsorName && <> · {lang === 'en' ? 'in partnership with' : 'bekerja sama dengan'}{' '}<b>{post.sponsorName}</b></>}
+          </p>
+        )}
         <h1 class="article__title">{post.title}</h1>
         {post.excerpt && <p class="article__lead">{post.excerpt}</p>}
         <div class="byline">

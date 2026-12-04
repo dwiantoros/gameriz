@@ -135,6 +135,7 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
       <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ads.publisherId}`} crossorigin="anonymous" />
     )}
     {needsScript && <script defer src="/scripts/site.js" />}
+    {ads?.direct && <script defer src="/scripts/sponsor.js" />}
   </head>
   <body>
     <a class="skip" href="#isi">{t.skip}</a>

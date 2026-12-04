@@ -113,6 +113,8 @@ export function sampleData(mediaBase) {
       canonical_url: '',
       noindex: 0,
       disable_ads: 0,
+      sponsored: 0,
+      sponsor_name: '',
       sources: cat === 4 || cat === 5 ? 'Situs resmi instansi | https://www.indonesia.go.id' : '',
       key_points: i % 2 === 0
         ? 'Ini contoh poin penting pertama yang menjawab pertanyaan pembaca secara langsung.\nPoin kedua merangkum syarat atau angka kunci dari artikel.\nPoin ketiga menyebut sumber resmi yang bisa dicek pembaca.'

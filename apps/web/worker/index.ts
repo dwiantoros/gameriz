@@ -43,6 +43,7 @@ interface Row {
   id: number;
   title: string;
   slug: string;
+  sponsored?: number;
   excerpt: string;
   content_html: string;
   published_at: string;
@@ -79,7 +80,7 @@ const PUBLIC = `(p.status = 'published' OR (p.status = 'scheduled' AND p.publish
 async function findId(env: Env, cat: string, slug: string): Promise<Row | null> {
   return env.DB.prepare(
     `SELECT p.id, p.title, p.slug, p.excerpt, p.content_html, p.published_at, p.updated_at, p.meta_title, p.meta_description,
-            p.canonical_url, p.noindex, p.featured_alt, p.featured_credit,
+            p.canonical_url, p.noindex, p.sponsored, p.featured_alt, p.featured_credit,
             c.name AS cat_name, c.slug AS cat_slug, c.disclaimer AS cat_disclaimer,
             u.name AS author_name, u.slug AS author_slug, m.key AS media_key, m.width AS media_w, m.height AS media_h,
             (SELECT '/en/' || (CASE WHEN c.slug_en != '' THEN c.slug_en ELSE c.slug END) || '/' || t.slug FROM post_translations t
@@ -95,7 +96,7 @@ async function findId(env: Env, cat: string, slug: string): Promise<Row | null> 
 async function findEn(env: Env, cat: string, slug: string): Promise<Row | null> {
   return env.DB.prepare(
     `SELECT p.id, t.title, t.slug, t.excerpt, t.content_html, p.published_at, COALESCE(t.updated_at, p.published_at) AS updated_at,
-            t.meta_title, t.meta_description, '' AS canonical_url, p.noindex,
+            t.meta_title, t.meta_description, '' AS canonical_url, p.noindex, p.sponsored,
             CASE WHEN t.featured_alt != '' THEN t.featured_alt ELSE p.featured_alt END AS featured_alt, p.featured_credit,
             CASE WHEN c.name_en != '' THEN c.name_en ELSE c.name END AS cat_name,
             CASE WHEN c.slug_en != '' THEN c.slug_en ELSE c.slug END AS cat_slug,
@@ -140,7 +141,7 @@ async function renderArticle(env: Env, lang: Lang, p: Row, origin: string): Prom
   const url = `${site}${prefix}/${p.cat_slug}/${p.slug}`;
   const canonical = (lang === 'id' && safeHttpUrl(p.canonical_url, { httpsOnly: true })) || url;
   const desc = p.meta_description || p.excerpt;
-  const body = renderArticleBody(p.content_html, { mediaBase: env.MEDIA_BASE_URL, lang });
+  const body = renderArticleBody(p.content_html, { mediaBase: env.MEDIA_BASE_URL, lang, sponsored: !!p.sponsored, siteUrl: env.SITE_URL });
   const img = p.media_key
     ? `<figure class="article__figure"><img src="${mediaUrl(env.MEDIA_BASE_URL, p.media_key, 800)}" srcset="${mediaSrcset(env.MEDIA_BASE_URL, p.media_key, [400, 800, 1600])}" sizes="(max-width: 760px) 100vw, 720px" width="${Number(p.media_w) || 1600}" height="${Number(p.media_h) || 900}" alt="${e(p.featured_alt)}" fetchpriority="high">${p.featured_credit ? `<figcaption>${e(p.featured_credit)}</figcaption>` : ''}</figure>`
     : '';

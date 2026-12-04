@@ -6,6 +6,8 @@ export type AdPosition = 'header' | 'in_article' | 'article_end' | 'after_relate
 export type AdKind = 'display' | 'in-article' | 'in-feed' | 'multiplex' | 'half-page' | 'leaderboard';
 export type AdPage = 'home' | 'article' | 'category';
 export type AdDevice = 'all' | 'mobile' | 'desktop';
+/** adsense = unit Google AdSense; direct = iklan langsung dari klien (gambar + URL), menggantikan AdSense di posisi itu. */
+export type AdSource = 'adsense' | 'direct';
 
 // ---------------------------------------------------------------------------
 // Languages. Indonesian is the main edition at the site root; English lives under /en.
@@ -216,22 +218,79 @@ export const DEFAULT_SETTINGS: AllSettings = {
 };
 
 /** Slot iklan langsung yang tayang/kliknya dihitung (POST /api/ad-event, tabel ad_events). */
-export const SPONSOR_SLOTS = ['game_sidebar', 'game_banner', 'game_popup'] as const;
+export const SPONSOR_SLOTS = [
+  'game_sidebar', 'game_banner', 'game_popup',
+  'site_header', 'site_in_article', 'site_article_end', 'site_after_related', 'site_sidebar', 'site_list',
+] as const;
 export type SponsorSlot = (typeof SPONSOR_SLOTS)[number];
 export const SPONSOR_SLOT_LABELS: Record<SponsorSlot, string> = {
-  game_sidebar: 'Sidebar game 300×600 (desktop)',
-  game_banner: 'Banner game 320×100 (HP)',
-  game_popup: 'Popup antar-ronde 1:1',
+  game_sidebar: 'Game: sidebar 300×600 (desktop)',
+  game_banner: 'Game: banner 320×100 (HP)',
+  game_popup: 'Game: popup antar-ronde 1:1',
+  site_header: 'Situs: leaderboard atas',
+  site_in_article: 'Situs: dalam artikel',
+  site_article_end: 'Situs: akhir artikel',
+  site_after_related: 'Situs: setelah "Baca juga"',
+  site_sidebar: 'Situs: sidebar menempel',
+  site_list: 'Situs: native di daftar artikel',
 };
+
+/** Tanggal hari ini di WIB (YYYY-MM-DD). */
+export function todayWib(now = Date.now()): string {
+  return new Date(now + 7 * 3600_000).toISOString().slice(0, 10);
+}
+
+/** Materi iklan langsung lengkap dan jadwalnya mencakup `today` (YYYY-MM-DD WIB). */
+export function directLive(slot: Pick<AdSlot, 'position' | 'direct'>, today: string): boolean {
+  const c = slot.direct;
+  if (!c || !safeHttpUrl(c.url)) return false;
+  if (slot.position === 'list' ? !(c.title && c.image) : !(c.image || c.image_mobile)) return false;
+  if (c.starts_at && today < c.starts_at) return false;
+  if (c.ends_at && today > c.ends_at) return false;
+  return true;
+}
 
 export interface MenuItem {
   label: string;
   url: string;
 }
 
+/** Materi iklan langsung untuk satu slot manual. */
+export interface DirectCreative {
+  /** Gambar desktop (https://). Untuk 'list' (native) = gambar kartu 16:9. */
+  image: string;
+  /** Gambar HP (https://, opsional). Kosong = gambar desktop dipakai juga di HP. */
+  image_mobile: string;
+  url: string;
+  alt: string;
+  /** 'list' (native): judul kartu. */
+  title: string;
+  /** Nama merek: label "Iklan · Merek" / "Sponsor · Merek". */
+  brand: string;
+  /** Label laporan tayang/klik. */
+  campaign: string;
+  /** Jadwal tayang (YYYY-MM-DD, WIB, inklusif). Kosong = tanpa batas. */
+  starts_at: string;
+  ends_at: string;
+}
+
+export const EMPTY_CREATIVE: DirectCreative = { image: '', image_mobile: '', url: '', alt: '', title: '', brand: '', campaign: '', starts_at: '', ends_at: '' };
+
+/** Ukuran materi iklan langsung per posisi: [lebar, tinggi] slot di layar (kirim gambar 2x untuk layar tajam). */
+export const DIRECT_SIZES: Record<AdPosition, { desktop: [number, number]; mobile: [number, number] | null; note: string }> = {
+  header: { desktop: [970, 90], mobile: [320, 100], note: 'Leaderboard 970×90 (atau 728×90) + versi HP 320×100.' },
+  sidebar: { desktop: [300, 600], mobile: null, note: 'Half-page 300×600, hanya desktop.' },
+  in_article: { desktop: [336, 280], mobile: [300, 250], note: 'Rectangle 336×280; HP 300×250 (boleh gambar yang sama).' },
+  article_end: { desktop: [728, 90], mobile: [300, 250], note: 'Desktop 728×90 + HP 300×250.' },
+  after_related: { desktop: [728, 90], mobile: [300, 250], note: 'Desktop 728×90 + HP 300×250.' },
+  list: { desktop: [1200, 675], mobile: null, note: 'Kartu native: gambar 16:9 (1200×675) + judul ≤ 70 karakter + nama merek.' },
+};
+
 export interface AdSlot {
   id: number;
   name: string;
+  source: AdSource;
+  direct: DirectCreative;
   position: AdPosition;
   kind: AdKind;
   ad_slot: string;
@@ -356,11 +415,14 @@ export interface AdContext {
   publisherId: string;
   page: AdPage;
   wordCount?: number;
+  /** YYYY-MM-DD WIB, untuk jadwal iklan langsung. Default: hari ini. */
+  today?: string;
 }
 
 /** Whether a slot should be rendered for this page (ADS-5 rules). Device rules are applied in CSS. */
 export function slotApplies(slot: AdSlot, ctx: AdContext): boolean {
-  if (!slot.enabled || !slot.ad_slot) return false;
+  if (!slot.enabled) return false;
+  if (slot.source === 'direct' ? !directLive(slot, ctx.today ?? todayWib()) : !slot.ad_slot) return false;
   if (slot.pages.length && !slot.pages.includes(ctx.page)) return false;
   if (ctx.page === 'article' && slot.min_words && (ctx.wordCount ?? 0) < slot.min_words) return false;
   return true;
@@ -397,6 +459,45 @@ export function adUnitHtml(slot: AdSlot, publisherId: string, lang: Lang = 'id')
     `<span class="ad__label">${lang === 'en' ? 'Advertisement' : 'Iklan'}</span>` +
     `<ins class="adsbygoogle" style="${style}" data-ad-client="${escapeHtml(publisherId)}" ` +
     `data-ad-slot="${escapeHtml(slot.ad_slot)}" ${attrs}></ins></div>`
+  );
+}
+
+/**
+ * HTML for one direct-sold (iklan langsung) unit. Same wrapper as AdSense units (.ad, data-devices, reserved height),
+ * plus data-sp-* attributes read by /scripts/sponsor.js (viewable impressions, clicks, client-side end date).
+ * 'list' renders a native card in the style of the article list, labelled "Sponsor".
+ */
+export function directAdHtml(slot: AdSlot, lang: Lang = 'id'): string {
+  const c = slot.direct;
+  const e = escapeHtml;
+  const key = `site_${slot.position}`;
+  const url = e(safeHttpUrl(c.url));
+  const img = e(safeHttpUrl(c.image, { httpsOnly: true }));
+  const mob = e(safeHttpUrl(c.image_mobile, { httpsOnly: true }));
+  const alt = e(c.alt || c.brand || (lang === 'en' ? 'Advertisement' : 'Iklan'));
+  const brand = c.brand ? ` · ${e(c.brand)}` : '';
+  const attrs =
+    `data-devices="${e(slot.devices)}" data-sponsor data-sp-view="${key}" data-campaign="${e(c.campaign)}"` +
+    (c.ends_at ? ` data-ends="${e(c.ends_at)}"` : '');
+  if (slot.position === 'list') {
+    return (
+      `<div class="ad ad--list ad--direct ad--native" ${attrs}>` +
+      `<a class="sp-card" href="${url}" target="_blank" rel="sponsored noopener" data-sp-click="${key}">` +
+      `<img src="${img}" alt="${alt}" width="1200" height="675" loading="lazy" decoding="async">` +
+      `<span class="sp-card__body"><span class="sp-card__kicker">Sponsor${brand}</span><span class="sp-card__title">${e(c.title)}</span></span></a></div>`
+    );
+  }
+  const size = DIRECT_SIZES[slot.position];
+  const [w, h] = size.desktop;
+  const [mw, mh] = size.mobile ?? size.desktop;
+  const desk = img || mob;
+  const source = mob && img ? `<source media="(max-width: 699px)" srcset="${mob}" width="${mw}" height="${mh}">` : '';
+  // No min-height: width/height on the image (and on <source> for phones) already reserve the space (no CLS).
+  return (
+    `<div class="ad ad--${e(slot.position)} ad--direct" ${attrs} style="--w:${w}px;--mw:${mw}px">` +
+    `<span class="ad__label">${lang === 'en' ? 'Advertisement' : 'Iklan'}${brand}</span>` +
+    `<a class="sp-img" href="${url}" target="_blank" rel="sponsored noopener" data-sp-click="${key}">` +
+    `<picture>${source}<img src="${desk}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async"></picture></a></div>`
   );
 }
 
@@ -474,6 +575,9 @@ export interface RenderOptions {
   mediaBase: string;
   inArticleAds?: { paragraph: number; html: string }[];
   lang?: Lang;
+  /** Konten bersponsor: tautan keluar (selain ke `siteUrl`) memakai rel="sponsored noopener". */
+  sponsored?: boolean;
+  siteUrl?: string;
 }
 
 const YT_RE = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
@@ -526,7 +630,13 @@ export function renderArticleBody(html: string, opts: RenderOptions): string {
   });
 
   // External links open safely.
+  const own = (opts.siteUrl ?? '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
   out = out.replace(/<a([^>]*?)href="(https?:\/\/[^"]+)"([^>]*)>/g, (m, pre: string, href: string, post: string) => {
+    const host = href.replace(/^https?:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '');
+    if (opts.sponsored && host !== own) {
+      const strip = (x: string) => x.replace(/\s*rel="[^"]*"/g, '');
+      return `<a${strip(pre)}href="${href}"${strip(post)} rel="sponsored noopener">`;
+    }
     if (/rel=/.test(m)) return m;
     return `<a${pre}href="${href}"${post} rel="noopener">`;
   });

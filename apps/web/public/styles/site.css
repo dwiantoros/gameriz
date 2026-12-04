@@ -504,6 +504,28 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; min-height: 60vh; }
 .ad--list { margin: 8px 0; }
 .sidebar .ad { margin: 0; }
 
+/* Direct-sold units (CMS "Iklan langsung"): an image link at the slot's size, scaled down on narrow screens. */
+.ad--direct { background: transparent; }
+.ad--direct .sp-img { display: block; line-height: 0; max-width: 100%; }
+.ad--direct img { display: block; width: var(--w, 300px); max-width: 100%; height: auto; border-radius: 4px; }
+@media (max-width: 699px) { .ad--direct img { width: var(--mw, var(--w, 300px)); } }
+.ad--sidebar.ad--direct { min-width: 300px; }
+.prose .ad--direct { padding: 6px 0 14px; }
+/* Native card among article lists. */
+.ad--native { display: block; margin: 8px 0; background: transparent; border-radius: 0; overflow: visible; }
+.sp-card { display: grid; grid-template-columns: minmax(0, 38%) 1fr; gap: 14px; align-items: center; padding: 10px; border-radius: var(--r); background: #f7fde4; outline: 1px solid rgb(77 115 0 / 0.25); }
+.sp-card img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
+.sp-card__body { display: flex; flex-direction: column; gap: 6px; }
+.sp-card__kicker { font-family: var(--display); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--volt-deep); }
+.sp-card__title { font-family: var(--display); font-weight: 700; font-size: 1.25rem; line-height: 1.15; color: var(--ink); }
+.sp-card:hover .sp-card__title { text-decoration: underline; }
+@media (max-width: 480px) { .sp-card { grid-template-columns: 1fr; } }
+
+/* Sponsored (paid) articles: label under the kicker and on cards. */
+.sponsored-tag { display: inline-block; margin: 10px 0 0; padding: 4px 10px 3px; background: var(--volt); color: var(--ink); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; border-radius: 3px; }
+.article__head .sponsored-tag { display: table; }
+.sponsored-tag--sm { margin: 0 0 4px; padding: 2px 7px 1px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
 /* ---------- empty states (before the first article) ---------- */
 .launch { margin: 4px 0 24px; }
 .launch__hero {

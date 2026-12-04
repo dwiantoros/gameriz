@@ -31,7 +31,7 @@ async function allPosts(now) {
   for (;;) {
     const batch = await query(
       `SELECT id, title, slug, excerpt, content_html, status, author_id, category_id, topic_id, featured_media_id, featured_alt, featured_credit,
-              published_at, updated_at, meta_title, meta_description, og_media_id, canonical_url, noindex, disable_ads, sources, key_points
+              published_at, updated_at, meta_title, meta_description, og_media_id, canonical_url, noindex, disable_ads, sponsored, sponsor_name, sources, key_points
          FROM posts
         WHERE (status = 'published' OR (status = 'scheduled' AND published_at <= ?)) AND id > ?
         ORDER BY id LIMIT 500`,

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
+import { todayWib } from '@gameriz/shared';
 import type { AppEnv, Env } from './env';
 import { isLocalDev, requireRole, requireUser } from './auth';
 import { triggerBuild } from './build';
@@ -99,9 +100,35 @@ async function publishScheduled(env: Env): Promise<void> {
   if (results.length) await triggerBuild(env, `jadwal terbit: ${results.map((r) => '#' + r.id).join(', ')}`);
 }
 
+/**
+ * Direct-sold ads have a schedule (YYYY-MM-DD WIB) but the site is static: once a day, when a campaign starts today or
+ * ended yesterday, rebuild so the slot switches between the sponsor and AdSense. One build per day at most (the reason
+ * text is the dedupe key); the browser already hides an ended creative before that build lands.
+ */
+async function rebuildForAdSchedule(env: Env): Promise<void> {
+  const today = todayWib();
+  const yesterday = todayWib(Date.now() - 86_400_000);
+  const reason = `jadwal iklan ${today}`;
+  const [slots, sponsor, done] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM ad_slots WHERE source = 'direct' AND enabled = 1 AND json_valid(direct_json)
+          AND (json_extract(direct_json, '$.starts_at') = ? OR json_extract(direct_json, '$.ends_at') = ?)`,
+    ).bind(today, yesterday).first<{ n: number }>(),
+    env.DB.prepare("SELECT value FROM settings WHERE key = 'sponsor'").first<{ value: string }>(),
+    env.DB.prepare('SELECT 1 AS x FROM build_jobs WHERE reason = ? LIMIT 1').bind(reason).first(),
+  ]);
+  if (done) return;
+  let gameEnded = false;
+  try {
+    gameEnded = (JSON.parse(sponsor?.value ?? '{}') as { ends_at?: string }).ends_at === yesterday;
+  } catch {}
+  if ((slots?.n ?? 0) > 0 || gameEnded) await triggerBuild(env, reason);
+}
+
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(publishScheduled(env));
+    ctx.waitUntil(rebuildForAdSchedule(env).catch((e) => console.error('ad schedule', e)));
   },
 } satisfies ExportedHandler<Env>;

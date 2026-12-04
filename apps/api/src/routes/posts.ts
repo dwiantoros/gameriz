@@ -33,6 +33,8 @@ interface PostRow {
   canonical_url: string;
   noindex: number;
   disable_ads: number;
+  sponsored: number;
+  sponsor_name: string;
   focus_keyword: string;
   sources: string;
   key_points: string;
@@ -292,6 +294,9 @@ interface SaveBody {
   canonical_url: string;
   noindex: boolean;
   disable_ads: boolean;
+  /** Konten bersponsor: label di situs, tautan keluar rel="sponsored", tidak masuk Google News sitemap. */
+  sponsored?: boolean;
+  sponsor_name?: string;
   focus_keyword: string;
   sources: string;
   key_points: string;
@@ -388,13 +393,13 @@ posts.put('/:id{[0-9]+}', async (c) => {
     env.DB.prepare(
       `UPDATE posts SET title=?, slug=?, excerpt=?, content_json=?, content_html=?, status=?, author_id=?, category_id=?, topic_id=?,
         featured_media_id=?, featured_alt=?, featured_credit=?, published_at=?, updated_at=?, meta_title=?, meta_description=?,
-        og_media_id=?, canonical_url=?, noindex=?, disable_ads=?, focus_keyword=?, sources=?, key_points=?, social_json=?, saved_at=?
+        og_media_id=?, canonical_url=?, noindex=?, disable_ads=?, sponsored=?, sponsor_name=?, focus_keyword=?, sources=?, key_points=?, social_json=?, saved_at=?
        WHERE id=?`,
     ).bind(
       title, slug, excerpt, contentJson, html, status, authorId, categoryId, topicId,
       intOrNull(b.featured_media_id), cleanText(b.featured_alt, 300), cleanText(b.featured_credit, 300), publishedAt, updatedAt,
       cleanText(b.meta_title, 120), cleanText(b.meta_description, 300), intOrNull(b.og_media_id), canonical,
-      b.noindex ? 1 : 0, b.disable_ads ? 1 : 0, cleanText(b.focus_keyword, 100), cleanSources(b.sources),
+      b.noindex ? 1 : 0, b.disable_ads ? 1 : 0, b.sponsored ? 1 : 0, b.sponsored ? cleanText(b.sponsor_name, 80) : '', cleanText(b.focus_keyword, 100), cleanSources(b.sources),
       cleanKeyPoints(b.key_points), JSON.stringify(social),
       now, old.id,
     ),

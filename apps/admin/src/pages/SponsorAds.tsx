@@ -76,11 +76,12 @@ export function SponsorAds() {
   return (
     <div>
       <div className="row spread">
-        <h2>Iklan langsung (sponsor)</h2>
+        <h2>Iklan langsung di game &amp; halaman /pasang-iklan</h2>
         <a className="btn small" href={`${siteUrl}/pasang-iklan`} target="_blank" rel="noopener">Buka /pasang-iklan ↗</a>
       </div>
       <p className="muted small">
-        Iklan yang Anda jual sendiri ke merek, tanpa AdSense. Slotnya ada di semua halaman game. AdSense sengaja tidak dipakai di dekat game:
+        Iklan yang Anda jual sendiri ke merek, tanpa AdSense. Bagian ini mengatur slot di semua halaman game; iklan langsung di
+        artikel, beranda, dan kanal diatur di "Slot manual" di atas (pilih sumber "Iklan langsung"). AdSense sengaja tidak dipakai di dekat game:
         kebijakannya melarang iklan Google di popup dan mewajibkan jarak dari area permainan. Unggah gambar di Media lalu salin URL-nya.
       </p>
       {msg && <p className={`notice${msg.error ? ' error' : ''}`}>{msg.text}</p>}
@@ -170,7 +171,7 @@ export function SponsorAds() {
 
       <section className="box narrow">
         <div className="row spread">
-          <h3>Laporan tayang &amp; klik slot game</h3>
+          <h3>Laporan tayang &amp; klik iklan langsung (game + slot manual)</h3>
           <div className="row">
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
               <option value={7}>7 hari</option>

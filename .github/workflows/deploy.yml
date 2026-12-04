@@ -19,6 +19,10 @@ permissions:
 
 jobs:
   site:
+    # On code pushes, wait for the D1 migrations in the admin job: the build reads new columns.
+    # On CMS publishes the admin job is skipped, which is fine.
+    needs: admin
+    if: ${{ !cancelled() && (needs.admin.result == 'success' || needs.admin.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Debounce: a newer trigger cancels a run that is still waiting/building, so a burst of

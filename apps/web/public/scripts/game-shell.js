@@ -8,8 +8,8 @@
 //
 // Iklan langsung (sponsor, diatur di CMS): popup [data-ov="ad"] muncul saat pemain menekan "Main lagi" setelah setiap
 // data-every kali game over (dan minimal AD_GAP detik bermain sejak popup terakhir), tombol lewati aktif setelah data-skip
-// detik. Tidak pernah memotong ronde yang sedang berjalan. Tayang (≥50% terlihat selama 1 detik) dan klik dikirim ke
-// POST /api/ad-event. Slot dengan data-ends (YYYY-MM-DD, WIB) yang sudah lewat disembunyikan.
+// detik. Tidak pernah memotong ronde yang sedang berjalan. Tayang popup dikirim lewat window.gzAd (/scripts/sponsor.js),
+// yang juga menghitung tayang/klik sidebar & banner dan menyembunyikan materi yang sudah lewat tanggal selesai.
 (function () {
   'use strict';
   var root = document.querySelector('[data-player]');
@@ -156,55 +156,11 @@
 
   function needGate() { return !emailOk && played >= GATE; }
 
-  // ---------- iklan sponsor
-  function expired(el) {
-    var end = el && el.getAttribute('data-ends');
-    return !!end && Date.now() > Date.parse(end + 'T23:59:59+07:00');
-  }
-  function adEvent(el, slot, ev) {
-    var body = JSON.stringify({ slot: slot, ev: ev, campaign: (el && el.getAttribute('data-campaign')) || '' });
-    try {
-      if (navigator.sendBeacon && navigator.sendBeacon('/api/ad-event', body)) return;
-    } catch (e) {}
-    try { fetch('/api/ad-event', { method: 'POST', body: body, keepalive: true }); } catch (e) {}
-  }
-  [].forEach.call(document.querySelectorAll('[data-sponsor]'), function (el) {
-    if (!expired(el)) return;
-    var aside = el.closest('.gp-aside');
-    el.remove();
-    if (aside && !aside.children.length) {
-      aside.remove();
-      var stage = document.querySelector('.gp-stage--aside');
-      if (stage) stage.classList.remove('gp-stage--aside');
-    }
-  });
-  // Tayang terlihat: minimal separuh iklan di layar selama 1 detik, sekali per muat halaman.
-  var views = document.querySelectorAll('[data-sp-view]');
-  if (views.length && 'IntersectionObserver' in window) {
-    var timers = new Map();
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        var el = en.target;
-        if (en.isIntersecting && el.offsetWidth) {
-          if (!timers.has(el)) timers.set(el, setTimeout(function () {
-            io.unobserve(el);
-            adEvent(el, el.getAttribute('data-sp-view'), 'view');
-          }, 1000));
-        } else if (timers.has(el)) {
-          clearTimeout(timers.get(el));
-          timers.delete(el);
-        }
-      });
-    }, { threshold: 0.5 });
-    [].forEach.call(views, function (el) { io.observe(el); });
-  }
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest && e.target.closest('[data-sp-click]');
-    if (a) adEvent(a.closest('[data-campaign]'), a.getAttribute('data-sp-click'), 'click');
-  });
+  // ---------- iklan sponsor (tayang/klik/kedaluwarsa sidebar & banner: /scripts/sponsor.js, dimuat sebelum file ini)
+  var spon = window.gzAd || { send: function () {}, expired: function () { return false; } };
 
   var adOv = overlays.ad || null;
-  if (adOv && expired(adOv)) {
+  if (adOv && spon.expired(adOv)) {
     adOv.remove();
     delete overlays.ad;
     adOv = null;
@@ -231,7 +187,7 @@
     state = 'ad';
     held = {};
     show('ad');
-    adEvent(adOv, 'game_popup', 'view');
+    spon.send(adOv, 'game_popup', 'view');
     var btn = adOv.querySelector('[data-act="ad-skip"]');
     var left = AD_SKIP;
     btn.disabled = true;

@@ -47,6 +47,7 @@ const sizes =
   )}
   <div class="card__body">
     {showCategory && <a class="kicker" href={post.category.url}>{post.category.name}</a>}
+    {post.sponsored && <span class="sponsored-tag sponsored-tag--sm">{post.lang === 'en' ? 'Sponsored' : 'Bersponsor'}</span>}
     <Heading class="card__title"><a href={post.url}>{post.title}</a></Heading>
     {showExcerpt && post.excerpt && <p class="card__excerpt">{post.excerpt}</p>}
     <p class="card__meta">

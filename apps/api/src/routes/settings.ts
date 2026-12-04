@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { DEFAULT_SETTINGS, safeHttpUrl, safeLinkUrl, type AllSettings, type MenuItem } from '@gameriz/shared';
+import { DEFAULT_SETTINGS, EMPTY_CREATIVE, safeHttpUrl, safeLinkUrl, type AllSettings, type DirectCreative, type MenuItem } from '@gameriz/shared';
 import type { AppEnv, Env } from '../env';
 import { requireRole } from '../auth';
 import { triggerBuild } from '../build';
@@ -159,7 +159,13 @@ settings.put('/menus/:location', requireRole('admin'), async (c) => {
 
 settings.get('/ad-slots', async (c) => {
   const { results } = await c.env.DB.prepare('SELECT * FROM ad_slots ORDER BY id').all<Record<string, unknown>>();
-  return c.json(results.map((r) => ({ ...r, pages: parseJson(String(r.pages), []), enabled: !!r.enabled })));
+  return c.json(results.map(({ direct_json, ...r }) => ({
+    ...r,
+    source: r.source === 'direct' ? 'direct' : 'adsense',
+    direct: { ...EMPTY_CREATIVE, ...parseJson(String(direct_json ?? '{}'), {}) },
+    pages: parseJson(String(r.pages), []),
+    enabled: !!r.enabled,
+  })));
 });
 
 interface SlotBody {
@@ -176,11 +182,52 @@ interface SlotBody {
   devices: string;
   min_words: number;
   enabled: boolean;
+  source?: string;
+  direct?: Partial<DirectCreative>;
 }
 
 const POSITIONS = ['header', 'in_article', 'article_end', 'after_related', 'sidebar', 'list'];
 const KINDS = ['display', 'in-article', 'in-feed', 'multiplex', 'half-page', 'leaderboard'];
-const SLOT_COLUMNS = 'name, position, kind, ad_slot, layout_key, min_height, paragraph, repeat_every, max_count, pages, devices, min_words, enabled';
+const SLOT_COLUMNS = 'name, position, kind, ad_slot, layout_key, min_height, paragraph, repeat_every, max_count, pages, devices, min_words, enabled, source, direct_json';
+const SLOT_UPDATE =
+  'UPDATE ad_slots SET name=?, position=?, kind=?, ad_slot=?, layout_key=?, min_height=?, paragraph=?, repeat_every=?, max_count=?, pages=?, devices=?, min_words=?, enabled=?, source=?, direct_json=? WHERE id=?';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Materi iklan langsung: URL diperiksa, teks dibersihkan, tanggal YYYY-MM-DD. Wajib lengkap bila slot aktif. */
+function cleanCreative(raw: Partial<DirectCreative> | undefined, position: string, enabled: boolean): DirectCreative {
+  const d = raw ?? {};
+  const img = (v: unknown, label: string) => {
+    const s = String(v ?? '').trim();
+    if (!s) return '';
+    const u = safeHttpUrl(s, { httpsOnly: true });
+    if (!u) throw bad(`${label} harus URL https:// lengkap.`);
+    return u;
+  };
+  const c: DirectCreative = {
+    image: img(d.image, 'Gambar iklan'),
+    image_mobile: img(d.image_mobile, 'Gambar iklan HP'),
+    url: '',
+    alt: cleanText(d.alt, 200),
+    title: cleanText(d.title, 90),
+    brand: cleanText(d.brand, 60),
+    campaign: String(d.campaign ?? '').replace(/[^\w .-]/g, '').trim().slice(0, 60),
+    starts_at: String(d.starts_at ?? '').trim(),
+    ends_at: String(d.ends_at ?? '').trim(),
+  };
+  const url = String(d.url ?? '').trim();
+  if (url) {
+    c.url = safeHttpUrl(url);
+    if (!c.url) throw bad('URL tujuan iklan harus http(s):// lengkap.');
+  }
+  for (const k of ['starts_at', 'ends_at'] as const) if (c[k] && !DATE_RE.test(c[k])) throw bad('Tanggal tayang harus YYYY-MM-DD.');
+  if (c.starts_at && c.ends_at && c.ends_at < c.starts_at) throw bad('Tanggal selesai tidak boleh sebelum tanggal mulai.');
+  if (enabled) {
+    if (!c.url) throw bad('Iklan langsung aktif butuh URL tujuan.');
+    if (position === 'list' && (!c.image || !c.title)) throw bad('Iklan native butuh gambar 16:9 dan judul.');
+    if (position !== 'list' && !c.image && !c.image_mobile) throw bad('Iklan langsung aktif butuh minimal satu gambar.');
+  }
+  return c;
+}
 
 function slotArgs(b: SlotBody) {
   if (!POSITIONS.includes(b.position)) throw new HTTPException(400, { message: 'Posisi slot tidak valid.' });
@@ -191,25 +238,25 @@ function slotArgs(b: SlotBody) {
   const layoutKey = String(b.layout_key ?? '').trim();
   if (layoutKey && !/^[-+\w]{4,40}$/.test(layoutKey)) throw new HTTPException(400, { message: 'Layout key In-feed tidak valid (contoh: -fb+5w+4e-db+86).' });
   const pages = (b.pages ?? []).filter((p) => ['home', 'article', 'category'].includes(p));
+  const source = b.source === 'direct' ? 'direct' : 'adsense';
+  const direct = cleanCreative(b.direct, b.position, source === 'direct' && !!b.enabled);
   return [
     String(b.name ?? '').trim() || b.position, b.position, b.kind, adSlot, layoutKey,
     Math.min(1200, Math.max(0, Number(b.min_height) || 0)), Math.max(1, Number(b.paragraph) || 2),
     Math.min(20, Math.max(0, Number(b.repeat_every) || 0)), Math.min(6, Math.max(1, Number(b.max_count) || 1)),
-    JSON.stringify(pages), b.devices, Math.max(0, Number(b.min_words) || 0), b.enabled ? 1 : 0,
+    JSON.stringify(pages), b.devices, Math.max(0, Number(b.min_words) || 0), b.enabled ? 1 : 0, source, JSON.stringify(direct),
   ];
 }
 
 settings.post('/ad-slots', requireRole('admin'), async (c) => {
-  const row = await c.env.DB.prepare(`INSERT INTO ad_slots (${SLOT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+  const row = await c.env.DB.prepare(`INSERT INTO ad_slots (${SLOT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
     .bind(...slotArgs(await c.req.json<SlotBody>())).first<{ id: number }>();
   c.executionCtx.waitUntil(triggerBuild(c.env, 'slot iklan dibuat'));
   return c.json({ id: row!.id }, 201);
 });
 
 settings.put('/ad-slots/:id{[0-9]+}', requireRole('admin'), async (c) => {
-  await c.env.DB.prepare(
-    'UPDATE ad_slots SET name=?, position=?, kind=?, ad_slot=?, layout_key=?, min_height=?, paragraph=?, repeat_every=?, max_count=?, pages=?, devices=?, min_words=?, enabled=? WHERE id=?',
-  ).bind(...slotArgs(await c.req.json<SlotBody>()), Number(c.req.param('id'))).run();
+  await c.env.DB.prepare(SLOT_UPDATE).bind(...slotArgs(await c.req.json<SlotBody>()), Number(c.req.param('id'))).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, 'slot iklan diubah'));
   return c.json({ ok: true });
 });
@@ -227,19 +274,18 @@ const REVENUE_PRESET: Omit<SlotBody, 'ad_slot' | 'layout_key' | 'enabled'>[] = [
 
 settings.post('/ad-slots/preset', requireRole('admin'), async (c) => {
   const env = c.env;
-  const { results } = await env.DB.prepare('SELECT id, position, ad_slot, layout_key, enabled FROM ad_slots ORDER BY id')
+  // Only AdSense slots are touched: direct (sponsor) slots keep their creative and schedule.
+  const { results } = await env.DB.prepare("SELECT id, position, ad_slot, layout_key, enabled FROM ad_slots WHERE source = 'adsense' ORDER BY id")
     .all<{ id: number; position: string; ad_slot: string; layout_key: string; enabled: number }>();
   const stmts: D1PreparedStatement[] = [];
   for (const p of REVENUE_PRESET) {
     const existing = results.find((r) => r.position === p.position);
-    const body: SlotBody = { ...p, ad_slot: existing?.ad_slot ?? '', layout_key: existing?.layout_key ?? '', enabled: !!existing?.enabled };
+    const body: SlotBody = { ...p, ad_slot: existing?.ad_slot ?? '', layout_key: existing?.layout_key ?? '', enabled: !!existing?.enabled, source: 'adsense' };
     const args = slotArgs(body);
     stmts.push(
       existing
-        ? env.DB.prepare(
-            'UPDATE ad_slots SET name=?, position=?, kind=?, ad_slot=?, layout_key=?, min_height=?, paragraph=?, repeat_every=?, max_count=?, pages=?, devices=?, min_words=?, enabled=? WHERE id=?',
-          ).bind(...args, existing.id)
-        : env.DB.prepare(`INSERT INTO ad_slots (${SLOT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...args),
+        ? env.DB.prepare(SLOT_UPDATE).bind(...args, existing.id)
+        : env.DB.prepare(`INSERT INTO ad_slots (${SLOT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(...args),
     );
   }
   await env.DB.batch(stmts);

@@ -185,6 +185,8 @@ export interface PostFull {
   canonical_url: string;
   noindex: number;
   disable_ads: number;
+  sponsored: number;
+  sponsor_name: string;
   focus_keyword: string;
   sources: string;
   key_points: string;

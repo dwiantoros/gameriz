@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFAULT_SETTINGS, LANG_PREFIX, adUnitHtml, countWords, insertAfterParagraph, langOfPath, mediaSrcset, mediaUrl, planInArticleAds,
-  renderArticleBody, safeHttpUrl, safeLinkUrl, slotApplies, topLevelParagraphEnds,
+  renderArticleBody, safeHttpUrl, EMPTY_CREATIVE, directAdHtml, todayWib, safeLinkUrl, slotApplies, topLevelParagraphEnds,
   type AdPage, type AdPosition, type AdSlot, type AllSettings, type Lang, type MenuItem,
 } from '@gameriz/shared';
 import { DICT, type Dict } from './i18n';
@@ -117,6 +117,9 @@ export interface Post {
   canonical: string;
   noindex: boolean;
   disableAds: boolean;
+  /** Konten bersponsor (advertorial) dan nama sponsornya. */
+  sponsored: boolean;
+  sponsorName: string;
   sources: { label: string; url: string }[];
   keyPoints: string[];
   wordCount: number;
@@ -325,6 +328,7 @@ function load(): Record<Lang, SiteData> {
       ogImage: og?.large ?? `${siteUrl}/og/${p.id}.png`,
       metaTitle: p.meta_title || p.title, metaDescription: p.meta_description || p.excerpt,
       canonical: safeHttpUrl(p.canonical_url, { httpsOnly: true }) || siteUrl + url, noindex: !!p.noindex, disableAds: !!p.disable_ads,
+      sponsored: !!p.sponsored, sponsorName: String(p.sponsor_name ?? ''),
       sources: sources(p.sources), keyPoints: lines(p.key_points), wordCount: countWords(p.content_html),
     };
   }).sort(byDate);
@@ -344,6 +348,7 @@ function load(): Record<Lang, SiteData> {
       ogImage: og?.large ?? `${siteUrl}/og/en-${p.id}.png`,
       metaTitle: t.meta_title || t.title, metaDescription: t.meta_description || t.excerpt,
       canonical: siteUrl + url, noindex: !!p.noindex, disableAds: !!p.disable_ads,
+      sponsored: !!p.sponsored, sponsorName: String(p.sponsor_name ?? ''),
       sources: sources(p.sources), keyPoints: lines(t.key_points), wordCount: countWords(t.content_html),
     };
   }).sort(byDate);
@@ -369,6 +374,8 @@ function load(): Record<Lang, SiteData> {
     max_count: Number(s.max_count ?? 1),
     pages: json(s.pages, []),
     enabled: !!s.enabled,
+    source: s.source === 'direct' ? 'direct' : 'adsense',
+    direct: { ...EMPTY_CREATIVE, ...json(s.direct_json, {}) },
   })) as AdSlot[];
 
   const usedTagIds = new Set([...tagsByPost.values()].flat().map((t) => t.id));
@@ -456,6 +463,8 @@ export function relatedPosts(d: SiteData, post: Post, limit = 4): Post[] {
 export interface PageAds {
   /** Load the AdSense script on this page. */
   script: boolean;
+  /** The page has direct-sold units: load /scripts/sponsor.js (views, clicks, end date). */
+  direct: boolean;
   publisherId: string;
   slots: Partial<Record<Exclude<AdPosition, 'in_article' | 'list'>, string>>;
   /** In-article units; placed by planInArticleAds once the body is rendered. */
@@ -466,18 +475,27 @@ export interface PageAds {
 
 export function adsFor(d: SiteData, page: AdPage | null, opts: { disableAds?: boolean; wordCount?: number } = {}): PageAds {
   const a = d.settings.adsense;
-  const none: PageAds = { script: false, publisherId: a.publisher_id, slots: {}, inArticle: [], list: null };
-  if (a.kill_switch || !a.publisher_id || opts.disableAds) return none;
-  const res: PageAds = { ...none, script: a.auto_ads };
+  const none: PageAds = { script: false, direct: false, publisherId: a.publisher_id, slots: {}, inArticle: [], list: null };
+  if (opts.disableAds) return none;
+  // AdSense needs a publisher id and the kill switch off; direct-sold (sponsor) units do not depend on AdSense.
+  const adsenseOn = !a.kill_switch && !!a.publisher_id;
+  const res: PageAds = { ...none, script: adsenseOn && a.auto_ads };
   if (!page) return res;
-  for (const slot of d.adSlots) {
-    if (!slotApplies(slot, { publisherId: a.publisher_id, page, wordCount: opts.wordCount })) continue;
-    const html = adUnitHtml(slot, a.publisher_id, d.lang);
+  const ctx = { publisherId: a.publisher_id, page, wordCount: opts.wordCount, today: todayWib() };
+  const live = d.adSlots.filter((slot) => (slot.source === 'direct' || adsenseOn) && slotApplies(slot, ctx));
+  // A running direct campaign takes its position: AdSense units of that position are left out on this page.
+  const directAt = new Set(live.filter((s) => s.source === 'direct').map((s) => s.position));
+  for (const slot of live) {
+    const direct = slot.source === 'direct';
+    if (!direct && directAt.has(slot.position)) continue;
+    const html = direct ? directAdHtml(slot, d.lang) : adUnitHtml(slot, a.publisher_id, d.lang);
     if (slot.position === 'in_article') res.inArticle.push({ slot, html });
     else if (slot.position === 'list') {
       if (!res.list) res.list = { html, every: Math.max(2, slot.repeat_every || 4), max: Math.max(1, slot.max_count || 1) };
-    } else res.slots[slot.position] = (res.slots[slot.position] ?? '') + html;
-    res.script = true;
+    } else if (direct && res.slots[slot.position]) continue; // one direct unit per position
+    else res.slots[slot.position] = (res.slots[slot.position] ?? '') + html;
+    if (direct) res.direct = true;
+    else res.script = true;
   }
   return res;
 }
@@ -508,7 +526,7 @@ export function unlinkMissing(d: SiteData, html: string): string {
 }
 
 export function articleHtml(d: SiteData, post: Post, ads: PageAds): string {
-  let html = unlinkMissing(d, renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang }));
+  let html = unlinkMissing(d, renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang, sponsored: post.sponsored, siteUrl: d.settings.site.url }));
   if (!ads.inArticle.length) return html;
   const plan = planInArticleAds(topLevelParagraphEnds(html).length, post.wordCount, ads.inArticle);
   // Insert from the deepest paragraph first so earlier positions stay valid.
