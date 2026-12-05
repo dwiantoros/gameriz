@@ -26,6 +26,9 @@ const PATHS: Record<string, string> = {
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  gamepad: 'M7 8h10a5 5 0 0 1 0 10c-1.6 0-2.4-.8-3.2-2h-3.6c-.8 1.2-1.6 2-3.2 2A5 5 0 0 1 7 8zM7.5 11v4M5.5 13h4M15.5 12.5h.01M17.5 14.5h.01',
+  chart: 'M3 21h18M7 17v-5M12 17V7M17 17v-8',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01',
 };
 
