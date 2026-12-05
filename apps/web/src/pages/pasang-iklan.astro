@@ -1,6 +1,7 @@
 ---
 // /pasang-iklan: media kit untuk calon pengiklan. Posisi & format dari lib/advertise.ts; kontak, angka audiens, dan rate card
-// dari CMS → Iklan → Iklan langsung (settings.sponsor). Tanpa JavaScript. JSON-LD: WebPage + FAQPage + BreadcrumbList.
+// dari CMS → Iklan (settings.sponsor). JSON-LD: WebPage + FAQPage + BreadcrumbList. Semua isi ada di HTML; satu skrip inline kecil
+// hanya menambah animasi (muncul saat digulir, angka menghitung naik, tombol kontak mengambang). Tanpa JS halaman tetap utuh.
 import { formatDateId, safeHttpUrl } from '@gameriz/shared';
 import AdMock from '../components/AdMock.astro';
 import Breadcrumb from '../components/Breadcrumb.astro';
@@ -24,6 +25,9 @@ const mailHref = s.contact_email
   ? `mailto:${s.contact_email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent('Nama/merek:\nProduk:\nPosisi yang diminati:\nPeriode tayang:\nAnggaran (opsional):\n')}`
   : '';
 const hasContact = !!(waHref || mailHref);
+// Tombol mengambang: kanal kontak utama.
+const floatHref = waHref || mailHref || kontak?.url || '';
+const floatLabel = waHref ? 'Chat WhatsApp' : mailHref ? 'Kirim email' : 'Hubungi kami';
 
 const stats = [
   s.audience_views && { value: s.audience_views, label: 'tampilan halaman / bulan' },
@@ -38,6 +42,18 @@ const rates = s.rate_card
   .map((l) => l.split('|').map((x) => x.trim()))
   .filter((r) => r[0] && r[1])
   .map(([name, price, note]) => ({ name, price, note: note ?? '' }));
+
+const TICKER = [
+  'Label iklan yang jelas', 'Tanpa suara otomatis', 'Tidak memotong permainan', 'Laporan tayang & klik', 'Aman untuk merek',
+  `${GAMES.length} game gratis di browser`, 'Desktop + HP', 'Tolak judi & pinjol ilegal',
+];
+// Ikon kartu "Kenapa beriklan di sini" (path SVG 24×24, garis).
+const WHY = [
+  { icon: 'M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 0 10c-1.6 0-2.4-.8-3.2-2h-3.6c-.8 1.2-1.6 2-3.2 2A5 5 0 0 1 7 6z', title: 'Audiens gaming yang sedang aktif', text: 'Pembaca datang untuk berita game, hero Mobile Legends, kalkulator, dan game gratis. Iklan game, top up, dan gadget tepat sasaran.' },
+  { icon: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', title: 'Iklan yang benar-benar dilihat', text: 'Sidebar menempel dan slot di samping game tetap di layar selama pengunjung membaca atau bermain.' },
+  { icon: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5', title: 'Aman untuk merek', text: 'Redaksi menulis setiap artikel. Kami menolak iklan judi, pinjol ilegal, dan investasi bodong, jadi merek Anda tidak bersebelahan dengan iklan semacam itu.' },
+  { icon: 'M3 21h18M7 17v-5M12 17V7M17 17v-8', title: 'Laporan yang jelas', text: 'Untuk slot game dan iklan langsung, Anda menerima jumlah tayang terlihat dan klik per hari. Tambahkan UTM untuk mengukur konversi di situs Anda.' },
+];
 
 const sponsoredGame = s.game_brand_slug ? GAMES.find((g) => g.slug === s.game_brand_slug) : undefined;
 const liveGameAds = (s.game_sidebar_enabled && safeHttpUrl(s.game_sidebar_url)) || (s.game_popup_enabled && safeHttpUrl(s.game_popup_url));
@@ -72,56 +88,99 @@ const jsonLd = [
 ];
 ---
 <Layout title={title} description={description} path={ADVERTISE_PATH} jsonLd={jsonLd} stylesheets={['/styles/iklan.css']}>
-  <div class="ik">
+  <div class="ik" id="ik">
+    {/* Turn on reveal animations only when JS runs (and motion is allowed); without it everything is simply visible. */}
+    <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.getElementById('ik').classList.add('ik--anim')</script>
     <Breadcrumb items={crumbs} />
 
-    <header class="ik-hero">
-      <p class="ik-hero__kicker"><span>Media kit</span> Untuk pengiklan &amp; merek</p>
-      <h1>Pasang iklan di {siteName}</h1>
-      <p class="ik-hero__lead">
-        Jangkau pembaca berita, gaming, teknologi, dan keuangan di Indonesia, plus pemain {GAMES.length} game gratis kami yang bisa dimainkan
-        langsung di browser. Iklan ditampilkan dengan label yang jelas, tanpa suara otomatis, dan tanpa memotong permainan.
-      </p>
-      <div class="ik-cta">
-        {waHref && <a class="ik-btn ik-btn--primary" href={waHref} target="_blank" rel="noopener">Chat WhatsApp</a>}
-        {mailHref && <a class={`ik-btn ${waHref ? '' : 'ik-btn--primary'}`} href={mailHref}>Kirim email</a>}
-        {!hasContact && kontak && <a class="ik-btn ik-btn--primary" href={kontak.url}>Hubungi kami</a>}
-        <a class="ik-btn ik-btn--ghost" href="#posisi">Lihat posisi iklan ↓</a>
+    <header class="ik-hero" id="ik-hero">
+      <div class="ik-hero__grid" aria-hidden="true"></div>
+      <div class="ik-hero__copy">
+        <p class="ik-hero__kicker"><span>Media kit</span> Untuk pengiklan &amp; merek</p>
+        <h1>Pasang iklan di <em>{siteName}</em></h1>
+        <p class="ik-hero__lead">
+          Jangkau pembaca berita, gaming, teknologi, dan keuangan di Indonesia, plus pemain {GAMES.length} game gratis kami yang bisa dimainkan
+          langsung di browser. Iklan ditampilkan dengan label yang jelas, tanpa suara otomatis, dan tanpa memotong permainan.
+        </p>
+        <div class="ik-cta">
+          {waHref && <a class="ik-btn ik-btn--primary" href={waHref} target="_blank" rel="noopener">Chat WhatsApp</a>}
+          {mailHref && <a class={`ik-btn ${waHref ? '' : 'ik-btn--primary'}`} href={mailHref}>Kirim email</a>}
+          {!hasContact && kontak && <a class="ik-btn ik-btn--primary" href={kontak.url}>Hubungi kami</a>}
+          <a class="ik-btn ik-btn--ghost" href="#posisi">Lihat posisi iklan <span class="ik-arrow">↓</span></a>
+        </div>
+      </div>
+
+      {/* Decorative: a game page with a sidebar ad and an between-rounds popup, plus an article on a phone. */}
+      <div class="ik-stage" aria-hidden="true">
+        <div class="ik-win">
+          <div class="ik-win__bar"><i></i><i></i><i></i><span>{d.settings.site.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}/game-online</span></div>
+          <div class="ik-win__body">
+            <div class="ik-game">
+              <span class="ik-game__score">SKOR <b>128</b></span>
+              <span class="ik-game__orb"></span>
+              <span class="ik-game__seg"></span><span class="ik-game__seg"></span><span class="ik-game__seg"></span><span class="ik-game__seg"></span><span class="ik-game__seg ik-game__seg--head"></span>
+              <div class="ik-game__pop"><small>Iklan</small><b>Merek<br />Anda</b><span>Lewati ›</span></div>
+            </div>
+            <div class="ik-sidead"><small>Iklan · Merek</small><b>300×600</b></div>
+          </div>
+        </div>
+        <div class="ik-phone">
+          <div class="ik-phone__screen">
+            <div class="ik-phone__scroll">
+              <span class="ik-l ik-l--h"></span><span class="ik-l"></span><span class="ik-l"></span><span class="ik-l ik-l--s"></span>
+              <span class="ik-phone__ad">Iklan<br /><b>300×250</b></span>
+              <span class="ik-l"></span><span class="ik-l"></span><span class="ik-l ik-l--s"></span><span class="ik-l"></span>
+              <span class="ik-l ik-l--h"></span><span class="ik-l"></span><span class="ik-l ik-l--s"></span>
+            </div>
+          </div>
+        </div>
+        <span class="ik-float-chip ik-float-chip--a"><i>✓</i> Tayang terlihat</span>
+        <span class="ik-float-chip ik-float-chip--b"><i>↗</i> Klik ke situs Anda</span>
       </div>
     </header>
 
+    <div class="ik-ticker" aria-hidden="true">
+      <div class="ik-ticker__track">
+        {[0, 1].map(() => <span class="ik-ticker__set">{TICKER.map((t) => <span>{t}</span>)}</span>)}
+      </div>
+    </div>
+
     <section class="ik-stats" aria-label="Angka situs">
-      {stats.map((st) => <p class="ik-stat"><b>{st.value}</b><span>{st.label}</span></p>)}
+      {stats.map((st, i) => <p class="ik-stat" data-reveal style={`--d:${i * 80}ms`}><b data-count>{st.value}</b><span>{st.label}</span></p>)}
     </section>
     {s.audience_note && <p class="ik-note">{s.audience_note}</p>}
 
     <section class="ik-why" aria-labelledby="kenapa">
-      <h2 id="kenapa" class="rule"><span>Kenapa beriklan di sini</span></h2>
+      <h2 id="kenapa" class="rule" data-reveal><span>Kenapa beriklan di sini</span></h2>
       <ul class="ik-why__grid">
-        <li><b>Audiens gaming yang sedang aktif</b><span>Pembaca datang untuk berita game, hero Mobile Legends, kalkulator, dan game gratis. Iklan game, top up, dan gadget tepat sasaran.</span></li>
-        <li><b>Iklan yang benar-benar dilihat</b><span>Sidebar menempel dan slot di samping game tetap di layar selama pengunjung membaca atau bermain.</span></li>
-        <li><b>Aman untuk merek</b><span>Redaksi menulis setiap artikel. Kami menolak iklan judi, pinjol ilegal, dan investasi bodong, jadi merek Anda tidak bersebelahan dengan iklan semacam itu.</span></li>
-        <li><b>Laporan yang jelas</b><span>Untuk slot game, Anda menerima jumlah tayang terlihat dan klik per hari. Tambahkan UTM untuk mengukur konversi di situs Anda.</span></li>
+        {WHY.map((w, i) => (
+          <li data-reveal style={`--d:${i * 90}ms`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={w.icon} /></svg>
+            <b>{w.title}</b>
+            <span>{w.text}</span>
+          </li>
+        ))}
       </ul>
     </section>
 
     <section id="posisi" class="ik-places" aria-labelledby="posisi-h">
-      <h2 id="posisi-h" class="rule"><span>Posisi &amp; format iklan</span></h2>
+      <h2 id="posisi-h" class="rule" data-reveal><span>Posisi &amp; format iklan</span></h2>
       <nav class="ik-jump" aria-label="Kelompok posisi">
         {PLACEMENT_GROUPS.map((g) => <a href={`#${g.id}`}>{g.title}</a>)}
         <a href="#spesifikasi">Spesifikasi materi</a>
+        <a href="#harga">Harga</a>
       </nav>
 
       {PLACEMENT_GROUPS.map((g) => (
         <div class="ik-group" id={g.id}>
-          <h3 class="ik-group__title">{g.title}</h3>
-          <p class="ik-group__lead">
+          <h3 class="ik-group__title" data-reveal>{g.title}</h3>
+          <p class="ik-group__lead" data-reveal>
             {g.lead}
             {g.id === 'game' && <> <a href={GAME_BASE}>Lihat game-nya</a>.</>}
           </p>
           <div class="ik-cards">
-            {PLACEMENTS.filter((p) => p.group === g.id).map((p) => (
-              <article class="ik-card" id={p.id}>
+            {PLACEMENTS.filter((p) => p.group === g.id).map((p, i) => (
+              <article class="ik-card" id={p.id} data-reveal style={`--d:${(i % 3) * 90}ms`}>
                 <AdMock kind={p.mock} size={p.sizes[0].split(' ')[0]} />
                 <div class="ik-card__body">
                   <div class="ik-card__head">
@@ -152,8 +211,8 @@ const jsonLd = [
     </section>
 
     <section id="spesifikasi" class="ik-specs" aria-labelledby="spek-h">
-      <h2 id="spek-h" class="rule"><span>Spesifikasi materi</span></h2>
-      <div class="ik-table-wrap">
+      <h2 id="spek-h" class="rule" data-reveal><span>Spesifikasi materi</span></h2>
+      <div class="ik-table-wrap" data-reveal>
         <table class="ik-table">
           <thead><tr><th scope="col">Posisi</th><th scope="col">Ukuran materi</th><th scope="col">Perangkat</th></tr></thead>
           <tbody>
@@ -164,55 +223,61 @@ const jsonLd = [
         </table>
       </div>
       <dl class="ik-rules">
-        {SPECS.map((r) => <div><dt>{r.item}</dt><dd>{r.rule}</dd></div>)}
+        {SPECS.map((r, i) => <div data-reveal style={`--d:${(i % 4) * 70}ms`}><dt>{r.item}</dt><dd>{r.rule}</dd></div>)}
       </dl>
     </section>
 
-    <section class="ik-rates" aria-labelledby="harga-h">
-      <h2 id="harga-h" class="rule"><span>Harga</span></h2>
+    <section id="harga" class="ik-rates" aria-labelledby="harga-h">
+      <h2 id="harga-h" class="rule" data-reveal><span>Harga</span></h2>
       {rates.length > 0 ? (
         <>
-          <div class="ik-table-wrap">
-            <table class="ik-table">
-              <thead><tr><th scope="col">Paket</th><th scope="col">Harga</th><th scope="col">Keterangan</th></tr></thead>
-              <tbody>{rates.map((r) => <tr><th scope="row">{r.name}</th><td class="ik-price">{r.price}</td><td>{r.note}</td></tr>)}</tbody>
-            </table>
-          </div>
+          <ul class="ik-plans">
+            {rates.map((r, i) => (
+              <li class="ik-plan" data-reveal style={`--d:${(i % 3) * 90}ms`}>
+                <span class="ik-plan__name">{r.name}</span>
+                <b class="ik-plan__price">{r.price}</b>
+                {r.note && <span class="ik-plan__note">{r.note}</span>}
+              </li>
+            ))}
+          </ul>
           <p class="ik-note">Harga belum termasuk pajak. Paket gabungan dan kontrak lebih panjang bisa didiskusikan.</p>
         </>
       ) : (
-        <p class="ik-lead">
-          Harga tergantung posisi, durasi, dan paket. Banner dihitung per minggu atau bulan; artikel bersponsor dan sponsor game per kampanye.
-          {hasContact ? ' Hubungi kami untuk rate card terbaru.' : ''}
-        </p>
+        <div class="ik-quote" data-reveal>
+          <p class="ik-lead">
+            Harga tergantung posisi, durasi, dan paket. Banner dihitung per minggu atau bulan; artikel bersponsor dan sponsor game per kampanye.
+            {hasContact ? ' Hubungi kami untuk rate card terbaru.' : ''}
+          </p>
+          {floatHref && <a class="ik-btn ik-btn--dark" href={floatHref} target={waHref ? '_blank' : undefined} rel={waHref ? 'noopener' : undefined}>Minta rate card</a>}
+        </div>
       )}
     </section>
 
     <section class="ik-steps" aria-labelledby="cara-h">
-      <h2 id="cara-h" class="rule"><span>Cara pesan</span></h2>
-      <ol class="ik-steps__list">
-        {STEPS.map((st) => <li><b>{st.title}</b><span>{st.text}</span></li>)}
+      <h2 id="cara-h" class="rule" data-reveal><span>Cara pesan</span></h2>
+      <ol class="ik-steps__list" data-reveal>
+        {STEPS.map((st, i) => <li style={`--d:${i * 160}ms`}><b>{st.title}</b><span>{st.text}</span></li>)}
       </ol>
     </section>
 
     <section class="ik-policy" aria-labelledby="tolak-h">
-      <h2 id="tolak-h" class="rule"><span>Iklan yang kami tolak</span></h2>
-      <p class="ik-lead">Untuk menjaga pembaca dan pemain kami (banyak di antaranya remaja), {siteName} tidak menerima:</p>
-      <ul class="ik-x">{REJECTED.map((r) => <li>{r}</li>)}</ul>
+      <h2 id="tolak-h" class="rule" data-reveal><span>Iklan yang kami tolak</span></h2>
+      <p class="ik-lead" data-reveal>Untuk menjaga pembaca dan pemain kami (banyak di antaranya remaja), {siteName} tidak menerima:</p>
+      <ul class="ik-x">{REJECTED.map((r, i) => <li data-reveal style={`--d:${(i % 3) * 70}ms`}>{r}</li>)}</ul>
       <p class="ik-note">Kami berhak menolak atau menurunkan materi yang menyesatkan atau melanggar hukum, termasuk di tengah kampanye.</p>
     </section>
 
     <section class="ik-faq" aria-labelledby="faq-h">
-      <h2 id="faq-h" class="rule"><span>Pertanyaan pengiklan</span></h2>
+      <h2 id="faq-h" class="rule" data-reveal><span>Pertanyaan pengiklan</span></h2>
       {FAQ.map((f, i) => (
-        <details class="ik-faq__item" open={i === 0}>
+        <details class="ik-faq__item" open={i === 0} data-reveal>
           <summary><h3>{f.q}</h3></summary>
           <p>{f.a}</p>
         </details>
       ))}
     </section>
 
-    <section class="ik-end" aria-labelledby="mulai-h">
+    <section class="ik-end" id="ik-end" aria-labelledby="mulai-h" data-reveal>
       <h2 id="mulai-h">Siap mulai kampanye?</h2>
       <p>Ceritakan produk dan target Anda. Kami bantu pilih posisi yang paling pas dengan anggaran.</p>
       <div class="ik-cta">
@@ -223,5 +288,49 @@ const jsonLd = [
     </section>
 
     <p class="ik-updated">Diperbarui <time datetime={ADVERTISE_UPDATED}>{formatDateId(ADVERTISE_UPDATED + 'T00:00:00+07:00', false)}</time>.</p>
+
+    {floatHref && (
+      <a class="ik-fab" id="ik-fab" href={floatHref} target={waHref ? '_blank' : undefined} rel={waHref ? 'noopener' : undefined} tabindex="-1" aria-hidden="true">
+        <span class="ik-fab__dot"></span>{floatLabel}
+      </a>
+    )}
   </div>
+  <script is:inline>
+    (function () {
+      var root = document.getElementById('ik');
+      if (!root || !('IntersectionObserver' in window)) { if (root) root.classList.remove('ik--anim'); return; }
+      var anim = root.classList.contains('ik--anim');
+      // Reveal on scroll.
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+      root.querySelectorAll('[data-reveal]').forEach(function (el) { io.observe(el); });
+      // Count plain numbers up (e.g. "46", "1.234"); text like "1,2 juta" stays as written.
+      if (anim) root.querySelectorAll('[data-count]').forEach(function (el) {
+        var raw = el.textContent.trim();
+        if (!/^\d{1,3}(\.\d{3})*$|^\d+$/.test(raw)) return;
+        var end = parseInt(raw.replace(/\./g, ''), 10), t0 = 0;
+        el.textContent = '0';
+        var cio = new IntersectionObserver(function (es) {
+          if (!es[0].isIntersecting) return;
+          cio.disconnect();
+          (function step(t) {
+            if (!t0) t0 = t;
+            var k = Math.min(1, (t - t0) / 1100), v = Math.round(end * (1 - Math.pow(1 - k, 3)));
+            el.textContent = v.toLocaleString('id-ID');
+            if (k < 1) requestAnimationFrame(step);
+          })(performance.now());
+        });
+        cio.observe(el);
+      });
+      // Floating contact button: shown once the hero is gone, hidden again at the closing call to action.
+      var fab = document.getElementById('ik-fab'), hero = document.getElementById('ik-hero'), end = document.getElementById('ik-end');
+      if (fab && hero && end) {
+        var past = false, atEnd = false;
+        var sync = function () { var on = past && !atEnd; fab.classList.toggle('is-on', on); fab.setAttribute('aria-hidden', String(!on)); fab.tabIndex = on ? 0 : -1; };
+        new IntersectionObserver(function (es) { past = !es[0].isIntersecting && es[0].boundingClientRect.top < 0; sync(); }).observe(hero);
+        new IntersectionObserver(function (es) { atEnd = es[0].isIntersecting; sync(); }).observe(end);
+      }
+    })();
+  </script>
 </Layout>
