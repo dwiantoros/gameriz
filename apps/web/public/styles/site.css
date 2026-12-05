@@ -548,6 +548,24 @@ main.wrap { padding-top: 24px; padding-bottom: 56px; min-height: 60vh; }
 .sp-card__title { font-family: var(--display); font-weight: 700; font-size: 1.25rem; line-height: 1.15; color: var(--text); }
 .sp-card:hover .sp-card__title { text-decoration: underline; }
 @media (max-width: 480px) { .sp-card { grid-template-columns: 1fr; } }
+/* House units: empty ad positions link to /pasang-iklan until AdSense or a direct campaign fills them. */
+.ad--house { background: transparent; overflow: visible; }
+.prose .ad--house { border: 0; padding: 0; }
+.ad-house {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 250px; padding: 20px;
+  border: 2px dashed color-mix(in srgb, var(--volt-deep) 45%, var(--line)); border-radius: var(--r);
+  background: color-mix(in srgb, var(--volt) 6%, var(--surface)); color: var(--text); text-align: center; text-decoration: none; transition: background 0.15s;
+}
+.ad-house:hover { background: color-mix(in srgb, var(--volt) 14%, var(--surface)); }
+.ad-house__size { font: 700 0.72rem/1 var(--display); letter-spacing: 0.08em; background: var(--ink); color: var(--volt); padding: 5px 8px 4px; border-radius: 3px; }
+.ad-house b { font-family: var(--display); font-size: 1.35rem; line-height: 1.05; text-transform: uppercase; }
+.ad-house__text { color: var(--muted); font-size: 0.9rem; }
+.ad-house__cta { color: var(--volt-deep); font-weight: 700; font-size: 0.9rem; }
+.ad-house:hover .ad-house__cta { text-decoration: underline; }
+.ad--header .ad-house { min-height: 90px; flex-direction: row; flex-wrap: wrap; gap: 6px 14px; padding: 12px 20px; }
+.ad--header .ad-house b { font-size: 1.1rem; }
+.ad--sidebar .ad-house { width: 300px; min-height: 600px; }
+.ad--article_end .ad-house, .ad--after_related .ad-house, .ad--list .ad-house { min-height: 120px; }
 
 /* Sponsored (paid) articles: label under the kicker and on cards. */
 .sponsored-tag { display: inline-block; margin: 10px 0 0; padding: 4px 10px 3px; background: var(--volt); color: var(--ink); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; border-radius: 3px; }

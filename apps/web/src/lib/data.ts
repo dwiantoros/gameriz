@@ -6,6 +6,7 @@ import {
   type AdPage, type AdPosition, type AdSlot, type AllSettings, type Lang, type MenuItem,
 } from '@gameriz/shared';
 import { DICT, type Dict } from './i18n';
+import { ADVERTISE_PATH } from './advertise';
 
 // Loads .data/site.json (written by scripts/fetch-data.mjs) once per build and builds two editions from it:
 //  - 'id': the Indonesian site at the root (every published article)
@@ -497,7 +498,61 @@ export function adsFor(d: SiteData, page: AdPage | null, opts: { disableAds?: bo
     if (direct) res.direct = true;
     else res.script = true;
   }
+  if (SHOW_AD_PLACEHOLDERS) fillPlaceholders(res, page, d.lang);
   return res;
+}
+
+/**
+ * House units ("Ruang iklan tersedia") in every position that has no AdSense or direct unit on this page, linking to
+ * the media kit. Shows where the ad units sit before AdSense is approved or a campaign is sold; a real unit in a
+ * position replaces its placeholder automatically. Set to false to leave empty positions empty again.
+ */
+const SHOW_AD_PLACEHOLDERS = true;
+
+/** Positions shown per page type (same as the media kit: leaderboard on home and channel pages only). */
+const PLACEHOLDER_POSITIONS: Record<AdPage, AdPosition[]> = {
+  home: ['header', 'sidebar', 'list'],
+  category: ['header', 'sidebar', 'list'],
+  article: ['in_article', 'sidebar', 'article_end', 'after_related'],
+};
+
+/** Size shown on the placeholder, the anchor of the matching card on /pasang-iklan, and devices. */
+const PLACEHOLDER_INFO: Record<AdPosition, { size: string; anchor: string; devices: 'all' | 'desktop' }> = {
+  header: { size: '970×90', anchor: 'leaderboard', devices: 'desktop' },
+  sidebar: { size: '300×600', anchor: 'sidebar', devices: 'desktop' },
+  in_article: { size: '336×280', anchor: 'in-article', devices: 'all' },
+  article_end: { size: '728×90 · 300×250', anchor: 'article-end', devices: 'all' },
+  after_related: { size: '728×90 · 300×250', anchor: 'article-end', devices: 'all' },
+  list: { size: 'Native 16:9', anchor: 'in-feed', devices: 'all' },
+};
+
+function placeholderHtml(position: AdPosition, lang: Lang): string {
+  const { size, anchor, devices } = PLACEHOLDER_INFO[position];
+  const en = lang === 'en';
+  const title = en ? 'Ad space available' : 'Ruang iklan tersedia';
+  const text = en ? 'Your brand could be here.' : 'Merek Anda bisa tampil di sini.';
+  const cta = en ? 'Advertise here →' : 'Pasang iklan →';
+  return (
+    `<div class="ad ad--${position} ad--house" data-devices="${devices}">` +
+    `<a class="ad-house" href="${ADVERTISE_PATH}#${anchor}">` +
+    `<span class="ad-house__size">${size}</span><b>${title}</b><span class="ad-house__text">${text}</span>` +
+    `<span class="ad-house__cta">${cta}</span></a></div>`
+  );
+}
+
+function fillPlaceholders(res: PageAds, page: AdPage, lang: Lang): void {
+  for (const pos of PLACEHOLDER_POSITIONS[page]) {
+    if (pos === 'in_article') {
+      if (res.inArticle.length) continue;
+      // Only paragraph / repeat_every / max_count are read by planInArticleAds.
+      const slot = { position: 'in_article', paragraph: 2, repeat_every: 0, max_count: 1 } as AdSlot;
+      res.inArticle.push({ slot, html: placeholderHtml(pos, lang) });
+    } else if (pos === 'list') {
+      if (!res.list) res.list = { html: placeholderHtml(pos, lang), every: 5, max: 2 };
+    } else if (!res.slots[pos]) {
+      res.slots[pos] = placeholderHtml(pos, lang);
+    }
+  }
 }
 
 /** Article body with in-article ads placed by the revenue/density rules in planInArticleAds. */
