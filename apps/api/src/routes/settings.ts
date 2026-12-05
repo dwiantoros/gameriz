@@ -127,9 +127,11 @@ settings.put('/:key', requireRole('admin'), async (c) => {
   if (!KEYS.includes(key)) throw new HTTPException(400, { message: 'Kunci pengaturan tidak dikenal.' });
   const body = await c.req.json<Record<string, unknown>>();
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HTTPException(400, { message: 'Format pengaturan tidak valid.' });
-  const value = coerceSettings(key, body);
+  const value = JSON.stringify(coerceSettings(key, body));
+  const old = await c.env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>();
+  if (old?.value === value) return c.json({ ok: true }); // nothing changed: no rebuild
   await c.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .bind(key, JSON.stringify(value)).run();
+    .bind(key, value).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, `pengaturan ${key} diubah`));
   return c.json({ ok: true });
 });
@@ -149,8 +151,11 @@ settings.put('/menus/:location', requireRole('admin'), async (c) => {
     .map((i) => ({ label: cleanText(i?.label, 100), url: safeLinkUrl(i?.url) }))
     .filter((i) => i.label && i.url)
     .slice(0, 20);
+  const json = JSON.stringify(clean);
+  const old = await c.env.DB.prepare('SELECT items_json FROM menus WHERE location = ?').bind(location).first<{ items_json: string }>();
+  if (old?.items_json === json) return c.json({ ok: true }); // nothing changed: no rebuild
   await c.env.DB.prepare('INSERT INTO menus (location, items_json) VALUES (?, ?) ON CONFLICT(location) DO UPDATE SET items_json = excluded.items_json')
-    .bind(location, JSON.stringify(clean)).run();
+    .bind(location, json).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, `menu ${location} diubah`));
   return c.json({ ok: true });
 });

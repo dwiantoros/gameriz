@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, fmtDate } from '../lib/api';
 
 interface Redirect {
@@ -9,12 +9,6 @@ interface Redirect {
   created_at: string;
 }
 
-interface NotFound {
-  path: string;
-  hits: number;
-  last_seen: string;
-}
-
 /** "//game/x/" -> "/game/x": the public site 301s doubled slashes to this form, and the API only accepts it. */
 const cleanFrom = (p: string) => {
   const s = p.trim().replace(/\/{2,}/g, '/');
@@ -23,24 +17,15 @@ const cleanFrom = (p: string) => {
 
 export function Redirects() {
   const [items, setItems] = useState<Redirect[]>([]);
-  const [log, setLog] = useState<NotFound[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  // Inline "buat redirect" form on a 404 row.
-  const [editing, setEditing] = useState<string | null>(null);
-  const [rowTo, setRowTo] = useState('');
   const [saving, setSaving] = useState(false);
-  const rowInput = useRef<HTMLInputElement>(null);
 
   const load = () => {
     api.get<Redirect[]>('/redirects').then(setItems);
-    api.get<NotFound[]>('/not-found').then(setLog);
   };
   useEffect(load, []);
-  useEffect(() => {
-    if (editing) rowInput.current?.focus();
-  }, [editing]);
 
   async function save(fromPath: string, toPath: string): Promise<boolean> {
     const f = cleanFrom(fromPath);
@@ -52,7 +37,7 @@ export function Redirects() {
     setSaving(true);
     try {
       await api.post('/redirects', { from_path: f, to_path: t });
-      setMsg({ text: `Redirect ${f} → ${t} ditambahkan. Situs akan dibangun ulang dalam beberapa menit.` });
+      setMsg({ text: `Redirect ${f} → ${t} ditambahkan, aktif dalam ± 1 menit.` });
       load();
       return true;
     } catch (e) {
@@ -70,13 +55,6 @@ export function Redirects() {
     }
   }
 
-  async function saveRow(path: string) {
-    if (await save(path, rowTo)) {
-      setEditing(null);
-      setRowTo('');
-    }
-  }
-
   return (
     <div>
       {msg && <p className={msg.error ? 'notice error' : 'notice'}>{msg.text}</p>}
@@ -87,49 +65,8 @@ export function Redirects() {
         <button className="btn primary" onClick={add} disabled={saving}>Tambah 301</button>
       </div>
 
-      <h2>Halaman tidak ditemukan (404)</h2>
-      <p className="muted">Dicatat oleh Worker situs publik. Klik "buat redirect", isi tujuan, lalu Simpan. Path dengan garis miring dobel (//) otomatis dirapikan.</p>
-      <table className="table">
-        <thead><tr><th>Path</th><th>Hit</th><th>Terakhir</th><th /></tr></thead>
-        <tbody>
-          {log.map((l) => (
-            <tr key={l.path}>
-              <td>
-                {l.path}
-                {editing === l.path && (
-                  <div className="row" style={{ marginBottom: 0 }}>
-                    <span className="muted small">{cleanFrom(l.path)} →</span>
-                    <input
-                      ref={rowInput}
-                      placeholder="/kanal/path-baru atau https://..."
-                      value={rowTo}
-                      onChange={(e) => setRowTo(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') saveRow(l.path);
-                        if (e.key === 'Escape') setEditing(null);
-                      }}
-                    />
-                    <button className="btn small primary" onClick={() => saveRow(l.path)} disabled={saving}>Simpan</button>
-                    <button className="btn small" onClick={() => setEditing(null)}>Batal</button>
-                  </div>
-                )}
-              </td>
-              <td>{l.hits}</td>
-              <td className="muted small">{fmtDate(l.last_seen)}</td>
-              <td className="right">
-                {editing !== l.path && (
-                  <button className="btn small" onClick={() => { setEditing(l.path); setRowTo(''); setMsg(null); }}>buat redirect</button>
-                )}
-              </td>
-            </tr>
-          ))}
-          {!log.length && <tr><td colSpan={4} className="muted">Belum ada.</td></tr>}
-        </tbody>
-      </table>
-      {log.length > 0 && <button className="btn small" onClick={() => api.del('/not-found').then(load)}>Kosongkan log</button>}
-
       <h2>Redirect aktif</h2>
-      <p className="muted">Dibuat otomatis saat slug/kanal artikel terbit diubah. Ditulis ke file <code>_redirects</code> saat build.</p>
+      <p className="muted">Dibuat otomatis saat slug/kanal artikel terbit diubah, atau ditambah manual di atas. Redirect baru aktif dalam ± 1 menit; build berikutnya juga menulisnya ke file <code>_redirects</code>.</p>
       <table className="table">
         <thead><tr><th>Dari</th><th>Ke</th><th>Dibuat</th><th /></tr></thead>
         <tbody>

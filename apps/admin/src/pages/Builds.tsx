@@ -30,7 +30,7 @@ export function Builds() {
       load();
     }
   };
-  const rebuild = () => run('rebuild', () => api.post('/builds').then(() => 'Rebuild dijadwalkan. Situs diperbarui dalam ± 5 menit.'));
+  const rebuild = () => run('rebuild', () => api.post('/builds').then(() => 'Rebuild dimulai. Situs diperbarui dalam ± 2 menit.'));
   const purge = (withRebuild: boolean) =>
     run(withRebuild ? 'both' : 'purge', () =>
       api.post<{ message: string }>('/cache/purge', { rebuild: withRebuild }).then((r) => r.message),
@@ -51,8 +51,10 @@ export function Builds() {
       </div>
       {msg && <p className={msg.error ? 'error' : 'notice'}>{msg.text}</p>}
       <p className="muted">
-        Setiap perubahan konten publik memicu GitHub Actions. Workflow menunggu 2 menit untuk mengumpulkan perubahan lain, lalu build + deploy
-        (target &lt; 5 menit dari klik Terbitkan). Selama itu artikel baru dilayani oleh fallback Worker.
+        Perubahan konten publik masuk antrean (<em>queued</em>). Setiap 5 menit, semua perubahan yang mengantre dibangun sekaligus dalam
+        satu build GitHub Actions (± 1–2 menit), jadi situs diperbarui paling lambat ± 7 menit setelah klik Terbitkan. Menyimpan tanpa
+        perubahan yang tampil di situs tidak memicu build. Selama menunggu, halaman artikel baru sudah bisa dibuka lewat fallback Worker.
+        Tombol <strong>Rebuild</strong> langsung memulai build tanpa menunggu antrean.
       </p>
       <p className="muted">
         <strong>Bersihkan cache Cloudflare</strong> menghapus semua salinan halaman dan gambar yang tersimpan di server Cloudflare

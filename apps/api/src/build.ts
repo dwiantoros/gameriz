@@ -1,14 +1,35 @@
 import type { Env } from './env';
 
-// Triggers the GitHub Actions workflow that rebuilds and deploys the static site.
-// Debounce (PRD: wait ~2 minutes to batch changes) is done in the workflow itself:
-// it sleeps 120 s first and uses a concurrency group with cancel-in-progress, so a burst
-// of publishes ends in a single build.
+// Rebuilding the static site runs a GitHub Actions workflow, and every runner minute counts against the private
+// repo's Actions quota. So content changes do not start a build right away: triggerBuild() only queues a row in
+// build_jobs, and the CMS cron (every 5 minutes, see index.ts) starts ONE build for everything queued since the last
+// tick (dispatchQueuedBuilds). The 5-minute tick is the debounce; the workflow no longer sleeps on a billed runner.
+// A just-published article is still reachable right away: the public Worker renders it from D1 until the build lands.
+
+/** Queue a rebuild; the next cron tick (at most 5 minutes) starts it. */
 export async function triggerBuild(env: Env, reason: string): Promise<void> {
+  await env.DB.prepare("INSERT INTO build_jobs (reason, status) VALUES (?, 'queued')").bind(reason).run();
+}
+
+/** Start a rebuild now (the "Rebuild" buttons): also covers everything already queued. */
+export async function triggerBuildNow(env: Env, reason: string): Promise<void> {
+  await triggerBuild(env, reason);
+  await dispatchQueuedBuilds(env);
+}
+
+/** Cron: start one build for every queued change, and mark those rows with the result. */
+export async function dispatchQueuedBuilds(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare("SELECT id, reason FROM build_jobs WHERE status = 'queued' ORDER BY id").all<{ id: number; reason: string }>();
+  if (!results.length) return;
+  const lastId = results[results.length - 1].id;
+  const reason = results.map((r) => r.reason).join('; ').slice(0, 1000);
+  const { status, message } = await dispatch(env, reason);
+  await env.DB.prepare("UPDATE build_jobs SET status = ?, message = ? WHERE status = 'queued' AND id <= ?").bind(status, message, lastId).run();
+}
+
+async function dispatch(env: Env, reason: string): Promise<{ status: string; message: string }> {
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || env.GITHUB_REPO.startsWith('OWNER/')) {
-    await env.DB.prepare("INSERT INTO build_jobs (reason, status, message) VALUES (?, 'skipped', ?)")
-      .bind(reason, 'GITHUB_TOKEN / GITHUB_REPO belum diatur').run();
-    return;
+    return { status: 'skipped', message: 'GITHUB_TOKEN / GITHUB_REPO belum diatur' };
   }
   try {
     const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
@@ -21,12 +42,10 @@ export async function triggerBuild(env: Env, reason: string): Promise<void> {
       },
       body: JSON.stringify({ event_type: 'cms-publish', client_payload: { reason } }),
     });
-    const status = res.ok ? 'dispatched' : 'failed';
-    const message = res.ok ? '' : `GitHub ${res.status}: ${(await res.text()).slice(0, 300)}`;
-    await env.DB.prepare('INSERT INTO build_jobs (reason, status, message) VALUES (?, ?, ?)').bind(reason, status, message).run();
+    if (res.ok) return { status: 'dispatched', message: '' };
+    return { status: 'failed', message: `GitHub ${res.status}: ${(await res.text()).slice(0, 300)}` };
   } catch (e) {
-    await env.DB.prepare("INSERT INTO build_jobs (reason, status, message) VALUES (?, 'failed', ?)")
-      .bind(reason, String(e).slice(0, 300)).run();
+    return { status: 'failed', message: String(e).slice(0, 300) };
   }
 }
 

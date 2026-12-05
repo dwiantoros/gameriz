@@ -1,9 +1,17 @@
 name: Build & deploy
 
+# GitHub Actions minutes are a quota on this private repo, so every job here runs only when it has work to do:
+#  - pushes that change only docs (*.md) start nothing;
+#  - on a push, the admin job first checks which files changed: the CMS is deployed only when apps/api or apps/admin
+#    changed, the site is rebuilt only when apps/web changed (shared code and dependencies count for both);
+#  - CMS publishes arrive already batched: the CMS cron sends at most one dispatch per 5 minutes for all queued changes
+#    (apps/api/src/build.ts), so no runner sits waiting for more changes.
 on:
   push:
     branches: [main]
-  # Sent by the CMS API (apps/api/src/build.ts) after publish/update.
+    paths-ignore:
+      - '**.md'
+  # Sent by the CMS API (apps/api/src/build.ts) for queued content changes.
   repository_dispatch:
     types: [cms-publish]
   workflow_dispatch: {}
@@ -19,21 +27,18 @@ permissions:
 
 jobs:
   site:
-    # On code pushes, wait for the D1 migrations in the admin job: the build reads new columns.
-    # On CMS publishes the admin job is skipped, which is fine.
+    # On code pushes, wait for the D1 migrations in the admin job (the build reads new columns), and build only
+    # when the site's code changed. On CMS publishes the admin job is skipped, which is fine.
     needs: admin
-    if: ${{ !cancelled() && (needs.admin.result == 'success' || needs.admin.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.admin.result == 'success' || needs.admin.result == 'skipped') && (github.event_name != 'push' || needs.admin.outputs.web == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Debounce: a newer trigger cancels a run that is still waiting/building, so a burst of
-    # publishes ends in one build (PRD: wait ~2 minutes, target < 5 minutes to live).
+    # One deploy at a time. A build that is running finishes (cancelling it would waste the minutes already spent);
+    # triggers that arrive meanwhile wait, and only the newest waiting one runs: it reads D1 fresh, so it covers them all.
     concurrency:
       group: site-deploy
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
-      - name: Wait for more CMS changes
-        if: github.event_name == 'repository_dispatch'
-        run: sleep 120
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -58,27 +63,56 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || 'https://www.gameriz.com' }}
 
   admin:
-    # Code changes only: migrate D1 and deploy the CMS (API + admin SPA).
+    # Code changes only: migrate D1 and deploy the CMS (API + admin SPA), when the CMS code changed.
+    # It also decides, for the site job, whether the site's code changed.
     if: github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
       group: admin-deploy
       cancel-in-progress: false
+    outputs:
+      web: ${{ steps.changes.outputs.web }}
     steps:
+      - name: Which parts changed
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Manual runs, new branches and anything unclear deploy everything.
+          all() { echo "web=true" >> "$GITHUB_OUTPUT"; echo "cms=true" >> "$GITHUB_OUTPUT"; echo "Deploying everything."; exit 0; }
+          [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] || all
+          files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename') || all
+          # The compare API lists at most 300 files.
+          [ -n "$files" ] && [ "$(echo "$files" | wc -l)" -lt 300 ] || all
+          echo "$files"
+          shared='^(packages/|package(-lock)?\.json$|\.github/workflows/deploy\.yml$)'
+          if echo "$files" | grep -qE "$shared|^apps/web/"; then echo "web=true" >> "$GITHUB_OUTPUT"; else echo "web=false" >> "$GITHUB_OUTPUT"; fi
+          if echo "$files" | grep -qE "$shared|^apps/(api|admin)/"; then echo "cms=true" >> "$GITHUB_OUTPUT"; else echo "cms=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v7
+        if: steps.changes.outputs.cms == 'true'
       - uses: actions/setup-node@v7
+        if: steps.changes.outputs.cms == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.changes.outputs.cms == 'true'
       - name: Use D1 database id
+        if: steps.changes.outputs.cms == 'true'
         run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${D1_DATABASE_ID}/" apps/api/wrangler.jsonc
       - name: Apply D1 migrations
+        if: steps.changes.outputs.cms == 'true'
         run: npx wrangler d1 migrations apply gameriz --remote
         working-directory: apps/api
       - name: Build admin panel
+        if: steps.changes.outputs.cms == 'true'
         run: npm run build -w @gameriz/admin
       - name: Deploy CMS
+        if: steps.changes.outputs.cms == 'true'
         run: npx wrangler deploy
         working-directory: apps/api

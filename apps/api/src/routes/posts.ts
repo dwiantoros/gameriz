@@ -5,7 +5,7 @@ import type { AppEnv, CurrentUser, Env } from '../env';
 import { hasRole } from '../auth';
 import { cleanHtml, cleanText } from '../sanitize';
 import { triggerBuild } from '../build';
-import { addRedirect, nowIso, uniqueSlug } from '../db';
+import { addRedirect, nowIso, snapshot, uniqueSlug } from '../db';
 import { MAX_TRANSLATE_CHARS, translateArticle, type TranslateInput } from '../ai/translate';
 import { dailyCount, dailyLimit, providers } from './ai';
 
@@ -305,6 +305,26 @@ interface SaveBody {
   en?: TranslationBody;
 }
 
+/** Everything of one post that the static site shows (the columns scripts/fetch-data.mjs reads), its tags and English version. */
+const publicPost = (env: Env, id: number) =>
+  Promise.all([
+    snapshot(
+      env,
+      `SELECT title, slug, excerpt, content_html, status, author_id, category_id, topic_id, featured_media_id, featured_alt, featured_credit,
+              published_at, updated_at, meta_title, meta_description, og_media_id, canonical_url, noindex, disable_ads, sponsored, sponsor_name,
+              sources, key_points
+         FROM posts WHERE id = ?`,
+      id,
+    ),
+    snapshot(env, 'SELECT t.name, t.slug FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.post_id = ? ORDER BY t.slug', id),
+    snapshot(
+      env,
+      `SELECT enabled, title, slug, excerpt, key_points, content_html, meta_title, meta_description, featured_alt, updated_at
+         FROM post_translations WHERE post_id = ? AND lang = 'en'`,
+      id,
+    ),
+  ]).then((parts) => parts.join('|'));
+
 const intOrNull = (v: unknown) => {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -317,6 +337,7 @@ posts.put('/:id{[0-9]+}', async (c) => {
   if (!canEdit(user, old)) throw new HTTPException(403, { message: 'Tidak bisa mengedit artikel ini.' });
   const b = await c.req.json<SaveBody>();
   const isEditor = hasRole(user, 'editor');
+  const before = old.status === 'published' ? await publicPost(env, old.id) : '';
 
   // --- status rules (CMS-3, CMS-6)
   let status: PostStatus = b.status;
@@ -474,8 +495,11 @@ posts.put('/:id{[0-9]+}', async (c) => {
     }
   }
 
+  // Rebuild only when the public site changes: a published post saved with no visible change (Ctrl+S, SEO
+  // fields the site does not show, social captions) costs no build.
   if (old.status === 'published' || status === 'published') {
-    c.executionCtx.waitUntil(triggerBuild(env, `artikel #${old.id} ${status === 'published' ? 'disimpan' : 'ditarik'}`));
+    const changed = old.status !== 'published' || before !== (await publicPost(env, old.id));
+    if (changed) c.executionCtx.waitUntil(triggerBuild(env, `artikel #${old.id} ${status === 'published' ? 'disimpan' : 'ditarik'}`));
   }
   return c.json({ ok: true, status, slug, published_at: publishedAt, updated_at: updatedAt, en_slug: enResult?.slug ?? '' });
 });

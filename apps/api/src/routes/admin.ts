@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { isValidSlug, safeHttpUrl, slugify, type Role } from '@gameriz/shared';
 import type { AppEnv } from '../env';
 import { requireRole } from '../auth';
-import { purgeCache, triggerBuild } from '../build';
+import { purgeCache, triggerBuild, triggerBuildNow } from '../build';
 import { addRedirect, uniqueSlug } from '../db';
 import { cleanText } from '../sanitize';
 
@@ -138,25 +138,14 @@ admin.post('/redirects', requireRole('editor'), async (c) => {
   const from = cleanPath(b.from_path);
   const to = cleanTarget(b.to_path);
   await addRedirect(c.env, from, to);
-  // Old log rows may hold the same path with doubled slashes ("//game/x"); the site now 301s those to "/game/x".
-  await c.env.DB.prepare("DELETE FROM not_found_log WHERE path = ? OR replace(replace(path, '//', '/'), '//', '/') = ?").bind(from, from).run();
-  c.executionCtx.waitUntil(triggerBuild(c.env, 'redirect ditambah'));
+  // No rebuild: the public Worker serves redirects from D1 for any path without a static page. The next build
+  // (for any reason) also writes it into the static _redirects file.
   return c.json({ ok: true }, 201);
 });
 
 admin.delete('/redirects/:id{[0-9]+}', requireRole('editor'), async (c) => {
   await c.env.DB.prepare('DELETE FROM redirects WHERE id = ?').bind(Number(c.req.param('id'))).run();
   c.executionCtx.waitUntil(triggerBuild(c.env, 'redirect dihapus'));
-  return c.json({ ok: true });
-});
-
-admin.get('/not-found', requireRole('editor'), async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM not_found_log ORDER BY hits DESC LIMIT 200').all();
-  return c.json(results);
-});
-
-admin.delete('/not-found', requireRole('editor'), async (c) => {
-  await c.env.DB.prepare('DELETE FROM not_found_log').run();
   return c.json({ ok: true });
 });
 
@@ -210,7 +199,7 @@ admin.get('/builds', requireRole('editor'), async (c) => {
 });
 
 admin.post('/builds', requireRole('editor'), async (c) => {
-  await triggerBuild(c.env, `manual oleh ${c.get('user').name}`);
+  await triggerBuildNow(c.env, `manual oleh ${c.get('user').name}`);
   return c.json({ ok: true });
 });
 
@@ -219,7 +208,7 @@ admin.post('/cache/purge', requireRole('editor'), async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { rebuild?: boolean };
   const name = c.get('user').name;
   const result = await purgeCache(c.env, `bersihkan cache oleh ${name}`);
-  if (body.rebuild) await triggerBuild(c.env, `rebuild + bersihkan cache oleh ${name}`);
+  if (body.rebuild) await triggerBuildNow(c.env, `rebuild + bersihkan cache oleh ${name}`);
   if (!result.ok) throw new HTTPException(c.env.CLOUDFLARE_PURGE_TOKEN ? 502 : 400, { message: result.message });
   return c.json({ ok: true, message: body.rebuild ? `${result.message} Rebuild dijadwalkan.` : result.message });
 });

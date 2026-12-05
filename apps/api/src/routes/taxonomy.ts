@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { RESERVED_SLUGS, RESERVED_SLUGS_EN, isValidSlug, slugify } from '@gameriz/shared';
-import type { AppEnv } from '../env';
+import type { AppEnv, Env } from '../env';
 import { requireRole } from '../auth';
 import { triggerBuild } from '../build';
-import { addRedirect, uniqueSlug } from '../db';
+import { addRedirect, snapshot, uniqueSlug } from '../db';
 import { cleanText } from '../sanitize';
 
 const taxonomy = new Hono<AppEnv>();
@@ -59,6 +59,23 @@ async function assertSlugEnFree(env: AppEnv['Bindings'], slugEn: string, exceptI
   if (r) throw new HTTPException(409, { message: `Slug Inggris "${slugEn}" sudah dipakai kanal atau halaman lain.` });
 }
 
+// Inactive channels and subchannels are not built, and a save that changes nothing needs no rebuild either:
+// these snapshots are empty for an inactive row, so "before !== after" is true only when the public site changes.
+const publicCategory = (env: Env, id: number) => snapshot(env, 'SELECT * FROM categories WHERE id = ? AND active = 1', id);
+const publicTopic = (env: Env, id: number) =>
+  snapshot(
+    env,
+    `SELECT t.name, t.slug, t.slug_en, ${TOPIC_COLUMNS.split(', ').map((col) => `t.${col}`).join(', ')}
+       FROM topics t JOIN categories c ON c.id = t.category_id
+      WHERE t.id = ? AND t.active = 1 AND c.active = 1`,
+    id,
+  );
+/** A tag only shows on the site through the published (or due scheduled) posts that carry it. */
+const tagInUse = async (env: Env, id: number) =>
+  !!(await env.DB.prepare(
+    "SELECT 1 AS x FROM post_tags pt JOIN posts p ON p.id = pt.post_id WHERE pt.tag_id = ? AND p.status IN ('published', 'scheduled') LIMIT 1",
+  ).bind(id).first());
+
 const CATEGORY_COLUMNS = 'name, description, disclaimer, schema_type, sort_order, active, meta_title, meta_description, name_en, description_en, disclaimer_en, meta_title_en, meta_description_en';
 
 function categoryArgs(b: CategoryBody) {
@@ -83,8 +100,8 @@ taxonomy.post('/categories', requireRole('editor'), async (c) => {
   await assertSlugEnFree(c.env, slugEn, -1);
   const row = await c.env.DB.prepare(
     `INSERT INTO categories (slug, slug_en, ${CATEGORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-  ).bind(slug, slugEn, ...categoryArgs(b)).first();
-  c.executionCtx.waitUntil(triggerBuild(c.env, `kategori ${slug} dibuat`));
+  ).bind(slug, slugEn, ...categoryArgs(b)).first<{ active: number }>();
+  if (row?.active) c.executionCtx.waitUntil(triggerBuild(c.env, `kategori ${slug} dibuat`));
   return c.json(row, 201);
 });
 
@@ -93,6 +110,7 @@ taxonomy.put('/categories/:id{[0-9]+}', requireRole('editor'), async (c) => {
   const b = await c.req.json<CategoryBody>();
   const old = await c.env.DB.prepare('SELECT slug, slug_en FROM categories WHERE id = ?').bind(id).first<{ slug: string; slug_en: string }>();
   if (!old) throw new HTTPException(404, { message: 'Kategori tidak ditemukan.' });
+  const before = await publicCategory(c.env, id);
   let slug = checkCategory(b);
   if (slug !== old.slug) {
     slug = await uniqueSlug(c.env, 'categories', slug, id);
@@ -118,7 +136,7 @@ taxonomy.put('/categories/:id{[0-9]+}', requireRole('editor'), async (c) => {
     ).bind(id, id).all<{ slug: string }>();
     for (const p of results) await addRedirect(c.env, `/${old.slug}/${p.slug}`, `/${slug}/${p.slug}`);
   }
-  c.executionCtx.waitUntil(triggerBuild(c.env, `kategori ${slug} diubah`));
+  if (before !== (await publicCategory(c.env, id))) c.executionCtx.waitUntil(triggerBuild(c.env, `kategori ${slug} diubah`));
   return c.json({ ok: true, slug });
 });
 
@@ -126,11 +144,12 @@ taxonomy.delete('/categories/:id{[0-9]+}', requireRole('admin'), async (c) => {
   const id = Number(c.req.param('id'));
   const used = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM posts WHERE category_id = ?').bind(id).first<{ n: number }>();
   if (used && used.n > 0) throw new HTTPException(409, { message: `Masih ada ${used.n} artikel di kategori ini. Pindahkan dulu atau nonaktifkan.` });
+  const wasPublic = (await publicCategory(c.env, id)) !== '[]';
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM topics WHERE category_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id),
   ]);
-  c.executionCtx.waitUntil(triggerBuild(c.env, 'kategori dihapus'));
+  if (wasPublic) c.executionCtx.waitUntil(triggerBuild(c.env, 'kategori dihapus'));
   return c.json({ ok: true });
 });
 
@@ -222,11 +241,11 @@ taxonomy.post('/topics', requireRole('editor'), async (c) => {
   const { name, slug, slugEn } = await checkTopicSlugs(c.env, b, -1);
   const row = await c.env.DB.prepare(
     `INSERT INTO topics (name, slug, slug_en, ${TOPIC_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-  ).bind(name, slug, slugEn, ...topicArgs(b)).first();
+  ).bind(name, slug, slugEn, ...topicArgs(b)).first<{ id: number }>();
   // A hub deleted earlier left a 301 at this address: drop it, or it would shadow the new hub.
   await c.env.DB.prepare('DELETE FROM redirects WHERE from_path IN (?, ?)')
     .bind(`/${cat.slug}/${slug}`, `/en/${cat.slug_en || cat.slug}/${slugEn || slug}`).run();
-  c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${slug} dibuat`));
+  if (row && (await publicTopic(c.env, row.id)) !== '[]') c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${slug} dibuat`));
   return c.json(row, 201);
 });
 
@@ -236,6 +255,7 @@ taxonomy.put('/topics/:id{[0-9]+}', requireRole('editor'), async (c) => {
   const old = await c.env.DB.prepare('SELECT slug, slug_en, category_id FROM topics WHERE id = ?').bind(id)
     .first<{ slug: string; slug_en: string; category_id: number }>();
   if (!old) throw new HTTPException(404, { message: 'Subkanal tidak ditemukan.' });
+  const before = await publicTopic(c.env, id);
   const [oldCat, newCat] = await Promise.all([topicCategory(c.env, old.category_id), topicCategory(c.env, b.category_id)]);
   if (Number(b.category_id) !== old.category_id) {
     const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM posts WHERE topic_id = ?').bind(id).first<{ n: number }>();
@@ -250,7 +270,7 @@ taxonomy.put('/topics/:id{[0-9]+}', requireRole('editor'), async (c) => {
   await addRedirect(
     c.env, `/en/${oldCat.slug_en || oldCat.slug}/${old.slug_en || old.slug}`, `/en/${newCat.slug_en || newCat.slug}/${slugEn || slug}`,
   );
-  c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${slug} diubah`));
+  if (before !== (await publicTopic(c.env, id))) c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${slug} diubah`));
   return c.json({ ok: true, slug });
 });
 
@@ -259,13 +279,14 @@ taxonomy.delete('/topics/:id{[0-9]+}', requireRole('admin'), async (c) => {
   const t = await c.env.DB.prepare('SELECT t.slug, c.slug AS cat FROM topics t JOIN categories c ON c.id = t.category_id WHERE t.id = ?')
     .bind(id).first<{ slug: string; cat: string }>();
   if (!t) throw new HTTPException(404, { message: 'Subkanal tidak ditemukan.' });
+  const wasPublic = (await publicTopic(c.env, id)) !== '[]';
   // Articles stay where they are (their URLs never contained the subchannel); the hub sends readers to the channel.
   await c.env.DB.batch([
     c.env.DB.prepare('UPDATE posts SET topic_id = NULL WHERE topic_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM topics WHERE id = ?').bind(id),
   ]);
   await addRedirect(c.env, `/${t.cat}/${t.slug}`, `/${t.cat}`);
-  c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${t.slug} dihapus`));
+  if (wasPublic) c.executionCtx.waitUntil(triggerBuild(c.env, `subkanal ${t.slug} dihapus`));
   return c.json({ ok: true });
 });
 
@@ -284,7 +305,7 @@ taxonomy.get('/tags', async (c) => {
 taxonomy.put('/tags/:id{[0-9]+}', requireRole('editor'), async (c) => {
   const id = Number(c.req.param('id'));
   const b = await c.req.json<{ name: string; slug: string }>();
-  const old = await c.env.DB.prepare('SELECT slug FROM tags WHERE id = ?').bind(id).first<{ slug: string }>();
+  const old = await c.env.DB.prepare('SELECT name, slug FROM tags WHERE id = ?').bind(id).first<{ name: string; slug: string }>();
   if (!old) throw new HTTPException(404, { message: 'Tag tidak ditemukan.' });
   let slug = slugify(b.slug || b.name);
   if (!isValidSlug(slug)) throw new HTTPException(400, { message: 'Slug tidak valid.' });
@@ -293,13 +314,15 @@ taxonomy.put('/tags/:id{[0-9]+}', requireRole('editor'), async (c) => {
   if (!name) throw new HTTPException(400, { message: 'Nama tag wajib diisi.' });
   await c.env.DB.prepare('UPDATE tags SET name = ?, slug = ? WHERE id = ?').bind(name, slug, id).run();
   if (slug !== old.slug) await addRedirect(c.env, `/tag/${old.slug}`, `/tag/${slug}`);
-  c.executionCtx.waitUntil(triggerBuild(c.env, `tag ${slug} diubah`));
+  if ((name !== old.name || slug !== old.slug) && (await tagInUse(c.env, id))) c.executionCtx.waitUntil(triggerBuild(c.env, `tag ${slug} diubah`));
   return c.json({ ok: true });
 });
 
 taxonomy.delete('/tags/:id{[0-9]+}', requireRole('editor'), async (c) => {
-  await c.env.DB.prepare('DELETE FROM tags WHERE id = ?').bind(Number(c.req.param('id'))).run();
-  c.executionCtx.waitUntil(triggerBuild(c.env, 'tag dihapus'));
+  const id = Number(c.req.param('id'));
+  const inUse = await tagInUse(c.env, id);
+  await c.env.DB.prepare('DELETE FROM tags WHERE id = ?').bind(id).run();
+  if (inUse) c.executionCtx.waitUntil(triggerBuild(c.env, 'tag dihapus'));
   return c.json({ ok: true });
 });
 

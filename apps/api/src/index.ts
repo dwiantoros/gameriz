@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { todayWib } from '@gameriz/shared';
 import type { AppEnv, Env } from './env';
 import { isLocalDev, requireRole, requireUser } from './auth';
-import { triggerBuild } from './build';
+import { dispatchQueuedBuilds, triggerBuild } from './build';
 import { nowIso } from './db';
 import posts from './routes/posts';
 import media from './routes/media';
@@ -78,7 +78,7 @@ app.use('/pages/*', requireRole('admin'));
 app.use('/pages', requireRole('admin'));
 app.route('/pages', pages);
 app.route('/settings', settings);
-app.route('/', admin); // /users, /redirects, /not-found, /builds
+app.route('/', admin); // /users, /redirects, /builds
 app.route('/ai', ai);
 app.route('/dashboard', dashboard);
 
@@ -128,7 +128,13 @@ async function rebuildForAdSchedule(env: Env): Promise<void> {
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(publishScheduled(env));
-    ctx.waitUntil(rebuildForAdSchedule(env).catch((e) => console.error('ad schedule', e)));
+    // In order: the first two may queue a build, then one build starts for everything queued since the last tick.
+    ctx.waitUntil(
+      (async () => {
+        await publishScheduled(env).catch((e) => console.error('scheduled posts', e));
+        await rebuildForAdSchedule(env).catch((e) => console.error('ad schedule', e));
+        await dispatchQueuedBuilds(env);
+      })(),
+    );
   },
 } satisfies ExportedHandler<Env>;

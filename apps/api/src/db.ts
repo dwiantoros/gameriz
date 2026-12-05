@@ -31,6 +31,15 @@ export async function addRedirect(env: Env, from: string, to: string): Promise<v
   ]);
 }
 
+/**
+ * What a query returns, as one comparable string. Taken before and after a save, it tells whether anything the
+ * static site shows changed, so a save that changes nothing public does not cost a rebuild (GitHub Actions minutes).
+ */
+export async function snapshot(env: Env, sql: string, ...params: unknown[]): Promise<string> {
+  const { results } = await env.DB.prepare(sql).bind(...params).all();
+  return JSON.stringify(results);
+}
+
 export function parseJson<T>(s: string | null | undefined, fallback: T): T {
   if (!s) return fallback;
   try {

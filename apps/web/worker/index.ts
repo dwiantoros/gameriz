@@ -3,7 +3,7 @@
 //  1. Fallback: a just-published article whose static page is not built yet is rendered from D1
 //     (Indonesian /{kanal}/{slug} and English /en/{section}/{slug}).
 //  2. Redirects added after the last build (and beyond the static _redirects limit) are served from D1.
-//  3. Real 404s are logged to D1 (CMS-10) and answered with the static 404 page (/en/404 for English URLs).
+//  3. Real 404s are answered with the static 404 page (/en/404 for English URLs).
 //  4. POST /api/game-email: the email a player gives after 5 minutes on /game-online is stored in D1 (game_emails).
 //  5. POST /api/ad-event: views and clicks of the sponsor ads on /game-online, counted per day in D1 (ad_events).
 //  Paths with repeated slashes ("//game/x") are first 301-redirected to their single-slash form.
@@ -203,20 +203,7 @@ ${p.cat_disclaimer ? `<p class="disclaimer">${e(p.cat_disclaimer)}</p>` : ''}
   });
 }
 
-/** Only log paths that look like real URLs; bot probes (.php, wp-admin, .env) would waste D1 writes. */
-function worthLogging(path: string): boolean {
-  return path.length <= 200 && /^\/[a-z0-9\-/]*$/i.test(path) && !/(wp-|xmlrpc|admin|\.env|cgi-bin)/i.test(path);
-}
-
-async function notFound(req: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
-  if (worthLogging(path)) {
-    ctx.waitUntil(
-      env.DB.prepare(
-        `INSERT INTO not_found_log (path, hits, last_seen) VALUES (?, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-         ON CONFLICT(path) DO UPDATE SET hits = hits + 1, last_seen = excluded.last_seen`,
-      ).bind(path).run().catch(() => {}),
-    );
-  }
+async function notFound(req: Request, env: Env, path: string): Promise<Response> {
   const page = await env.ASSETS.fetch(new Request(new URL(path.startsWith('/en/') ? '/en/404' : '/404', req.url)));
   return new Response(page.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' } });
 }
@@ -351,7 +338,7 @@ export default {
     const target = r ? redirectTarget(r.to_path, url) : null;
     if (r && target) return secure(Response.redirect(target, r.status_code === 302 ? 302 : 301));
 
-    const res = secure(await notFound(req, env, ctx, path));
+    const res = secure(await notFound(req, env, path));
     ctx.waitUntil(cache.put(cacheKey, res.clone()));
     return res;
   },

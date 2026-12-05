@@ -4,7 +4,7 @@ import { RESERVED_SLUGS, RESERVED_SLUGS_EN, isValidSlug, slugify } from '@gameri
 import type { AppEnv, Env } from '../env';
 import { cleanHtml, cleanText } from '../sanitize';
 import { triggerBuild } from '../build';
-import { addRedirect, nowIso, uniqueSlug } from '../db';
+import { addRedirect, nowIso, snapshot, uniqueSlug } from '../db';
 
 // CMS-7: static pages (Tentang, Redaksi, Kontak, Kebijakan Privasi, Disclaimer, Pedoman Media Siber, ...).
 // Mounted behind requireRole('admin').
@@ -73,6 +73,16 @@ async function englishArgs(env: Env, b: PageBody, exceptId: number) {
   return [title, slug, JSON.stringify(b.content_json_en ?? {}), html, cleanText(b.meta_description_en, 300), published ? 1 : 0];
 }
 
+/** What the static site shows of a page; empty when it is in neither edition (unpublished pages are not built). */
+const publicPage = (env: Env, id: number) =>
+  snapshot(
+    env,
+    `SELECT title, slug, content_html, meta_description, published, in_footer, sort_order, title_en, slug_en, content_html_en,
+            meta_description_en, published_en
+       FROM pages WHERE id = ? AND (published = 1 OR published_en = 1)`,
+    id,
+  );
+
 function pageArgs(b: PageBody) {
   return [
     JSON.stringify(b.content_json ?? {}), cleanHtml(b.content_html ?? ''), cleanText(b.meta_description, 300),
@@ -88,7 +98,7 @@ pages.post('/', async (c) => {
   const row = await c.env.DB.prepare(
     'INSERT INTO pages (title, slug, content_json, content_html, meta_description, published, in_footer, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
   ).bind(cleanText(b.title, 200), slug, ...pageArgs(b)).first<{ id: number }>();
-  c.executionCtx.waitUntil(triggerBuild(c.env, `halaman ${slug} dibuat`));
+  if (b.published !== false) c.executionCtx.waitUntil(triggerBuild(c.env, `halaman ${slug} dibuat`));
   return c.json({ id: row!.id }, 201);
 });
 
@@ -103,6 +113,7 @@ pages.put('/:id{[0-9]+}', async (c) => {
     slug = await uniqueSlug(c.env, 'pages', slug, id);
     await assertNoCategoryClash(c.env, slug);
   }
+  const before = await publicPage(c.env, id);
   const en = await englishArgs(c.env, b, id);
   await c.env.DB.prepare(
     `UPDATE pages SET title=?, slug=?, content_json=?, content_html=?, meta_description=?, published=?, in_footer=?, sort_order=?,
@@ -110,13 +121,16 @@ pages.put('/:id{[0-9]+}', async (c) => {
   ).bind(cleanText(b.title, 200), slug, ...pageArgs(b), ...en, nowIso(), id).run();
   if (slug !== old.slug) await addRedirect(c.env, `/${old.slug}`, `/${slug}`);
   if (old.published_en && old.slug_en && en[1] && en[1] !== old.slug_en) await addRedirect(c.env, `/en/${old.slug_en}`, `/en/${en[1]}`);
-  c.executionCtx.waitUntil(triggerBuild(c.env, `halaman ${slug} diubah`));
+  // A draft page that stays a draft, or a save with no visible change, needs no rebuild.
+  if (before !== (await publicPage(c.env, id))) c.executionCtx.waitUntil(triggerBuild(c.env, `halaman ${slug} diubah`));
   return c.json({ ok: true, slug });
 });
 
 pages.delete('/:id{[0-9]+}', async (c) => {
-  await c.env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(Number(c.req.param('id'))).run();
-  c.executionCtx.waitUntil(triggerBuild(c.env, 'halaman dihapus'));
+  const id = Number(c.req.param('id'));
+  const wasPublic = (await publicPage(c.env, id)) !== '[]';
+  await c.env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
+  if (wasPublic) c.executionCtx.waitUntil(triggerBuild(c.env, 'halaman dihapus'));
   return c.json({ ok: true });
 });
 
