@@ -24,6 +24,7 @@ const Users = named(() => import('./pages/Users'), 'Users');
 const Redirects = named(() => import('./pages/Redirects'), 'Redirects');
 const Builds = named(() => import('./pages/Builds'), 'Builds');
 const GameEmails = named(() => import('./pages/GameEmails'), 'GameEmails');
+const Guide = named(() => import('./pages/Guide'), 'Guide');
 
 interface AppCtx {
   me: Me;
@@ -48,7 +49,12 @@ interface NavItem {
 }
 
 const NAV: { title?: string; items: NavItem[] }[] = [
-  { items: [{ path: 'dashboard', label: 'Dasbor', icon: 'home', min: 'writer' }] },
+  {
+    items: [
+      { path: 'dashboard', label: 'Dasbor', icon: 'home', min: 'writer' },
+      { path: 'guide', label: 'Panduan', icon: 'help', min: 'writer' },
+    ],
+  },
   {
     title: 'Konten',
     items: [
@@ -152,6 +158,7 @@ function Shell() {
     case 'ads': view = <Ads />; break;
     case 'game-emails': view = <GameEmails />; break;
     case 'settings': view = <Settings />; break;
+    case 'guide': view = <Guide />; break;
     case 'users': view = <Users />; break;
     default: view = <div className="empty-state"><h2>Halaman tidak ditemukan</h2><a href="#/dashboard">Kembali ke dasbor</a></div>;
   }

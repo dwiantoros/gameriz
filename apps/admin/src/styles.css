@@ -347,3 +347,13 @@ label.btn { margin: 0; }
 .badge--ok { background: #dcfce7; color: #166534; }
 .badge--warn { background: #fef3c7; color: #92400e; }
 .badge--off { background: #f1f5f9; color: #475569; }
+
+/* Panduan (pages/Guide.tsx) */
+.guide { max-width: 920px; }
+.guide h2 { scroll-margin-top: 70px; }
+.guide .box ul, .guide .box ol { margin: 0.4rem 0; padding-left: 1.3rem; }
+.guide .box li { margin: 0.35rem 0; line-height: 1.55; }
+.guide .box p { line-height: 1.6; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.guide-toc a { font-size: 0.9rem; }
+.guide-steps li::marker { font-weight: 700; }
