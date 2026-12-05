@@ -93,7 +93,7 @@ const jsonLd = [
     <script is:inline>if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.getElementById('ik').classList.add('ik--anim')</script>
     <Breadcrumb items={crumbs} />
 
-    <header class="ik-hero" id="ik-hero">
+    <header class="ik-hero" id="ik-hero" data-zone>
       <div class="ik-hero__grid" aria-hidden="true"></div>
       <div class="ik-hero__copy">
         <p class="ik-hero__kicker"><span>Media kit</span> Untuk pengiklan &amp; merek</p>
@@ -139,7 +139,7 @@ const jsonLd = [
       </div>
     </header>
 
-    <div class="ik-ticker" aria-hidden="true">
+    <div class="ik-ticker" aria-hidden="true" data-zone>
       <div class="ik-ticker__track">
         {[0, 1].map(() => <span class="ik-ticker__set">{TICKER.map((t) => <span>{t}</span>)}</span>)}
       </div>
@@ -180,7 +180,7 @@ const jsonLd = [
           </p>
           <div class="ik-cards">
             {PLACEMENTS.filter((p) => p.group === g.id).map((p, i) => (
-              <article class="ik-card" id={p.id} data-reveal style={`--d:${(i % 3) * 90}ms`}>
+              <article class="ik-card" id={p.id} data-zone data-reveal style={`--d:${(i % 3) * 90}ms`}>
                 <AdMock kind={p.mock} size={p.sizes[0].split(' ')[0]} />
                 <div class="ik-card__body">
                   <div class="ik-card__head">
@@ -277,7 +277,7 @@ const jsonLd = [
       ))}
     </section>
 
-    <section class="ik-end" id="ik-end" aria-labelledby="mulai-h" data-reveal>
+    <section class="ik-end" id="ik-end" aria-labelledby="mulai-h" data-zone data-reveal>
       <h2 id="mulai-h">Siap mulai kampanye?</h2>
       <p>Ceritakan produk dan target Anda. Kami bantu pilih posisi yang paling pas dengan anggaran.</p>
       <div class="ik-cta">
@@ -323,6 +323,11 @@ const jsonLd = [
         });
         cio.observe(el);
       });
+      // Pause CSS loops of zones that are off screen, so the page costs nothing while it is being read.
+      var zio = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { e.target.classList.toggle('is-off', !e.isIntersecting); });
+      });
+      root.querySelectorAll('[data-zone]').forEach(function (el) { el.classList.add('is-off'); zio.observe(el); });
       // Floating contact button: shown once the hero is gone, hidden again at the closing call to action.
       var fab = document.getElementById('ik-fab'), hero = document.getElementById('ik-hero'), end = document.getElementById('ik-end');
       if (fab && hero && end) {
