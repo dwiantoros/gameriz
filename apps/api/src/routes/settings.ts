@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { DEFAULT_SETTINGS, EMPTY_CREATIVE, safeHttpUrl, safeLinkUrl, type AllSettings, type DirectCreative, type MenuItem } from '@gameriz/shared';
+import { DEFAULT_SETTINGS, EMPTY_CREATIVE, safeHttpUrl, safeLinkUrl, type AllSettings, type DirectCreative, type FooterColumn, FOOTER_MAX_COLUMNS, MENU_MAX_ITEMS, type MenuItem } from '@gameriz/shared';
 import type { AppEnv, Env } from '../env';
 import { requireRole } from '../auth';
 import { triggerBuild } from '../build';
@@ -143,14 +143,26 @@ settings.get('/menus', async (c) => {
   return c.json(Object.fromEntries(results.map((r) => [r.location, parseJson<MenuItem[]>(r.items_json, [])])));
 });
 
-settings.put('/menus/:location', requireRole('admin'), async (c) => {
-  const location = c.req.param('location');
-  if (!['header', 'footer'].includes(location)) throw new HTTPException(400, { message: 'Lokasi menu tidak dikenal.' });
-  const items = await c.req.json<MenuItem[]>();
-  const clean = (Array.isArray(items) ? items : [])
+const cleanItems = (items: unknown): MenuItem[] =>
+  (Array.isArray(items) ? (items as Partial<MenuItem>[]) : [])
     .map((i) => ({ label: cleanText(i?.label, 100), url: safeLinkUrl(i?.url) }))
     .filter((i) => i.label && i.url)
-    .slice(0, 20);
+    .slice(0, MENU_MAX_ITEMS);
+
+// header / footer: MenuItem[]. footer_columns: FooterColumn[] ([] = automatic footer).
+settings.put('/menus/:location', requireRole('admin'), async (c) => {
+  const location = c.req.param('location');
+  if (!['header', 'footer', 'footer_columns'].includes(location)) throw new HTTPException(400, { message: 'Lokasi menu tidak dikenal.' });
+  const body = await c.req.json<unknown>();
+  const clean: MenuItem[] | FooterColumn[] = location === 'footer_columns'
+    ? (Array.isArray(body) ? (body as Partial<FooterColumn>[]) : [])
+        .map((col): FooterColumn => {
+          const source = col?.source === 'channels' ? 'channels' : 'links';
+          return { title: cleanText(col?.title, 60), source, items: source === 'links' ? cleanItems(col?.items) : [] };
+        })
+        .filter((col) => col.title)
+        .slice(0, FOOTER_MAX_COLUMNS)
+    : cleanItems(body);
   const json = JSON.stringify(clean);
   const old = await c.env.DB.prepare('SELECT items_json FROM menus WHERE location = ?').bind(location).first<{ items_json: string }>();
   if (old?.items_json === json) return c.json({ ok: true }); // nothing changed: no rebuild

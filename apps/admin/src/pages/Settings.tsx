@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { AllSettings, MenuItem } from '@gameriz/shared';
+import type { AllSettings } from '@gameriz/shared';
 import { api } from '../lib/api';
 import { useApp } from '../App';
 
 // CMS-8: site settings, menus, featured content, social links, /link page, SEO & analytics.
 
-const CALC_MENU_ITEM = { label: 'Kalkulator', url: '/kalkulator' };
 const toLines = (items: { label: string; url: string }[]) => items.map((i) => `${i.label} | ${i.url}`).join('\n');
 const fromLines = (s: string) =>
   s.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter(([a, b]) => a && b).map(([label, url]) => ({ label, url }));
@@ -13,9 +12,8 @@ const toIds = (ids: number[]) => ids.join(', ');
 const fromIds = (s: string) => s.split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0);
 
 export function Settings() {
-  const { reloadSettings, categories } = useApp();
+  const { reloadSettings } = useApp();
   const [s, setS] = useState<AllSettings | null>(null);
-  const [menus, setMenus] = useState<{ header: string; footer: string }>({ header: '', footer: '' });
   const [linkItems, setLinkItems] = useState('');
   const [home, setHome] = useState({ hero: '', picks: '', popular: '', featured: '' });
   const [msg, setMsg] = useState('');
@@ -31,7 +29,6 @@ export function Settings() {
         featured: toIds(r.home.featured_category_ids),
       });
     });
-    api.get<Record<string, MenuItem[]>>('/settings/menus').then((m) => setMenus({ header: toLines(m.header ?? []), footer: toLines(m.footer ?? []) }));
   }, []);
 
   if (!s) return <p>Memuat…</p>;
@@ -45,22 +42,6 @@ export function Settings() {
       setMsg((e as Error).message);
     }
   }
-
-  async function saveMenu(loc: 'header' | 'footer') {
-    try {
-      await api.put(`/settings/menus/${loc}`, fromLines(menus[loc]));
-      setMsg(`Menu ${loc} tersimpan. Situs akan diperbarui dalam beberapa menit.`);
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-  }
-
-  // What the site shows while the header menu is empty: active channels in order, then Kalkulator.
-  const defaultHeader = toLines([
-    ...categories.filter((c) => c.active).sort((a, b) => a.sort_order - b.sort_order).map((c) => ({ label: c.name, url: `/${c.slug}` })),
-    CALC_MENU_ITEM,
-  ]);
-  const hasCalc = fromLines(menus.header).some((m) => m.url === CALC_MENU_ITEM.url);
 
   const upd = <K extends keyof AllSettings>(key: K, patch: Partial<AllSettings[K]>) => setS({ ...s, [key]: { ...s[key], ...patch } });
 
@@ -82,23 +63,9 @@ export function Settings() {
       </section>
 
       <section className="box form">
-        <h3>Menu</h3>
-        <p className="muted small">
-          Satu per baris: <code>Label | /url</code>, urutan baris = urutan di header. Menu header kosong = kanal aktif + Kalkulator.
-          Halaman kalkulator ada di <code>/kalkulator</code>.
-        </p>
-        <label>Header<textarea rows={7} value={menus.header} placeholder={defaultHeader} onChange={(e) => setMenus({ ...menus, header: e.target.value })} /></label>
-        <div className="row">
-          <button className="btn" onClick={() => saveMenu('header')}>Simpan menu header</button>
-          {!menus.header.trim() && (
-            <button className="btn small" onClick={() => setMenus({ ...menus, header: defaultHeader })}>Isi dengan menu bawaan untuk diedit</button>
-          )}
-          {menus.header.trim() !== '' && !hasCalc && (
-            <button className="btn small" onClick={() => setMenus({ ...menus, header: `${menus.header.trimEnd()}\n${toLines([CALC_MENU_ITEM])}` })}>+ Tambah Kalkulator</button>
-          )}
-        </div>
-        <label>Footer<textarea rows={5} value={menus.footer} onChange={(e) => setMenus({ ...menus, footer: e.target.value })} /></label>
-        <button className="btn" onClick={() => saveMenu('footer')}>Simpan menu footer</button>
+        <h3>Menu header &amp; footer</h3>
+        <p className="muted small">Menu situs sekarang diatur lewat editor visual: seret untuk mengurutkan, tambah kanal atau halaman dengan sekali klik, dan lihat pratinjaunya langsung.</p>
+        <a className="btn" href="#/menu">Buka Menu situs →</a>
       </section>
 
       <section className="box form">

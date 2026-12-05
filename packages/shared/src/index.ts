@@ -255,6 +255,19 @@ export interface MenuItem {
   url: string;
 }
 
+/**
+ * One footer column set in CMS → Menu situs (stored in menus, location 'footer_columns').
+ * 'channels' lists the active channels automatically; 'links' lists its own items.
+ * No columns stored = the automatic footer (Kanal + site pages marked "Tampil di footer").
+ */
+export interface FooterColumn {
+  title: string;
+  source: 'channels' | 'links';
+  items: MenuItem[];
+}
+export const FOOTER_MAX_COLUMNS = 4;
+export const MENU_MAX_ITEMS = 20;
+
 /** Materi iklan langsung untuk satu slot manual. */
 export interface DirectCreative {
   /** Gambar desktop (https://). Untuk 'list' (native) = gambar kartu 16:9. */

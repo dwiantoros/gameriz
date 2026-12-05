@@ -19,6 +19,7 @@ const Taxonomies = named(() => import('./pages/Taxonomies'), 'Taxonomies');
 const PagesList = named(() => import('./pages/Pages'), 'PagesList');
 const PageEdit = named(() => import('./pages/Pages'), 'PageEdit');
 const Settings = named(() => import('./pages/Settings'), 'Settings');
+const Menus = named(() => import('./pages/Menus'), 'Menus');
 const Ads = named(() => import('./pages/Ads'), 'Ads');
 const Users = named(() => import('./pages/Users'), 'Users');
 const Redirects = named(() => import('./pages/Redirects'), 'Redirects');
@@ -68,6 +69,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Situs & iklan',
     items: [
+      { path: 'menu', label: 'Menu situs', icon: 'menu', min: 'admin' },
       { path: 'ads', label: 'Iklan', icon: 'ad', min: 'admin' },
       { path: 'game-emails', label: 'Email pemain', icon: 'mail', min: 'admin' },
       { path: 'settings', label: 'Pengaturan', icon: 'settings', min: 'admin' },
@@ -158,6 +160,7 @@ function Shell() {
     case 'ads': view = <Ads />; break;
     case 'game-emails': view = <GameEmails />; break;
     case 'settings': view = <Settings />; break;
+    case 'menu': view = <Menus />; break;
     case 'guide': view = <Guide />; break;
     case 'users': view = <Users />; break;
     default: view = <div className="empty-state"><h2>Halaman tidak ditemukan</h2><a href="#/dashboard">Kembali ke dasbor</a></div>;

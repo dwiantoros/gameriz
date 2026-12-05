@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_SETTINGS, LANG_PREFIX, adUnitHtml, countWords, insertAfterParagraph, langOfPath, mediaSrcset, mediaUrl, planInArticleAds,
   renderArticleBody, safeHttpUrl, EMPTY_CREATIVE, directAdHtml, todayWib, safeLinkUrl, slotApplies, topLevelParagraphEnds,
-  type AdPage, type AdPosition, type AdSlot, type AllSettings, type Lang, type MenuItem,
+  type AdPage, type AdPosition, type AdSlot, type AllSettings, type FooterColumn, type Lang, type MenuItem,
 } from '@gameriz/shared';
 import { DICT, type Dict } from './i18n';
 import { ADVERTISE_PATH } from './advertise';
@@ -156,7 +156,8 @@ export interface SiteData {
   authors: Author[];
   posts: Post[];
   pages: StaticPage[];
-  menus: { header: MenuItem[]; footer: MenuItem[] };
+  /** footerColumns: set in CMS → Menu situs; [] = the automatic footer. */
+  menus: { header: MenuItem[]; footer: MenuItem[]; footerColumns: FooterColumn[] };
   adSlots: AdSlot[];
   redirects: { from_path: string; to_path: string; status_code: number }[];
 }
@@ -365,8 +366,13 @@ function load(): Record<Lang, SiteData> {
     inFooter: !!p.in_footer, updatedAt: p.updated_at, url: `/en/${p.slug_en}`, alternate: `/${p.slug}`,
   }));
 
-  const menuRows = new Map((raw.menus as Raw[]).map((m) => [m.location, json<MenuItem[]>(m.items_json, [])]));
-  const menu = (loc: string) => (menuRows.get(loc) ?? []).map((m) => ({ label: m.label, url: safeLinkUrl(m.url) })).filter((m) => m.url);
+  const menuRows = new Map((raw.menus as Raw[]).map((m) => [m.location, json<unknown>(m.items_json, [])]));
+  const links = (v: unknown): MenuItem[] =>
+    (Array.isArray(v) ? v : []).map((m: Raw) => ({ label: String(m?.label ?? ''), url: safeLinkUrl(m?.url) })).filter((m) => m.label && m.url);
+  const menu = (loc: string) => links(menuRows.get(loc));
+  const footerColumns: FooterColumn[] = (Array.isArray(menuRows.get('footer_columns')) ? (menuRows.get('footer_columns') as Raw[]) : [])
+    .map((col) => ({ title: String(col?.title ?? ''), source: col?.source === 'channels' ? 'channels' as const : 'links' as const, items: links(col?.items) }))
+    .filter((col) => col.title);
   const adSlots: AdSlot[] = (raw.ad_slots as Raw[]).map((s) => ({
     ...s,
     kind: s.kind ?? 'display',
@@ -390,12 +396,12 @@ function load(): Record<Lang, SiteData> {
     id: {
       ...common, lang: 'id', prefix: '', t: DICT.id, paths: PATHS.id, settings, categories: cats.id, topics: topics.id,
       tags: tagsAll.filter((t) => usedTagIds.has(t.id)), authors: authors.id, posts: postsId, pages: pagesId,
-      menus: { header: menu('header'), footer: menu('footer') },
+      menus: { header: menu('header'), footer: menu('footer'), footerColumns },
     },
     en: {
       // Custom menus link to Indonesian pages, so the English edition uses its own sections instead.
       ...common, lang: 'en', prefix: '/en', t: DICT.en, paths: PATHS.en, settings: enSettings, categories: cats.en, topics: topics.en,
-      tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: [], footer: [] },
+      tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: [], footer: [], footerColumns: [] },
     },
   };
 }

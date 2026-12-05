@@ -113,6 +113,7 @@ export function PageEdit({ id }: { id: number }) {
       <div className="row">
         <label className="check"><input type="checkbox" checked={!!page.published} onChange={(e) => setPage({ ...page, published: e.target.checked ? 1 : 0 })} /> Terbit</label>
         <label className="check"><input type="checkbox" checked={!!page.in_footer} onChange={(e) => setPage({ ...page, in_footer: e.target.checked ? 1 : 0 })} /> Tampil di footer</label>
+        <p className="muted small" style={{ margin: '0 0 8px' }}>Berlaku saat footer di <a href="#/menu">Menu situs</a> masih mode otomatis. Jika footer sudah disesuaikan, tambahkan halaman ini langsung di sana.</p>
         <label>Urutan <input type="number" style={{ width: 70 }} value={page.sort_order} onChange={(e) => setPage({ ...page, sort_order: Number(e.target.value) })} /></label>
       </div>
       <div className="row">
