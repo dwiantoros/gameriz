@@ -44,7 +44,7 @@
 /* ---------- stats */
 .ik .ik-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
 .ik-stat { margin: 0; padding: 16px 16px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); border-left: 5px solid var(--volt); }
-.ik-stat b { display: block; font-family: var(--display); font-size: 2.1rem; line-height: 1; color: var(--ink); }
+.ik-stat b { display: block; font-family: var(--display); font-size: 2.1rem; line-height: 1; color: var(--text); }
 .ik-stat span { display: block; margin-top: 6px; color: var(--muted); font-size: 0.88rem; }
 
 /* ---------- why */
@@ -84,7 +84,7 @@
 .ik-table tbody th a:hover { text-decoration: underline; }
 .ik-price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ik-rules { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 16px 0 0; }
-.ik-rules div { padding: 14px 16px; border-left: 4px solid var(--ink); background: var(--surface); border-radius: 0 var(--r) var(--r) 0; }
+.ik-rules div { padding: 14px 16px; border-left: 4px solid var(--text); background: var(--surface); border-radius: 0 var(--r) var(--r) 0; }
 .ik-rules dt { font-weight: 700; margin-bottom: 4px; }
 .ik-rules dd { margin: 0; color: var(--muted); font-size: 0.93rem; line-height: 1.55; }
 
@@ -185,3 +185,8 @@
 .am__ad--logo { padding: 6px 12px; font-size: 0.72rem; }
 .am__ad--logo b { display: block; font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { .am__ad { animation: none; } .ik-btn { transition: none; } }
+
+/* dark theme: the mock ad layouts follow the page */
+:root[data-theme='dark'] .am:not(.am--dark) { --amb: #1b1f27; --amg: #2c313c; --amg2: #3a404d; }
+:root[data-theme='dark'] .am:not(.am--dark) .am__row { background: var(--surface); }
+:root[data-theme='dark'] .am:not(.am--dark) .am__row--ad { background: color-mix(in srgb, var(--volt) 12%, var(--surface)); }

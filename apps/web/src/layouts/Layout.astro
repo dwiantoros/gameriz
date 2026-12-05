@@ -91,6 +91,8 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
     <meta name="robots" content={p.noindex || isPreviewHost(siteUrl) ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
     {s.seo.google_site_verification && <meta name="google-site-verification" content={s.seo.google_site_verification} />}
     <meta name="theme-color" content="#ffffff" />
+    {/* Before the stylesheet, so a dark page never flashes white: the saved choice, else the system setting. */}
+    <script is:inline>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(t==='dark')document.querySelector('meta[name=theme-color]').content='#161920'})();</script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
@@ -156,6 +158,10 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
           ))}
         </nav>
         <a href={switchHref} class="masthead__lang" hreflang={other} lang={other} title={t.switchToLabel}>{other.toUpperCase()}</a>
+        <button type="button" class="masthead__theme" id="theme-toggle" aria-label={t.theme} aria-pressed="false" title={t.theme}>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 2.8l2.1 2.1-1.4 1.4-2.1-2.1zm14.9 14.9 2.1 2.1-1.4 1.4-2.1-2.1zM2.8 19.8l2.1-2.1 1.4 1.4-2.1 2.1zM17.7 4.9l2.1-2.1 1.4 1.4-2.1 2.1z" /></svg>
+        </button>
         <a href={d.paths.search} class="masthead__search" aria-label={t.search}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.38A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z" /></svg>
         </a>
@@ -213,6 +219,7 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
       </div>
       <div class="wrap footer__legal">© {new Date().getFullYear()} {s.site.organization_name || s.site.name}. {t.rights}</div>
     </footer>
+    <script is:inline>(function(){var b=document.getElementById('theme-toggle'),r=document.documentElement,m=document.querySelector('meta[name=theme-color]');function set(t){r.dataset.theme=t;b.setAttribute('aria-pressed',String(t==='dark'));if(m)m.content=t==='dark'?'#161920':'#ffffff'}set(r.dataset.theme||'light');b.addEventListener('click',function(){var t=r.dataset.theme==='dark'?'light':'dark';set(t);try{localStorage.setItem('theme',t)}catch(e){}})})();</script>
     {s.seo.cf_analytics_token && (
       <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={jsonForScript({ token: s.seo.cf_analytics_token })} />
     )}

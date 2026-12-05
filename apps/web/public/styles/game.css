@@ -96,7 +96,7 @@
   border: 1.5px solid var(--line); background: var(--surface); color: var(--text); padding: 7px 14px; border-radius: 999px; font: inherit;
   font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: border-color 0.15s, background 0.15s;
 }
-.gx-chip:hover { border-color: var(--ink); }
+.gx-chip:hover { border-color: var(--text); }
 .gx-chip[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .gx-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .gx-card[hidden] { display: none; }
@@ -213,7 +213,7 @@
 .gx-table tbody th { font-weight: 700; }
 .gx-faq { display: grid; gap: 10px; margin: -0.4em 0 28px; }
 .gx-faq__item { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 0 18px; transition: border-color 0.15s; }
-.gx-faq__item[open] { border-color: var(--ink); }
+.gx-faq__item[open] { border-color: var(--text); }
 .gx-faq__item summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 0; }
 .gx-faq__item summary::-webkit-details-marker { display: none; }
 .gx-faq__item summary h3 { margin: 0; font-size: 1.02rem; line-height: 1.4; font-weight: 700; }
@@ -235,7 +235,7 @@
   height: 132px; justify-content: center; align-items: center; flex-direction: row; border: 2px dashed var(--line); border-radius: 12px;
   font-family: var(--display); font-weight: 700; text-transform: uppercase;
 }
-.gx-more__all a:hover { border-color: var(--ink); }
+.gx-more__all a:hover { border-color: var(--text); }
 .gx-related { margin: 0 0 36px; }
 .gx-related__grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 
