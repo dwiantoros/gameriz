@@ -47,7 +47,7 @@ export const GET: APIRoute = async ({ props }) => {
             ? { title: 'Kalkulator online gratis: WR ML, harga akun, Magic Wheel, pity gacha, PPh 21', kicker: 'Kalkulator', site: host, brand, color: CALC_COLOR }
             : calc
               ? { title: calc.title, kicker: `Kalkulator · ${calc.group}`, site: host, brand, color: CALC_COLOR }
-              : { title: d.settings.site.tagline, kicker: d.t.latest, site: host, brand, color: '#e5251b' },
+              : { title: d.settings.site.tagline, kicker: 'Gaming · Esports · Tekno', site: host, brand, color: '#e5251b' },
   );
   return new Response(png, { headers: { 'Content-Type': 'image/png' } });
 };
