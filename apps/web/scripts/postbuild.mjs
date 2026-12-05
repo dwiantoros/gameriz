@@ -18,11 +18,14 @@ const data = JSON.parse(await readFile(join(root, '.data', 'site.json'), 'utf8')
 
 // --- minify public assets
 const versions = {};
-const gameScripts = (await readdir(join(dist, 'scripts', 'games'))).filter((f) => f.endsWith('.js')).map((f) => [`scripts/games/${f}`, 'js']);
+// Every stylesheet and script under public/ is minified and versioned. Listed from disk, not by hand: a file missing
+// from a hand-written list kept its plain URL and, with the year-long immutable cache, browsers never saw its updates.
+const listed = async (dir, ext, loader) =>
+  (await readdir(join(dist, dir))).filter((f) => f.endsWith(ext)).map((f) => [`${dir}/${f}`, loader]);
 for (const [file, loader] of [
-  ['styles/site.css', 'css'], ['styles/calc.css', 'css'], ['styles/hero.css', 'css'], ['styles/game.css', 'css'],
-  ['scripts/site.js', 'js'], ['scripts/heroes.js', 'js'], ['scripts/search.js', 'js'], ['scripts/game-hub.js', 'js'], ['scripts/game-shell.js', 'js'],
-  ...gameScripts,
+  ...(await listed('styles', '.css', 'css')),
+  ...(await listed('scripts', '.js', 'js')),
+  ...(await listed('scripts/games', '.js', 'js')),
 ]) {
   const path = join(dist, file);
   const src = await readFile(path, 'utf8');
