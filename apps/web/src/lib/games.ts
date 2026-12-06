@@ -1,8 +1,9 @@
 // Game online gratis di /game-online (edisi Indonesia saja). Semua game buatan Gameriz sendiri: mekanik genre klasik
-// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart) dengan nama, aturan, dan
+// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart, sepak bola) dengan nama, aturan, dan
 // tampilan sendiri. Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap game 2D ada di
-// public/scripts/games/{slug}.js. Game "party" (party: true, mis. Balap Kart Gaspol) punya pemutar 3D sendiri
-// (src/components/game/KartPlayer.astro + src/kart/) dengan HP sebagai gamepad lewat /pad.
+// public/scripts/games/{slug}.js. Game "party" punya pemutar 3D sendiri dengan HP sebagai gamepad: party 'kart' =
+// Balap Kart Gaspol (src/components/game/KartPlayer.astro + src/kart/, HP lewat /pad), party 'bola' = Sepak Bola
+// Gaspol (src/components/game/BolaPlayer.astro + src/bola/, HP lewat /pad-bola).
 import type { Post, SiteData } from './data';
 
 export const GAME_BASE = '/game-online';
@@ -12,7 +13,7 @@ export const GAMES_PUBLISHED = '2026-12-05';
 /** Detik bermain (total semua game) sebelum pemain diminta email untuk lanjut. */
 export const GATE_SECONDS = 300;
 
-export type GameTag = 'Retro' | 'Arcade' | 'Puzzle' | 'Santai' | 'Aksi' | 'Balap' | 'Multiplayer';
+export type GameTag = 'Retro' | 'Arcade' | 'Puzzle' | 'Santai' | 'Aksi' | 'Balap' | 'Olahraga' | 'Multiplayer';
 
 /** Tombol virtual di layar sentuh. dpad = 4 arah, lr = kiri/kanan, lr-a = kiri/kanan + aksi, a = satu tombol aksi, none = ketuk kanvas. */
 export type TouchPad = 'dpad' | 'lr' | 'lr-a' | 'a' | 'none';
@@ -51,12 +52,62 @@ export interface Game {
    * Game 3D multipemain dengan pemutar sendiri (bukan game-shell.js): layar laptop/TV + HP sebagai gamepad (scan QR).
    * Tanpa gerbang email dan tanpa iklan popup, karena dimainkan bersama dan tidak boleh disela.
    */
-  party?: boolean;
+  party?: 'kart' | 'bola';
   /** Jumlah pemain maksimum (JSON-LD numberOfPlayers). */
   maxPlayers?: number;
 }
 
 export const GAMES: Game[] = [
+  {
+    slug: 'sepak-bola',
+    name: 'Sepak Bola Gaspol',
+    tagline: 'Sepak bola 3D sampai 4 pemain, HP jadi stik',
+    description: 'Main Sepak Bola Gaspol gratis: sepak bola 3D 5, 7, atau 11 pemain, sampai 4 orang di satu layar dengan HP sebagai stik lewat scan QR. Tanpa download.',
+    genre: 'Sports',
+    tags: ['Olahraga', 'Multiplayer', 'Aksi'],
+    era: 'Modern',
+    color: '#16a34a',
+    color2: '#064e2b',
+    w: 1280,
+    h: 720,
+    pad: 'none',
+    scoreLabel: 'Gol',
+    minutes: '2–6 menit per pertandingan',
+    party: 'bola',
+    maxPlayers: 4,
+    intro:
+      'Sepak Bola Gaspol adalah game sepak bola 3D yang dimainkan ramai-ramai di satu layar. Buka game di laptop atau TV, lalu setiap pemain scan kode QR di layar dengan kamera HP: HP langsung berubah menjadi stik, tanpa install aplikasi. ' +
+      'Sampai 4 orang bisa satu tim melawan CPU atau saling berhadapan di tim berbeda. Pilih format 5, 7, atau 11 pemain per tim, delapan tim fiktif dengan seragam masing-masing, pertandingan siang atau malam di bawah lampu stadion, lalu nikmati kamera ala siaran TV, tayangan ulang setiap gol, dan statistik di akhir laga.',
+    howTo: [
+      'Buka halaman ini di laptop, PC, atau TV pintar. Lobi menampilkan kode QR dan kode ruang 4 huruf.',
+      'Setiap pemain scan QR dengan kamera HP (atau buka gameriz.com/pad-bola dan ketik kodenya), isi nama, pilih tim Kiri atau Kanan, lalu tekan Gabung. Bisa juga main pakai keyboard (Enter) atau stik (tombol A).',
+      'Pilih tim, format 5/7/11 pemain, durasi, level CPU, serta siang atau malam, lalu tekan Mulai Pertandingan. Pemain pertama juga bisa memulai dari HP.',
+      'Di HP, geser jempol kiri untuk lari; dorong sampai ujung untuk sprint. Saat timmu menguasai bola, tombol kanan menjadi UMPAN, TEMBAK (tahan untuk tendangan lebih keras), dan TEROBOSAN.',
+      'Saat bertahan, tombol berubah menjadi GANTI (pindah ke pemain terdekat bola), TEKEL (sambil sprint = sliding), dan KEJAR (tahan untuk lari otomatis menempel lawan). Cetak gol lebih banyak sebelum peluit akhir.',
+    ],
+    keys: [
+      { key: 'W A S D / panah', touch: 'Stik kiri', action: 'Lari ke segala arah' },
+      { key: 'Shift', touch: 'Dorong stik sampai ujung', action: 'Lari cepat (sprint)' },
+      { key: 'J / Spasi', touch: 'Tombol UMPAN / GANTI', action: 'Umpan (tahan = umpan lambung) · saat bertahan: ganti pemain' },
+      { key: 'K', touch: 'Tombol TEMBAK / TEKEL', action: 'Tembak (tahan = lebih keras) · saat bertahan: tekel, sambil sprint = sliding' },
+      { key: 'L', touch: 'Tombol TEROBOSAN / KEJAR', action: 'Umpan terobosan · saat bertahan: tahan untuk mengejar otomatis' },
+      { key: 'Esc / P', touch: 'Tombol jeda', action: 'Jeda' },
+    ],
+    tips: [
+      'Arahkan stik ke kawan sebelum menekan UMPAN: umpan selalu mencari rekan yang paling searah dengan stik.',
+      'Tahan TEMBAK sebentar saja untuk tembakan keras yang tetap rendah. Tenaga penuh terlalu lama sering melambung di atas mistar.',
+      'Saat menembak, dorong stik ke atas atau ke bawah untuk memilih sisi gawang. Sudut jauh dari kiper paling sulit dijangkau.',
+      'Umpan TEROBOSAN paling berbahaya saat penyerang sedang berlari di belakang garis bek lawan.',
+      'Saat bertahan, tahan KEJAR agar pemainmu menempel pembawa bola dan merebutnya otomatis. Sliding dari belakang mudah meleset dan membuat pemainmu jatuh.',
+    ],
+    faq: [
+      { q: 'Bagaimana cara memakai HP sebagai stik?', a: 'Buka game di laptop atau TV, lalu scan kode QR di lobi dengan kamera HP. Halaman stik terbuka di browser HP; isi nama, pilih tim, dan tekan Gabung. Tidak perlu install aplikasi, cukup HP dan laptop sama-sama terhubung ke internet.' },
+      { q: 'Berapa pemain yang bisa main bersama?', a: 'Sampai 4 orang di satu layar. Semua bisa satu tim melawan CPU, atau dibagi ke tim kiri dan kanan untuk saling berhadapan. Pemain lain di lapangan dikendalikan AI.' },
+      { q: 'Apakah tombolnya sulit di HP?', a: 'Tidak. Hanya ada stik di kiri dan tiga tombol di kanan yang otomatis berganti fungsi: menyerang (umpan, tembak, terobosan) atau bertahan (ganti pemain, tekel, kejar). Kendali juga pindah otomatis ke pemain yang menerima umpan atau paling dekat dengan bola.' },
+      { q: 'Apakah ada aturan offside atau kartu?', a: 'Tidak. Sepak Bola Gaspol memakai aturan arkade: ada lemparan ke dalam, tendangan sudut, tendangan gawang, babak pertama dan kedua, tetapi tanpa offside, pelanggaran, dan kartu agar permainan terus mengalir.' },
+      { q: 'Apakah Sepak Bola Gaspol gratis?', a: 'Ya, gratis dan langsung jalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login. Semua tim dan pemain di game ini fiktif.' },
+    ],
+  },
   {
     slug: 'balap-kart',
     name: 'Balap Kart Gaspol',
@@ -73,7 +124,7 @@ export const GAMES: Game[] = [
     scoreLabel: 'Waktu',
     lowerIsBetter: true,
     minutes: '3–5 menit per balapan',
-    party: true,
+    party: 'kart',
     maxPlayers: 4,
     intro:
       'Balap Kart Gaspol adalah game balap kart 3D yang bisa dimainkan ramai-ramai di satu layar. Buka game di laptop atau TV, lalu setiap pemain cukup scan kode QR di layar dengan kamera HP: HP langsung berubah menjadi gamepad, tanpa install aplikasi. ' +
@@ -382,7 +433,7 @@ export const GAMES: Game[] = [
 export const gameLabels = (g: Game) => [...new Set<string>([...g.tags, g.era])].join(' · ');
 export const gameUrl = (g: Game) => `${GAME_BASE}/${g.slug}`;
 export const gameOgPath = (g: Game | null) => (g ? `/og/game-${g.slug}.png` : '/og/game-online.png');
-export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai', 'Balap', 'Multiplayer'];
+export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai', 'Balap', 'Olahraga', 'Multiplayer'];
 
 /** Game lain untuk rail "Main juga": yang berbagi tag lebih dulu. */
 export function otherGames(g: Game, limit = 5): Game[] {

@@ -1,0 +1,259 @@
+// Halaman /pad-bola: HP menjadi stik untuk Sepak Bola Gaspol yang tampil di layar laptop/TV. Scan QR di layar (atau
+// ketik kode 4 huruf), isi nama, pilih tim, lalu main. Tombol di HP berganti fungsi sesuai situasi (pesan "ctx" dari
+// layar). Input dikirim hanya saat berubah (stik dibatasi ~16 kali/detik, tombol langsung) plus detak tiap 1,5 detik.
+import { CODE_RE, Party, randomId } from '../kart/net';
+import { BolaPadUI, type BolaPadState } from './padui';
+
+const BIT = { a: 1, b: 2, c: 4, s: 8 } as const;
+const root = document.querySelector<HTMLElement>('[data-padapp]');
+if (root) boot(root);
+
+function boot(root: HTMLElement) {
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const views = ['join', 'wait', 'play', 'results', 'error'] as const;
+  type V = (typeof views)[number];
+  function show(v: V) {
+    root.dataset.view = v;
+    for (const n of views) $(`[data-v="${n}"]`).hidden = n !== v;
+  }
+
+  let id = '';
+  try {
+    id = localStorage.getItem('gz-pad-id') || '';
+    if (!/^[a-z0-9]{12}$/.test(id)) {
+      id = randomId();
+      localStorage.setItem('gz-pad-id', id);
+    }
+  } catch {
+    id = randomId();
+  }
+
+  const params = new URLSearchParams(location.search);
+  const codeIn = $<HTMLInputElement>('[name="code"]');
+  const nameIn = $<HTMLInputElement>('[name="name"]');
+  const fromUrl = (params.get('r') || '').toUpperCase();
+  if (CODE_RE.test(fromUrl)) {
+    codeIn.value = fromUrl;
+    $('[data-code-row]').hidden = true;
+    $('[data-code-show]').textContent = fromUrl;
+    $('[data-code-known]').hidden = false;
+  }
+  try { nameIn.value = localStorage.getItem('gz-pad-name') || ''; } catch {}
+  codeIn.addEventListener('input', () => {
+    codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  });
+
+  let party: Party | null = null;
+  let pad: BolaPadUI | null = null;
+  let state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, sprint: false };
+  let code = '';
+  let lastSent = '';
+  let lastStickAt = 0;
+  let pending = 0;
+  let joined = false;
+  let side = 0;
+  let wake: any = null;
+  const status = $('[data-status]');
+
+  const bits = (s: BolaPadState) => (s.a ? BIT.a : 0) | (s.b ? BIT.b : 0) | (s.c ? BIT.c : 0) | (s.sprint ? BIT.s : 0);
+  function sendInput(force = false) {
+    // stik dibulatkan ke kelipatan 5 (cukup halus untuk lari) supaya gerakan jempol kecil tidak memicu pesan baru
+    const m = { t: 'i', x: Math.round(state.x * 20) * 5, y: Math.round(state.y * 20) * 5, b: bits(state) };
+    const key = `${m.x}|${m.y}|${m.b}`;
+    if (!force && key === lastSent) return;
+    lastSent = key;
+    lastStickAt = performance.now();
+    party?.send(m);
+  }
+  function onPad(s: BolaPadState) {
+    const prevBits = bits(state);
+    state = s;
+    clearTimeout(pending);
+    if (bits(s) !== prevBits || performance.now() - lastStickAt > 60) sendInput();
+    else pending = window.setTimeout(() => sendInput(), 60);
+  }
+  setInterval(() => {
+    if (root.dataset.view === 'play') sendInput(true);
+  }, 1500);
+
+  async function keepAwake(on: boolean) {
+    try {
+      if (on && !wake && (navigator as any).wakeLock) wake = await (navigator as any).wakeLock.request('screen');
+      if (!on && wake) {
+        await wake.release();
+        wake = null;
+      }
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && root.dataset.view === 'play') {
+      wake = null;
+      keepAwake(true);
+    }
+  });
+
+  const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || 'Pemain' });
+  function err(title: string, text: string) {
+    $('[data-err-title]').textContent = title;
+    $('[data-err-text]').textContent = text;
+    show('error');
+    keepAwake(false);
+  }
+
+  function setPlaying() {
+    if (!pad) {
+      pad = new BolaPadUI({ root: $('[data-v="play"]'), onChange: onPad, haptics: true, onPause: () => party?.send({ t: 'pause' }) });
+      state = { ...pad.state };
+    }
+    show('play');
+    keepAwake(true);
+    sendInput(true);
+  }
+
+  type TI = { name: string; abbr: string; color: string };
+  function renderTeams(teams: TI[] | undefined) {
+    if (!teams) return;
+    for (const s of [0, 1]) {
+      const b = $(`[data-pick="${s}"]`);
+      b.style.setProperty('--tc', teams[s].color);
+      b.querySelector('b')!.textContent = teams[s].name;
+      b.setAttribute('aria-pressed', String(side === s));
+    }
+    root.style.setProperty('--tcol', teams[side]?.color || '#ffd166');
+  }
+
+  function onMsg(m: any) {
+    if (m.t === 'host') {
+      if (m.on) {
+        status.textContent = 'Tersambung ke layar';
+        hello();
+      } else {
+        status.textContent = 'Layar game terputus. Menunggu layar kembali…';
+        if (root.dataset.view === 'play') show('wait');
+      }
+      return;
+    }
+    if (m.t === 'welcome') {
+      if (m.g !== 'bola') {
+        // kode ini milik game lain (mis. Balap Kart): pindah ke gamepad yang sesuai
+        location.replace(`/pad?r=${code}`);
+        return;
+      }
+      joined = true;
+      side = m.side === 1 ? 1 : 0;
+      root.style.setProperty('--pc', m.color);
+      $('[data-me]').textContent = `P${m.n}`;
+      $('[data-me-name]').textContent = m.name;
+      $('[data-lead]').hidden = !m.lead;
+      $('[data-notlead]').hidden = !!m.lead;
+      for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
+      renderTeams(m.teams);
+      return;
+    }
+    if (m.t === 'full') {
+      party?.stop();
+      err('Pemain sudah penuh', 'Layar ini sudah punya 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.');
+      return;
+    }
+    if (m.t === 'kicked') {
+      party?.stop();
+      joined = false;
+      err('Kamu dikeluarkan dari lobi', 'Pemain di layar menghapus slotmu. Kamu bisa bergabung lagi.');
+      return;
+    }
+    if (m.t === 'phase') {
+      renderTeams(m.teams);
+      if (m.fmt) $('[data-fmt]').textContent = m.fmt;
+      if (m.p === 'match' || m.p === 'pause') {
+        setPlaying();
+        root.classList.toggle('is-paused', m.p === 'pause');
+      } else if (m.p === 'results') {
+        show('results');
+        keepAwake(false);
+        $('[data-res-title]').textContent = m.win > 0 ? 'Menang!' : m.win < 0 ? 'Kalah' : 'Seri';
+        $('[data-res-score]').textContent = `${m.my ?? 0} - ${m.opp ?? 0}`;
+        $('[data-res-goals]').textContent = m.goals ? `Kamu mencetak ${m.goals} gol` : '';
+        for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
+        if (navigator.vibrate) navigator.vibrate(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
+      } else if (m.p === 'lobby') {
+        show('wait');
+        keepAwake(false);
+        $('[data-wait-text]').textContent = 'Pilih tim, lalu tunggu pertandingan dimulai.';
+        if (!joined) hello();
+      } else if (m.p === 'closed') {
+        status.textContent = 'Layar game ditutup.';
+        show('wait');
+      }
+      return;
+    }
+    if (m.t === 'ctx' && pad) {
+      pad.setMode(!!m.a);
+      return;
+    }
+    if (m.t === 'hud' && pad) {
+      pad.setInfo(m);
+      return;
+    }
+    if (m.t === 'buzz' && navigator.vibrate) navigator.vibrate(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 20));
+  }
+
+  $('[data-join]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    code = codeIn.value.toUpperCase();
+    if (!CODE_RE.test(code)) {
+      $('[data-join-msg]').textContent = 'Kode harus 4 huruf/angka seperti yang tampil di layar game.';
+      codeIn.focus();
+      return;
+    }
+    try { localStorage.setItem('gz-pad-name', nameIn.value.trim().slice(0, 14)); } catch {}
+    const d = document.documentElement as any;
+    const fs = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (fs) Promise.resolve(fs.call(d)).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
+    party?.stop();
+    joined = false;
+    show('wait');
+    $('[data-wait-text]').textContent = 'Menyambung ke layar…';
+    status.textContent = 'Menyambung…';
+    history.replaceState(null, '', `/pad-bola?r=${code}`);
+    party = new Party({
+      role: 'pad',
+      code,
+      id,
+      onMessage: onMsg,
+      onStatus: (s) => {
+        if (s === 'connecting') status.textContent = 'Menyambung…';
+        if (s === 'closed' && root.dataset.view !== 'error') status.textContent = 'Koneksi putus, menyambung lagi…';
+      },
+      onReject: (why) => {
+        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Sepak Bola Gaspol masih terbuka di laptop dan kodenya sama.`);
+        else if (why === 'full') err('Ruang penuh', 'Terlalu banyak HP tersambung ke layar ini.');
+      },
+    });
+  });
+
+  root.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const pick = t.closest<HTMLElement>('[data-pick]');
+    if (pick) {
+      side = +pick.dataset.pick! === 1 ? 1 : 0;
+      party?.send({ t: 'team', v: side });
+      for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.setAttribute('aria-pressed', String(+b.dataset.pick! === side));
+      if (navigator.vibrate) navigator.vibrate(10);
+      return;
+    }
+    const a = t.closest<HTMLElement>('[data-act]');
+    if (!a) return;
+    const act = a.dataset.act;
+    if (act === 'start' || act === 'again') party?.send({ t: 'start' });
+    else if (act === 'lobby') party?.send({ t: 'lobby' });
+    else if (act === 'leave') {
+      party?.send({ t: 'bye' });
+      setTimeout(() => party?.stop(), 150);
+      joined = false;
+      show('join');
+    } else if (act === 'retry') show('join');
+  });
+
+  show('join');
+  if (CODE_RE.test(fromUrl) && nameIn.value) nameIn.focus();
+}

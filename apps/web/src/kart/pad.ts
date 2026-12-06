@@ -127,6 +127,11 @@ function boot(root: HTMLElement) {
       return;
     }
     if (m.t === 'welcome') {
+      if (m.g === 'bola') {
+        // kode ini milik Sepak Bola Gaspol: pindah ke gamepad bola
+        location.replace(`/pad-bola?r=${codeIn.value.toUpperCase()}`);
+        return;
+      }
       joined = true;
       isLead = !!m.lead;
       root.style.setProperty('--pc', m.color);

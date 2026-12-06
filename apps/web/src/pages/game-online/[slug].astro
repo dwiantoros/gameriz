@@ -4,11 +4,13 @@
 // Setelah GATE_SECONDS detik bermain (total semua game, dihitung di browser), shell meminta email sebelum game lanjut;
 // email dikirim ke POST /api/game-email (worker/index.ts) dan disimpan di D1 (tabel game_emails).
 // JSON-LD: VideoGame + FAQPage + BreadcrumbList.
-// Game "party" (g.party, mis. Balap Kart Gaspol) memakai pemutar 3D sendiri (KartPlayer, HP sebagai gamepad lewat /pad):
-// tanpa game-shell.js, tanpa gerbang email, tanpa popup iklan, dan tanpa kolom iklan samping agar layar balapan lebar.
+// Game "party" memakai pemutar 3D sendiri dengan HP sebagai gamepad: 'kart' = Balap Kart Gaspol (KartPlayer, HP lewat
+// /pad), 'bola' = Sepak Bola Gaspol (BolaPlayer, HP lewat /pad-bola). Tanpa game-shell.js, tanpa gerbang email, tanpa
+// popup iklan, dan tanpa kolom iklan samping agar layar game lebar.
 import { formatDateId, safeHttpUrl } from '@gameriz/shared';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import GameCover from '../../components/game/GameCover.astro';
+import BolaPlayer from '../../components/game/BolaPlayer.astro';
 import KartPlayer from '../../components/game/KartPlayer.astro';
 import PostCard from '../../components/PostCard.astro';
 import Layout from '../../layouts/Layout.astro';
@@ -126,7 +128,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
 
     <div class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
 
-    {g.party ? <KartPlayer game={g} /> : (
+    {g.party === 'bola' ? <BolaPlayer game={g} /> : g.party ? <KartPlayer game={g} /> : (
     <section
       class="gp"
       data-player

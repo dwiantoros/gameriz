@@ -100,7 +100,7 @@ function boot(root: HTMLElement) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = quality.shadows;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   X.setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   let maxDpr = Math.min(window.devicePixelRatio || 1, weak ? 1.25 : 1.6);

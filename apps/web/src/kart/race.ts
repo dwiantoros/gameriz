@@ -230,13 +230,40 @@ export class Race {
     this.rank();
   }
 
+  /** Bantuan setir untuk pemain manusia: saat setir dilepas/halus, kart pelan-pelan diluruskan ke arah lintasan; saat
+   *  mendekati dinding sambil menghadap ke dinding, diarahkan menjauh. Tidak melawan setir yang ditekan penuh. */
+  private assist(k: Kart, dt: number) {
+    const tr = this.track;
+    const i = (k.proj.i + 5) % tr.N;
+    let dy = Math.atan2(tr.tx[i], tr.tz[i]) - k.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    if (Math.abs(dy) > 1.2) return; // berbalik arah / berputar: jangan ikut campur
+    const hand = Math.abs(k.steerS);
+    let str = 0;
+    if (k.drift === 0) str = 1.5 * Math.max(0, 1 - hand * 2.2);
+    // dekat dinding: arah ke dinding (lat dan beda arah searah) -> luruskan lebih kuat
+    const lim = tr.edge - 0.95;
+    const lat = k.proj.lat;
+    const near = Math.max(0, (Math.abs(lat) - (lim - 3.5)) / 3.5);
+    if (near > 0) {
+      // yaw naik = belok kiri; lateral positif = kanan (rx). Menghadap dinding kanan = dy > 0 berarti trek lebih ke kiri
+      const towards = Math.sign(lat) === Math.sign(dy);
+      if (towards) str = Math.max(str, near * (k.drift !== 0 ? 2.2 : 3.2));
+    }
+    if (str > 0) k.yaw += dy * Math.min(1, str * dt);
+  }
+
   private physics(k: Kart, dt: number) {
     const tr = this.track;
     const c = k.ctrl;
     k.hitCool = Math.max(0, k.hitCool - dt);
-    k.steerS += (c.steer - k.steerS) * Math.min(1, dt * (k.auto ? 10 : 9));
+    // manusia: kurva setir (input kecil = koreksi halus, input penuh tetap belok penuh), naik sedikit lebih lembut
+    // supaya ketukan tombol singkat tidak langsung banting setir
+    const sIn = k.auto ? c.steer : Math.sign(c.steer) * (0.4 * Math.abs(c.steer) + 0.6 * Math.abs(c.steer) ** 1.7);
+    k.steerS += (sIn - k.steerS) * Math.min(1, dt * (k.auto ? 10 : 7));
     let maxV = MAXV * (k.auto ? this.rubber(k) : 1);
-    if (k.offroad && k.boost <= 0) maxV *= 0.6;
+    if (k.offroad && k.boost <= 0) maxV *= k.auto ? 0.6 : 0.72;
     if (k.boost > 0) maxV *= 1.32 + (k.boostPow - 1) * 0.1;
 
     if (k.spin > 0) {
@@ -262,7 +289,7 @@ export class Race {
         k.grounded = false;
         k.wantDrift = true;
       }
-      if (c.drift && k.drift === 0 && k.grounded && Math.abs(k.steerS) > 0.3 && k.speed > 11 && (k.wantDrift || Math.abs(c.steer) > 0.5)) {
+      if (c.drift && k.drift === 0 && k.grounded && Math.abs(k.steerS) > (k.auto ? 0.3 : 0.18) && k.speed > (k.auto ? 11 : 9) && (k.wantDrift || Math.abs(c.steer) > 0.4)) {
         k.drift = Math.sign(k.steerS);
         k.charge = 0;
         k.driftLv = 0;
@@ -295,13 +322,14 @@ export class Race {
         k.driftLv = lv;
         if (k.human) this.ev.sfx('drift', k);
       }
-    } else rate = k.steerS * 1.95 * (1 - 0.32 * Math.min(1, Math.abs(k.speed) / 32));
+    } else rate = k.steerS * 1.95 * (1 - (k.auto ? 0.32 : 0.22) * Math.min(1, Math.abs(k.speed) / 32));
     if (!k.grounded) rate *= 0.5;
     k.yaw -= rate * sf * dt;
+    if (!k.auto && k.spin <= 0 && k.grounded && k.speed > 4) this.assist(k, dt);
     k.lean += ((k.spin > 0 ? 0 : -rate * Math.min(1, k.speed / 25) * 0.09) - k.lean) * Math.min(1, dt * 8);
 
     // kecepatan: menuju arah depan dengan cengkeraman (drift = lebih licin)
-    const grip = !k.grounded ? 0.6 : k.drift !== 0 ? 2.6 : k.spin > 0 ? 1.2 : k.offroad ? 5.5 : 9;
+    const grip = !k.grounded ? 0.6 : k.drift !== 0 ? (k.auto ? 2.6 : 3.4) : k.spin > 0 ? 1.2 : k.offroad ? 5.5 : 9;
     const nfx = Math.sin(k.yaw), nfz = Math.cos(k.yaw);
     const g = Math.min(1, grip * dt);
     k.vx += (nfx * k.speed - k.vx) * g;
@@ -357,10 +385,12 @@ export class Race {
       k.z -= rz * over;
       const vn = k.vx * rx + k.vz * rz;
       if (vn > 0) {
-        k.vx -= rx * vn * 1.35;
-        k.vz -= rz * vn * 1.35;
+        // manusia: dinding lebih "memaafkan" (pantulan lembut, sedikit kehilangan kecepatan)
+        const bounce = k.auto ? 1.35 : 1.12;
+        k.vx -= rx * vn * bounce;
+        k.vz -= rz * vn * bounce;
         if (vn > 5) {
-          k.speed *= 0.75;
+          k.speed *= k.auto ? 0.75 : 0.88;
           this.fx.sparks(k.x + rx * 0.9, k.y, k.z + rz * 0.9, -rx, -rz);
           if (k.hitCool <= 0) {
             this.ev.sfx('wall', k);
@@ -375,8 +405,8 @@ export class Race {
       let dy = tyaw - k.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      if (Math.abs(dy) < Math.PI / 2) k.yaw += dy * Math.min(1, dt * 3);
-      k.drift = 0;
+      if (Math.abs(dy) < Math.PI / 2) k.yaw += dy * Math.min(1, dt * (k.auto ? 3 : 5));
+      if (k.auto || Math.abs(dy) > 0.5) k.drift = 0;
     }
     k.offroad = Math.abs(k.proj.lat) > tr.half + 1.3;
 
