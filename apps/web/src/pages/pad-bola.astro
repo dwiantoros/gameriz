@@ -1,12 +1,12 @@
 ---
-// /pad-bola: HP sebagai stik untuk Sepak Bola Gaspol (/game-online/sepak-bola). Halaman aplikasi layar penuh tanpa
+// /pad-bola: HP sebagai stik untuk Matchday Football (/game-online/sepak-bola). Halaman aplikasi layar penuh tanpa
 // header/footer situs, noindex. Logika di src/bola/pad.ts; koneksi lewat /api/party/{KODE} (worker/party.ts).
 import { getData } from '../lib/data';
 
 const d = getData('id');
 const siteUrl = d.settings.site.url.replace(/\/$/, '');
-const title = `Stik HP Sepak Bola Gaspol | ${d.settings.site.name}`;
-const description = 'Jadikan HP stik untuk Sepak Bola Gaspol: scan QR di layar laptop atau ketik kode ruang, pilih tim, lalu main bola bareng sampai 4 pemain.';
+const title = `Stik HP Matchday Football | ${d.settings.site.name}`;
+const description = 'Jadikan HP stik untuk Matchday Football: scan QR di layar laptop atau ketik kode ruang, pilih tim, dan bertanding bersama hingga 4 pemain.';
 ---
 <!doctype html>
 <html lang="id">
@@ -29,7 +29,7 @@ const description = 'Jadikan HP stik untuk Sepak Bola Gaspol: scan QR di layar l
   <body class="pad-body pad-body--bola">
     <main class="pad" data-padapp data-view="join">
       <section class="pad-card" data-v="join">
-        <p class="pad-kicker">Sepak Bola Gaspol</p>
+        <p class="pad-kicker">Matchday Football</p>
         <h1 class="pad-title">HP jadi stik</h1>
         <p class="pad-text">Sambungkan HP ini ke pertandingan yang terbuka di layar laptop atau TV.</p>
         <form class="pad-form" data-join novalidate>
@@ -45,7 +45,7 @@ const description = 'Jadikan HP stik untuk Sepak Bola Gaspol: scan QR di layar l
           <button type="submit" class="pad-btn">Gabung</button>
           <p class="pad-msg" data-join-msg role="alert"></p>
         </form>
-        <p class="pad-tip">Belum ada layar? Buka <a href="/game-online/sepak-bola">Sepak Bola Gaspol</a> di laptop, PC, atau TV, lalu scan QR-nya.</p>
+        <p class="pad-tip">Belum ada layar? Buka <a href="/game-online/sepak-bola">Matchday Football</a> di laptop, PC, atau TV, lalu scan QR-nya.</p>
       </section>
 
       <section class="pad-card" data-v="wait" hidden>

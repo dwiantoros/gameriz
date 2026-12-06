@@ -1,9 +1,10 @@
 // Game online gratis di /game-online (edisi Indonesia saja). Semua game buatan Gameriz sendiri: mekanik genre klasik
-// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart, sepak bola) dengan nama, aturan, dan
-// tampilan sendiri. Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap game 2D ada di
-// public/scripts/games/{slug}.js. Game "party" punya pemutar 3D sendiri dengan HP sebagai gamepad: party 'kart' =
-// Balap Kart Gaspol (src/components/game/KartPlayer.astro + src/kart/, HP lewat /pad), party 'bola' = Sepak Bola
-// Gaspol (src/components/game/BolaPlayer.astro + src/bola/, HP lewat /pad-bola).
+// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart, sepak bola, tenis) dengan
+// nama, aturan, dan tampilan sendiri. Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap
+// game 2D ada di public/scripts/games/{slug}.js. Game "party" punya pemutar 3D sendiri dengan HP sebagai kontroler:
+// party 'kart' = Turbo Kart (src/components/game/KartPlayer.astro + src/kart/, HP lewat /pad), party 'bola' =
+// Matchday Football (BolaPlayer.astro + src/bola/, HP lewat /pad-bola), party 'tenis' = Center Court Tennis
+// (TenisPlayer.astro + src/tenis/, HP lewat /pad-tenis). Slug lama (balap-kart, sepak-bola) dipertahankan demi SEO.
 import type { Post, SiteData } from './data';
 
 export const GAME_BASE = '/game-online';
@@ -49,20 +50,70 @@ export interface Game {
   tips: string[];
   faq: { q: string; a: string }[];
   /**
-   * Game 3D multipemain dengan pemutar sendiri (bukan game-shell.js): layar laptop/TV + HP sebagai gamepad (scan QR).
+   * Game 3D multipemain dengan pemutar sendiri (bukan game-shell.js): layar laptop/TV + HP sebagai kontroler (scan QR).
    * Tanpa gerbang email dan tanpa iklan popup, karena dimainkan bersama dan tidak boleh disela.
    */
-  party?: 'kart' | 'bola';
+  party?: 'kart' | 'bola' | 'tenis';
   /** Jumlah pemain maksimum (JSON-LD numberOfPlayers). */
   maxPlayers?: number;
 }
 
 export const GAMES: Game[] = [
   {
+    slug: 'tenis',
+    name: 'Center Court Tennis',
+    tagline: 'Tenis 3D tunggal atau ganda, ayunkan HP seperti raket',
+    description: 'Main Center Court Tennis gratis: tenis 3D tunggal atau ganda untuk 4 pemain. Ayunkan HP seperti raket setelah scan QR. Langsung di browser.',
+    genre: 'Sports',
+    tags: ['Olahraga', 'Multiplayer', 'Santai'],
+    era: 'Modern',
+    color: '#84cc16',
+    color2: '#1e3a8a',
+    w: 1280,
+    h: 720,
+    pad: 'none',
+    scoreLabel: 'Game',
+    minutes: '3–15 menit per pertandingan',
+    party: 'tenis',
+    maxPlayers: 4,
+    intro:
+      'Center Court Tennis memindahkan pertandingan tenis ke ruang tamu. Layar laptop atau TV menjadi lapangan, sementara HP setiap pemain berubah menjadi raket begitu kode QR di layar dipindai. Tidak ada aplikasi yang perlu dipasang. ' +
+      'Pemainmu bergerak sendiri menjemput bola, jadi seluruh perhatian tertuju pada momen memukul. Ayunan yang lebih awal membelokkan bola menyilang, ayunan yang sedikit terlambat mengirimnya lurus menyusuri garis. ' +
+      'Mainkan tunggal atau ganda hingga empat orang, bersama melawan CPU atau saling berhadapan, di empat lapangan: hard court, rumput, tanah liat, dan indoor malam. Aturan skornya mengikuti tenis sungguhan, lengkap dengan deuce, servis kedua, dan tiebreak.',
+    howTo: [
+      'Buka halaman ini di laptop, PC, atau smart TV. Lobi akan menampilkan kode QR beserta kode ruang empat huruf.',
+      'Pindai QR dengan kamera HP (atau buka gameriz.com/pad-tenis lalu masukkan kodenya), isi nama, dan pilih sisi lapangan. Keyboard (Enter) dan stik (tombol A) juga bisa dipakai.',
+      'Di HP, pilih cara memukul: Ayun HP untuk memakai sensor gerak, atau Usap layar bila ingin lebih santai.',
+      'Atur mode tunggal atau ganda, format pertandingan, level CPU, dan jenis lapangan, lalu tekan Mulai pertandingan.',
+      'Saat giliran servis, ayun sekali untuk melambungkan bola dan sekali lagi untuk memukulnya. Dalam reli, ayun ketika bola mendekati pemainmu.',
+    ],
+    keys: [
+      { key: 'J / Spasi', touch: 'Ayun HP atau usap ke atas', action: 'Pukulan topspin (tahan Shift = lebih keras)' },
+      { key: 'K', touch: 'Tahan SLICE + ayun, atau usap ke bawah', action: 'Slice' },
+      { key: 'L', touch: 'Tahan LOB + ayun, atau tombol LOB', action: 'Lob' },
+      { key: '← →', touch: 'Waktu ayunan, atau usap miring', action: 'Arahkan bola' },
+      { key: 'Esc / P', touch: 'Tombol jeda', action: 'Jeda' },
+    ],
+    tips: [
+      'Timing menentukan arah. Pukul lebih awal untuk sudut menyilang yang tajam, sedikit terlambat untuk bola lurus di sepanjang garis samping.',
+      'Ayunan tidak perlu sekuat tenaga. Ayunan pendek yang cepat sudah terbaca sebagai pukulan keras dan jauh lebih mudah dikendalikan.',
+      'Slice memantul rendah dan memaksa lawan mengangkat bola. Gunakan saat sedang tertekan atau ketika lawan maju ke net.',
+      'Lob paling efektif saat lawan berdiri dekat net. Di nomor ganda, lob yang melewati pemain depan sering langsung berbuah poin.',
+      'Servis pertama boleh dipukul keras. Bila gagal, kurangi tenaga di servis kedua agar tidak terjadi double fault.',
+    ],
+    faq: [
+      { q: 'Bagaimana HP bisa menjadi raket?', a: 'Halaman /pad-tenis membaca giroskop dan akselerometer HP untuk mendeteksi ayunan, termasuk seberapa keras ayunannya. Pindai QR di lobi, izinkan akses sensor gerak bila diminta, lalu pegang HP seperti memegang raket.' },
+      { q: 'Apakah harus mengayunkan HP?', a: 'Tidak. Pilih mode Usap layar di HP: usap ke atas untuk topspin, ke bawah untuk slice, dan miringkan arah usapan untuk menentukan arah bola. Keyboard dan stik juga didukung.' },
+      { q: 'Berapa orang yang bisa bermain?', a: 'Hingga empat orang. Dua pemain bisa saling berhadapan di nomor tunggal, atau empat pemain bermain ganda dua lawan dua. Posisi yang kosong diisi CPU dengan tiga level kemampuan.' },
+      { q: 'Apakah aturannya sama dengan tenis sungguhan?', a: 'Ya. Skor 15-30-40, deuce dan advantage, servis kedua setelah fault, let, pergantian server setiap game, serta tiebreak pada kedudukan 6-6 di format satu set.' },
+      { q: 'Kenapa sensor gerak tidak terbaca?', a: 'Browser hanya memberi akses sensor di halaman HTTPS, dan iPhone meminta izin lebih dulu. Buka halaman raket lewat QR dari gameriz.com. Bila masih bermasalah, pindah ke mode Usap layar.' },
+    ],
+  },
+  {
     slug: 'sepak-bola',
-    name: 'Sepak Bola Gaspol',
-    tagline: 'Sepak bola 3D sampai 4 pemain, HP jadi stik',
-    description: 'Main Sepak Bola Gaspol gratis: sepak bola 3D 5, 7, atau 11 pemain, sampai 4 orang di satu layar dengan HP sebagai stik lewat scan QR. Tanpa download.',
+    name: 'Matchday Football',
+    tagline: 'Sepak bola 3D hingga 4 pemain, HP sebagai stik',
+    description: 'Main Matchday Football gratis: sepak bola 3D format 5, 7, atau 11 pemain, hingga 4 orang di satu layar dengan HP sebagai stik. Tanpa download.',
     genre: 'Sports',
     tags: ['Olahraga', 'Multiplayer', 'Aksi'],
     era: 'Modern',
@@ -76,43 +127,43 @@ export const GAMES: Game[] = [
     party: 'bola',
     maxPlayers: 4,
     intro:
-      'Sepak Bola Gaspol adalah game sepak bola 3D yang dimainkan ramai-ramai di satu layar. Buka game di laptop atau TV, lalu setiap pemain scan kode QR di layar dengan kamera HP: HP langsung berubah menjadi stik, tanpa install aplikasi. ' +
-      'Sampai 4 orang bisa satu tim melawan CPU atau saling berhadapan di tim berbeda. Pilih format 5, 7, atau 11 pemain per tim, delapan tim fiktif dengan seragam masing-masing, pertandingan siang atau malam di bawah lampu stadion, lalu nikmati kamera ala siaran TV, tayangan ulang setiap gol, dan statistik di akhir laga.',
+      'Matchday Football adalah sepak bola 3D yang dirancang untuk dimainkan bersama di satu layar. Layar laptop atau TV menampilkan pertandingan, dan setiap pemain cukup memindai kode QR untuk menjadikan HP-nya stik. Tidak ada aplikasi yang perlu dipasang. ' +
+      'Hingga empat orang bisa bergabung dalam satu tim melawan CPU atau dibagi ke dua kubu. Pilih format 5, 7, atau 11 pemain, delapan tim fiktif dengan seragam khasnya, serta laga siang atau malam di bawah lampu stadion. Kamera bergaya siaran TV, tayangan ulang setiap gol, dan statistik pascalaga melengkapi pengalamannya.',
     howTo: [
-      'Buka halaman ini di laptop, PC, atau TV pintar. Lobi menampilkan kode QR dan kode ruang 4 huruf.',
-      'Setiap pemain scan QR dengan kamera HP (atau buka gameriz.com/pad-bola dan ketik kodenya), isi nama, pilih tim Kiri atau Kanan, lalu tekan Gabung. Bisa juga main pakai keyboard (Enter) atau stik (tombol A).',
-      'Pilih tim, format 5/7/11 pemain, durasi, level CPU, serta siang atau malam, lalu tekan Mulai Pertandingan. Pemain pertama juga bisa memulai dari HP.',
-      'Di HP, geser jempol kiri untuk lari; dorong sampai ujung untuk sprint. Saat timmu menguasai bola, tombol kanan menjadi UMPAN, TEMBAK (tahan untuk tendangan lebih keras), dan TEROBOSAN.',
-      'Saat bertahan, tombol berubah menjadi GANTI (pindah ke pemain terdekat bola), TEKEL (sambil sprint = sliding), dan KEJAR (tahan untuk lari otomatis menempel lawan). Cetak gol lebih banyak sebelum peluit akhir.',
+      'Buka halaman ini di laptop, PC, atau smart TV. Lobi akan menampilkan kode QR beserta kode ruang empat huruf.',
+      'Pindai QR dengan kamera HP (atau buka gameriz.com/pad-bola lalu masukkan kodenya), isi nama, pilih tim Kiri atau Kanan, dan tekan Gabung. Keyboard (Enter) dan stik (tombol A) juga bisa dipakai.',
+      'Tentukan tim, format 5/7/11 pemain, durasi, level CPU, serta waktu pertandingan, lalu tekan Mulai Pertandingan. Pemain pertama juga bisa memulai dari HP.',
+      'Geser jempol kiri untuk berlari; dorong hingga tepi untuk sprint. Saat menguasai bola, tombol kanan berfungsi sebagai UMPAN, TEMBAK (tahan untuk tendangan lebih keras), dan TEROBOSAN.',
+      'Saat bertahan, tombol berganti menjadi GANTI (pindah ke pemain terdekat bola), TEKEL (sambil sprint = sliding), dan KEJAR (tahan untuk menempel lawan otomatis).',
     ],
     keys: [
-      { key: 'W A S D / panah', touch: 'Stik kiri', action: 'Lari ke segala arah' },
-      { key: 'Shift', touch: 'Dorong stik sampai ujung', action: 'Lari cepat (sprint)' },
+      { key: 'W A S D / panah', touch: 'Stik kiri', action: 'Bergerak ke segala arah' },
+      { key: 'Shift', touch: 'Dorong stik hingga tepi', action: 'Sprint' },
       { key: 'J / Spasi', touch: 'Tombol UMPAN / GANTI', action: 'Umpan (tahan = umpan lambung) · saat bertahan: ganti pemain' },
       { key: 'K', touch: 'Tombol TEMBAK / TEKEL', action: 'Tembak (tahan = lebih keras) · saat bertahan: tekel, sambil sprint = sliding' },
       { key: 'L', touch: 'Tombol TEROBOSAN / KEJAR', action: 'Umpan terobosan · saat bertahan: tahan untuk mengejar otomatis' },
       { key: 'Esc / P', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Arahkan stik ke kawan sebelum menekan UMPAN: umpan selalu mencari rekan yang paling searah dengan stik.',
-      'Tahan TEMBAK sebentar saja untuk tembakan keras yang tetap rendah. Tenaga penuh terlalu lama sering melambung di atas mistar.',
-      'Saat menembak, dorong stik ke atas atau ke bawah untuk memilih sisi gawang. Sudut jauh dari kiper paling sulit dijangkau.',
-      'Umpan TEROBOSAN paling berbahaya saat penyerang sedang berlari di belakang garis bek lawan.',
-      'Saat bertahan, tahan KEJAR agar pemainmu menempel pembawa bola dan merebutnya otomatis. Sliding dari belakang mudah meleset dan membuat pemainmu jatuh.',
+      'Arahkan stik ke rekan sebelum menekan UMPAN. Umpan selalu mencari pemain yang paling searah dengan stik.',
+      'Tahan TEMBAK sebentar saja untuk tembakan keras yang tetap rendah. Menahan terlalu lama membuat bola melambung di atas mistar.',
+      'Dorong stik ke atas atau ke bawah saat menembak untuk memilih sisi gawang. Sudut terjauh dari kiper paling sulit dijangkau.',
+      'Umpan TEROBOSAN paling mematikan ketika penyerang sudah berlari di belakang garis pertahanan lawan.',
+      'Saat bertahan, tahan KEJAR agar pemainmu menempel pembawa bola dan merebutnya. Sliding dari belakang mudah meleset dan membuang posisi.',
     ],
     faq: [
-      { q: 'Bagaimana cara memakai HP sebagai stik?', a: 'Buka game di laptop atau TV, lalu scan kode QR di lobi dengan kamera HP. Halaman stik terbuka di browser HP; isi nama, pilih tim, dan tekan Gabung. Tidak perlu install aplikasi, cukup HP dan laptop sama-sama terhubung ke internet.' },
-      { q: 'Berapa pemain yang bisa main bersama?', a: 'Sampai 4 orang di satu layar. Semua bisa satu tim melawan CPU, atau dibagi ke tim kiri dan kanan untuk saling berhadapan. Pemain lain di lapangan dikendalikan AI.' },
-      { q: 'Apakah tombolnya sulit di HP?', a: 'Tidak. Hanya ada stik di kiri dan tiga tombol di kanan yang otomatis berganti fungsi: menyerang (umpan, tembak, terobosan) atau bertahan (ganti pemain, tekel, kejar). Kendali juga pindah otomatis ke pemain yang menerima umpan atau paling dekat dengan bola.' },
-      { q: 'Apakah ada aturan offside atau kartu?', a: 'Tidak. Sepak Bola Gaspol memakai aturan arkade: ada lemparan ke dalam, tendangan sudut, tendangan gawang, babak pertama dan kedua, tetapi tanpa offside, pelanggaran, dan kartu agar permainan terus mengalir.' },
-      { q: 'Apakah Sepak Bola Gaspol gratis?', a: 'Ya, gratis dan langsung jalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login. Semua tim dan pemain di game ini fiktif.' },
+      { q: 'Bagaimana cara memakai HP sebagai stik?', a: 'Buka game di laptop atau TV, lalu pindai kode QR di lobi dengan kamera HP. Halaman stik terbuka di browser; isi nama, pilih tim, dan tekan Gabung. Tidak perlu memasang aplikasi, cukup pastikan HP dan laptop terhubung ke internet.' },
+      { q: 'Berapa orang yang bisa bermain bersama?', a: 'Hingga empat orang di satu layar. Semua bisa satu tim melawan CPU, atau dibagi ke tim kiri dan kanan untuk saling berhadapan. Pemain lain di lapangan dikendalikan AI.' },
+      { q: 'Apakah kontrolnya sulit di HP?', a: 'Tidak. Hanya ada stik di kiri dan tiga tombol di kanan yang berganti fungsi sesuai situasi, menyerang atau bertahan. Kendali juga berpindah otomatis ke pemain yang menerima umpan atau paling dekat dengan bola.' },
+      { q: 'Apakah ada offside dan kartu?', a: 'Tidak. Matchday Football memakai aturan arkade: ada lemparan ke dalam, tendangan sudut, tendangan gawang, serta dua babak, tetapi tanpa offside, pelanggaran, dan kartu agar tempo permainan tetap tinggi.' },
+      { q: 'Apakah Matchday Football gratis?', a: 'Ya. Game ini gratis dan berjalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login. Semua tim dan pemain di dalamnya fiktif.' },
     ],
   },
   {
     slug: 'balap-kart',
-    name: 'Balap Kart Gaspol',
-    tagline: 'Balap kart 3D sampai 4 pemain, HP jadi stik',
-    description: 'Main Balap Kart Gaspol gratis: balapan kart 3D sampai 4 pemain di satu layar, HP jadi gamepad lewat scan QR. Drift, turbo, roket, tanpa download.',
+    name: 'Turbo Kart',
+    tagline: 'Balap kart 3D hingga 4 pemain, HP sebagai gamepad',
+    description: 'Main Turbo Kart gratis: balap kart 3D hingga 4 pemain di satu layar dengan HP sebagai gamepad lewat scan QR. Drift, mini-turbo, dan item seru.',
     genre: 'Racing',
     tags: ['Balap', 'Multiplayer', 'Aksi'],
     era: 'Modern',
@@ -127,14 +178,14 @@ export const GAMES: Game[] = [
     party: 'kart',
     maxPlayers: 4,
     intro:
-      'Balap Kart Gaspol adalah game balap kart 3D yang bisa dimainkan ramai-ramai di satu layar. Buka game di laptop atau TV, lalu setiap pemain cukup scan kode QR di layar dengan kamera HP: HP langsung berubah menjadi gamepad, tanpa install aplikasi. ' +
-      'Sampai 4 pemain balapan bersama dengan layar terbagi, ditemani pembalap bot. Ada tiga sirkuit (Pantai Senja, Bukit Pinus, dan Kota Neon), drift dengan mini-turbo tiga tingkat, pad turbo, lompatan, serta kotak item berisi nitro, roket pengejar, bom, oli, dan perisai.',
+      'Turbo Kart adalah balap kart 3D untuk dimainkan bersama di satu layar. Layar laptop atau TV menjadi arena, dan setiap pemain cukup memindai kode QR untuk menjadikan HP-nya gamepad. Tidak ada aplikasi yang perlu dipasang. ' +
+      'Hingga empat pemain bertarung dalam layar terbagi bersama pembalap bot. Tersedia tiga sirkuit, yaitu Pantai Senja, Bukit Pinus, dan Kota Neon, dengan drift bertingkat untuk mini-turbo, pad turbo, lompatan, serta kotak item berisi nitro, roket pengejar, bom, oli, dan perisai.',
     howTo: [
-      'Buka halaman ini di laptop, PC, atau TV pintar. Lobi menampilkan kode QR dan kode ruang 4 huruf.',
-      'Setiap pemain scan QR dengan kamera HP (atau buka gameriz.com/pad dan ketik kodenya), isi nama, lalu tekan Gabung. Bisa juga main pakai keyboard (tekan Enter) atau stik (tombol A).',
-      'Pilih sirkuit, jumlah putaran, dan jumlah bot, lalu tekan Mulai Balapan. Pemain pertama juga bisa memulai dari HP-nya.',
-      'Di HP, geser jempol kiri ke kiri/kanan untuk belok; gas berjalan otomatis. Tahan DRIFT sambil menikung, lepas saat percikan berubah warna untuk mini-turbo.',
-      'Lewati kotak "?" untuk dapat item, lalu tekan ITEM untuk memakainya. Selesaikan semua putaran secepat mungkin dan rebut posisi pertama.',
+      'Buka halaman ini di laptop, PC, atau smart TV. Lobi akan menampilkan kode QR beserta kode ruang empat huruf.',
+      'Pindai QR dengan kamera HP (atau buka gameriz.com/pad lalu masukkan kodenya), isi nama, dan tekan Gabung. Keyboard (Enter) dan stik (tombol A) juga bisa dipakai.',
+      'Pilih sirkuit, jumlah putaran, dan jumlah bot, lalu tekan Mulai Balapan. Pemain pertama juga bisa memulai dari HP.',
+      'Geser jempol kiri untuk berbelok; gas berjalan otomatis. Tahan DRIFT di tikungan dan lepaskan saat percikan berganti warna untuk mendapat mini-turbo.',
+      'Lewati kotak "?" untuk mendapat item, lalu tekan ITEM untuk memakainya. Selesaikan semua putaran secepat mungkin dan amankan posisi pertama.',
     ],
     keys: [
       { key: '← → / A D', touch: 'Geser stik kiri, atau miringkan HP', action: 'Belok' },
@@ -145,25 +196,25 @@ export const GAMES: Game[] = [
       { key: 'Esc / P', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Tekan gas tepat saat hitungan "2" berganti ke "1" untuk turbo saat start. Terlalu awal tidak dapat apa-apa.',
-      'Drift makin lama makin kuat: percikan biru, lalu oranye, lalu ungu. Lepas DRIFT saat ungu untuk turbo terpanjang.',
-      'Ambil jalur dalam tikungan dan hindari bahu jalan berpasir atau berumput, karena kecepatan turun banyak.',
-      'Simpan perisai saat memimpin: perisai menahan satu roket atau bom. Oli paling efektif dijatuhkan di tikungan sempit.',
-      'Mendarat dari lompatan tinggi memberi turbo kecil. Lewati pad oranye bergaris panah untuk dorongan tambahan.',
+      'Tekan gas tepat saat hitungan "2" berganti ke "1" untuk start dengan turbo. Terlalu awal justru tidak memberi apa-apa.',
+      'Drift makin kuat makin lama ditahan: percikan biru, lalu oranye, lalu ungu. Lepaskan saat ungu untuk turbo terpanjang.',
+      'Ambil jalur dalam di tikungan dan hindari pasir atau rumput di tepi lintasan karena kecepatan akan anjlok.',
+      'Simpan perisai saat memimpin karena perisai menahan satu roket atau bom. Oli paling efektif dijatuhkan di tikungan sempit.',
+      'Pendaratan dari lompatan tinggi memberi dorongan kecil. Pad oranye bergaris panah memberi tambahan kecepatan.',
     ],
     faq: [
-      { q: 'Bagaimana cara memakai HP sebagai gamepad?', a: 'Buka game di laptop atau TV, lalu scan kode QR yang tampil di lobi dengan kamera HP. Halaman gamepad terbuka di browser HP, isi nama dan tekan Gabung. Tidak perlu install aplikasi, cukup HP dan laptop sama-sama terhubung ke internet.' },
-      { q: 'Berapa pemain yang bisa main bersama?', a: 'Sampai 4 pemain di satu layar dengan layar terbagi. Sisa slot di grid start diisi pembalap bot, jumlahnya bisa diatur dari 0 sampai 7.' },
-      { q: 'Apakah HP dan laptop harus di Wi-Fi yang sama?', a: 'Tidak harus. HP dan laptop tersambung lewat server Gameriz, jadi HP dengan data seluler pun bisa. Koneksi yang stabil membuat kontrol terasa lebih responsif.' },
-      { q: 'Bisa main sendiri tanpa HP tambahan?', a: 'Bisa. Main dengan keyboard atau stik di laptop/PC, atau buka game langsung di HP dan tekan "Main di HP ini" untuk kontrol layar sentuh.' },
-      { q: 'Apakah Balap Kart Gaspol gratis?', a: 'Ya, gratis dan langsung jalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login.' },
+      { q: 'Bagaimana cara memakai HP sebagai gamepad?', a: 'Buka game di laptop atau TV, lalu pindai kode QR di lobi dengan kamera HP. Halaman gamepad terbuka di browser; isi nama dan tekan Gabung. Tidak perlu memasang aplikasi, cukup pastikan HP dan laptop terhubung ke internet.' },
+      { q: 'Berapa orang yang bisa bermain bersama?', a: 'Hingga empat pemain di satu layar dengan tampilan terbagi. Slot tersisa di grid start diisi pembalap bot, jumlahnya bisa diatur dari 0 sampai 7.' },
+      { q: 'Apakah HP dan laptop harus di Wi-Fi yang sama?', a: 'Tidak. HP dan laptop tersambung lewat server Gameriz, sehingga HP dengan data seluler pun bisa ikut. Koneksi yang stabil membuat kontrol terasa lebih responsif.' },
+      { q: 'Bisakah bermain sendiri tanpa HP?', a: 'Bisa. Gunakan keyboard atau stik di laptop/PC, atau buka game langsung di HP dan pilih "Main di HP ini" untuk kontrol layar sentuh.' },
+      { q: 'Apakah Turbo Kart gratis?', a: 'Ya. Turbo Kart gratis dan berjalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login.' },
     ],
   },
   {
     slug: 'ular-neon',
     name: 'Ular Neon',
-    tagline: 'Ular retro yang makin panjang dan makin cepat',
-    description: 'Main Ular Neon gratis tanpa download: kendalikan ular, makan orb, kejar koin bonus, dan hindari dinding. Bisa di HP dan PC.',
+    tagline: 'Ular klasik bernuansa neon yang terus bertambah cepat',
+    description: 'Main Ular Neon gratis tanpa download: arahkan ular, makan orb, kejar koin bonus, dan hindari dinding. Bisa dimainkan di HP maupun PC.',
     genre: 'Arcade',
     tags: ['Retro', 'Arcade'],
     era: 'Retro',
@@ -175,38 +226,38 @@ export const GAMES: Game[] = [
     scoreLabel: 'Skor',
     minutes: '2–5 menit per ronde',
     intro:
-      'Ular Neon adalah game ular klasik dengan tampilan lampu neon. Ularmu terus bergerak; tugasmu mengarahkannya ke orb hijau agar tubuhnya memanjang. ' +
-      'Setiap lima orb, kecepatan naik sedikit, dan sesekali muncul koin emas yang hanya bertahan beberapa detik. Ronde selesai saat kepala ular menabrak dinding atau tubuhnya sendiri.',
+      'Ular Neon menghidupkan kembali game ular klasik dengan sentuhan lampu neon. Ular terus bergerak, dan tugasmu mengarahkannya ke orb hijau agar tubuhnya memanjang. ' +
+      'Setiap lima orb, kecepatannya naik satu tingkat. Sesekali koin emas muncul, tetapi hanya bertahan beberapa detik. Ronde berakhir begitu kepala ular menabrak dinding atau tubuhnya sendiri.',
     howTo: [
-      'Tekan Mulai atau tombol spasi. Ular langsung bergerak ke kanan.',
-      'Belokkan ular dengan tombol panah, WASD, swipe di layar, atau tombol arah di bawah layar.',
-      'Makan orb hijau (+10 poin) agar ular bertambah panjang.',
-      'Kejar koin emas yang berkedip (+50 poin) sebelum hilang.',
-      'Hindari dinding dan tubuh ularmu sendiri. Satu tabrakan = game over.',
+      'Tekan Mulai atau spasi. Ular akan bergerak ke kanan.',
+      'Belokkan ular dengan tombol panah, WASD, usapan di layar, atau tombol arah di bawah layar.',
+      'Makan orb hijau (+10 poin) untuk menambah panjang ular.',
+      'Kejar koin emas yang berkedip (+50 poin) sebelum menghilang.',
+      'Hindari dinding dan tubuh ular sendiri. Satu tabrakan mengakhiri ronde.',
     ],
     keys: [
-      { key: '← ↑ → ↓ / W A S D', touch: 'Swipe atau tombol arah', action: 'Belok' },
+      { key: '← ↑ → ↓ / W A S D', touch: 'Usap atau tombol arah', action: 'Belok' },
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
       { key: 'Spasi / Enter', touch: 'Ketuk Mulai', action: 'Mulai / main lagi' },
     ],
     tips: [
-      'Jangan langsung mengejar orb. Biasakan menyusuri pinggir arena agar bagian tengah tetap lapang.',
-      'Saat ular sudah panjang, gerakkan ular seperti pola zig-zag rapi supaya tidak terjebak oleh tubuh sendiri.',
-      'Koin emas bernilai lima kali orb biasa, tapi jangan mengambil risiko menabrak hanya demi koin.',
-      'Tekan dua arah dengan cepat (mis. atas lalu kiri) untuk putar balik dalam dua langkah.',
+      'Jangan selalu mengejar orb lewat jalur terpendek. Menyusuri tepi arena membuat bagian tengah tetap lapang.',
+      'Saat ular sudah panjang, bergeraklah dalam pola zig-zag yang rapi agar tidak terkurung tubuh sendiri.',
+      'Koin emas bernilai lima kali orb, tetapi tidak sebanding dengan risiko menabrak.',
+      'Tekan dua arah berurutan dengan cepat (misalnya atas lalu kiri) untuk berbalik arah dalam dua langkah.',
     ],
     faq: [
-      { q: 'Apakah game Ular Neon gratis?', a: 'Ya. Ular Neon bisa dimainkan gratis langsung di browser HP atau PC tanpa download dan tanpa login.' },
-      { q: 'Kenapa ular makin cepat?', a: 'Setiap lima orb yang dimakan, kecepatan ular naik satu tingkat sampai batas tertentu. Ini membuat skor tinggi lebih menantang.' },
-      { q: 'Bagaimana cara main Ular Neon di HP?', a: 'Geser jari (swipe) di area permainan ke arah yang diinginkan, atau pakai tombol arah yang muncul di bawah layar.' },
-      { q: 'Apakah skor tertinggi saya tersimpan?', a: 'Skor tertinggi disimpan di browser perangkatmu. Skor akan hilang jika data situs di browser dihapus.' },
+      { q: 'Apakah Ular Neon gratis?', a: 'Ya. Ular Neon bisa dimainkan gratis di browser HP maupun PC tanpa download dan tanpa login.' },
+      { q: 'Kenapa ular makin cepat?', a: 'Setiap lima orb yang dimakan, kecepatan ular naik satu tingkat hingga batas tertentu. Itulah yang membuat skor tinggi terasa menantang.' },
+      { q: 'Bagaimana cara bermain di HP?', a: 'Usap area permainan ke arah yang diinginkan, atau gunakan tombol arah di bawah layar.' },
+      { q: 'Apakah skor tertinggi tersimpan?', a: 'Skor tertinggi disimpan di browser perangkatmu dan akan hilang bila data situs dihapus.' },
     ],
   },
   {
     slug: 'pecah-bata',
     name: 'Pecah Bata',
-    tagline: 'Pantulkan bola, hancurkan semua bata, naik level',
-    description: 'Main Pecah Bata online gratis: pantulkan bola dengan papan, hancurkan bata warna-warni, ambil power-up, dan tembus level berikutnya.',
+    tagline: 'Pantulkan bola, runtuhkan dinding bata, naik level',
+    description: 'Main Pecah Bata online gratis: pantulkan bola dengan papan, hancurkan bata warna-warni, kumpulkan power-up, dan tembus level berikutnya.',
     genre: 'Arcade',
     tags: ['Retro', 'Arcade', 'Aksi'],
     era: 'Retro',
@@ -218,14 +269,14 @@ export const GAMES: Game[] = [
     scoreLabel: 'Skor',
     minutes: '3–8 menit per ronde',
     intro:
-      'Pecah Bata adalah game arcade pemantul bola. Gerakkan papan di bawah layar untuk memantulkan bola ke susunan bata di atas. ' +
-      'Bata berwarna gelap butuh dua pukulan, dan sebagian bata menjatuhkan power-up: papan melebar atau nyawa tambahan. Bersihkan semua bata untuk naik level dengan susunan baru yang lebih rapat.',
+      'Pecah Bata adalah arkade pemantul bola klasik. Gerakkan papan di dasar layar untuk memantulkan bola ke susunan bata di atasnya. ' +
+      'Bata gelap butuh dua pukulan, dan sebagian bata menjatuhkan power-up berupa papan lebar atau nyawa tambahan. Bersihkan semua bata untuk naik ke level berikutnya dengan susunan yang lebih rapat.',
     howTo: [
       'Tekan Mulai, lalu tekan spasi atau ketuk layar untuk meluncurkan bola.',
-      'Geser papan dengan mouse, jari, tombol panah, atau A/D.',
-      'Pantulkan bola ke bata. Bata biasa pecah sekali pukul (+10), bata gelap dua kali (+25).',
-      'Tangkap power-up yang jatuh: ↔ papan lebar, ♥ nyawa tambahan.',
-      'Kamu punya 3 nyawa. Bola jatuh melewati papan = nyawa berkurang.',
+      'Gerakkan papan dengan mouse, jari, tombol panah, atau A/D.',
+      'Pantulkan bola ke bata. Bata biasa pecah dalam satu pukulan (+10), bata gelap dalam dua (+25).',
+      'Tangkap power-up yang jatuh: ↔ untuk papan lebar, ♥ untuk nyawa tambahan.',
+      'Kamu punya tiga nyawa. Setiap bola yang lolos melewati papan mengurangi satu nyawa.',
     ],
     keys: [
       { key: '← → / A D / mouse', touch: 'Geser jari atau tombol kiri/kanan', action: 'Gerakkan papan' },
@@ -233,23 +284,23 @@ export const GAMES: Game[] = [
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Arah pantulan bergantung pada titik bola mengenai papan: kena ujung papan, bola memantul lebih miring.',
-      'Buka "terowongan" di sisi kiri atau kanan bata. Bola yang masuk ke atas susunan bata akan memecahkan banyak bata sekaligus.',
-      'Ambil power-up hanya jika aman. Kehilangan bola demi power-up lebih rugi.',
-      'Bola sedikit lebih cepat di setiap level, jadi siapkan papan di tengah setelah setiap pantulan.',
+      'Arah pantulan bergantung pada titik kontak: bola yang mengenai ujung papan memantul lebih miring.',
+      'Buka celah di sisi kiri atau kanan susunan. Bola yang lolos ke atas bata akan memecahkan banyak bata sekaligus.',
+      'Ambil power-up hanya bila aman. Kehilangan bola demi power-up jauh lebih merugikan.',
+      'Bola sedikit lebih cepat di setiap level, jadi kembalikan papan ke tengah setelah setiap pantulan.',
     ],
     faq: [
-      { q: 'Berapa level di Pecah Bata?', a: 'Level tidak terbatas. Setelah beberapa susunan awal, susunan bata dibuat bervariasi dan bola makin cepat di setiap level.' },
-      { q: 'Bagaimana cara main Pecah Bata di HP?', a: 'Geser jari di area permainan untuk memindahkan papan, lalu ketuk layar untuk meluncurkan bola. Tombol kiri/kanan juga tersedia di bawah layar.' },
-      { q: 'Apa fungsi bata gelap?', a: 'Bata gelap lebih keras: butuh dua pukulan untuk pecah, tetapi poinnya lebih besar (+25).' },
-      { q: 'Apakah perlu install aplikasi?', a: 'Tidak. Pecah Bata berjalan langsung di browser, ringan, dan bisa dimainkan offline setelah halaman terbuka.' },
+      { q: 'Berapa jumlah level di Pecah Bata?', a: 'Tidak terbatas. Setelah beberapa susunan awal, pola bata dibuat bervariasi dan bola bergerak makin cepat di setiap level.' },
+      { q: 'Bagaimana cara bermain di HP?', a: 'Geser jari di area permainan untuk memindahkan papan, lalu ketuk layar untuk meluncurkan bola. Tombol kiri/kanan juga tersedia di bawah layar.' },
+      { q: 'Apa bedanya bata gelap?', a: 'Bata gelap lebih keras dan butuh dua pukulan untuk pecah, tetapi nilainya lebih besar (+25).' },
+      { q: 'Apakah perlu memasang aplikasi?', a: 'Tidak. Pecah Bata berjalan di browser, ringan, dan tetap bisa dimainkan offline setelah halaman terbuka.' },
     ],
   },
   {
     slug: 'gabung-angka',
     name: 'Gabung Angka',
-    tagline: 'Geser petak, gabungkan angka kembar, pecahkan rekormu',
-    description: 'Main Gabung Angka gratis: geser petak di papan 4×4, gabungkan angka yang sama, dan raih angka setinggi mungkin. Puzzle santai untuk HP dan PC.',
+    tagline: 'Geser petak, satukan angka kembar, kejar rekor baru',
+    description: 'Main Gabung Angka gratis: geser petak di papan 4×4, satukan angka yang sama, dan raih petak setinggi mungkin. Puzzle santai untuk HP dan PC.',
     genre: 'Puzzle',
     tags: ['Puzzle', 'Santai'],
     era: 'Modern',
@@ -262,38 +313,38 @@ export const GAMES: Game[] = [
     scoreLabel: 'Skor',
     minutes: '5–15 menit per ronde',
     intro:
-      'Gabung Angka adalah puzzle geser di papan 4×4. Setiap kali kamu menggeser, semua petak meluncur ke arah itu, dan dua petak berangka sama yang bertabrakan bergabung menjadi satu petak bernilai dua kali lipat. ' +
-      'Setelah setiap langkah, satu petak baru (2 atau 4) muncul. Permainan selesai ketika papan penuh dan tidak ada lagi petak yang bisa digabung.',
+      'Gabung Angka adalah puzzle geser di papan 4×4. Setiap geseran membuat semua petak meluncur ke satu arah, dan dua petak berangka sama yang bertemu akan menyatu menjadi satu petak bernilai dua kali lipat. ' +
+      'Setelah setiap langkah, satu petak baru bernilai 2 atau 4 muncul. Permainan berakhir ketika papan penuh dan tidak ada lagi petak yang bisa digabung.',
     howTo: [
-      'Tekan Mulai. Dua petak pertama muncul di papan.',
-      'Geser ke atas, bawah, kiri, atau kanan dengan tombol panah, WASD, atau swipe.',
-      'Petak dengan angka sama yang bertemu akan bergabung. Nilai gabungan ditambahkan ke skor.',
+      'Tekan Mulai. Dua petak pertama akan muncul di papan.',
+      'Geser ke atas, bawah, kiri, atau kanan dengan tombol panah, WASD, atau usapan.',
+      'Petak berangka sama yang bertemu akan bergabung, dan nilainya ditambahkan ke skor.',
       'Satu petak baru muncul setelah setiap geseran yang mengubah papan.',
-      'Game over saat papan penuh dan tidak ada gabungan yang mungkin. Tekan U untuk membatalkan satu langkah (sekali per petak baru).',
+      'Permainan selesai saat papan penuh tanpa kemungkinan gabungan. Tekan U untuk membatalkan satu langkah (sekali per petak baru).',
     ],
     keys: [
-      { key: '← ↑ → ↓ / W A S D', touch: 'Swipe atau tombol arah', action: 'Geser semua petak' },
+      { key: '← ↑ → ↓ / W A S D', touch: 'Usap atau tombol arah', action: 'Geser semua petak' },
       { key: 'U', touch: 'Tombol ↶ di samping tombol arah', action: 'Batalkan satu langkah' },
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Pilih satu sudut (mis. kiri bawah) dan simpan petak terbesar di sana sepanjang permainan.',
-      'Hindari menggeser ke arah yang berlawanan dengan sudut pilihanmu kecuali terpaksa.',
-      'Jaga satu baris penuh di sisi sudut agar petak besar tidak tergeser keluar posisi.',
-      'Gabungkan petak kecil lebih dulu. Papan yang penuh petak kecil cepat membuat buntu.',
+      'Pilih satu sudut, misalnya kiri bawah, dan pertahankan petak terbesar di sana sepanjang permainan.',
+      'Hindari menggeser ke arah yang menjauhi sudut pilihanmu kecuali benar-benar terpaksa.',
+      'Jaga agar baris di sisi sudut tetap penuh supaya petak besar tidak tergeser dari posisinya.',
+      'Satukan petak kecil lebih dulu. Papan yang dipenuhi petak kecil cepat menemui jalan buntu.',
     ],
     faq: [
-      { q: 'Apa target di game Gabung Angka?', a: 'Tidak ada batas akhir. Targetmu adalah skor dan petak terbesar setinggi mungkin. Pemain baru biasanya menargetkan petak 512, lalu 1024 dan 2048.' },
-      { q: 'Bisakah membatalkan langkah?', a: 'Bisa. Tekan U atau tombol ↶ untuk membatalkan langkah terakhir. Pembatalan hanya bisa sekali sebelum langkah berikutnya.' },
-      { q: 'Apakah Gabung Angka bisa dimainkan offline?', a: 'Bisa. Setelah halaman terbuka, game berjalan sepenuhnya di browser tanpa koneksi internet.' },
-      { q: 'Cocok untuk anak-anak?', a: 'Ya. Gabung Angka tidak punya kekerasan dan membantu melatih logika serta perkalian dua.' },
+      { q: 'Apa target dalam Gabung Angka?', a: 'Tidak ada garis akhir. Targetnya skor dan petak terbesar setinggi mungkin. Pemain baru umumnya mengincar 512, lalu 1024 dan 2048.' },
+      { q: 'Bisakah membatalkan langkah?', a: 'Bisa. Tekan U atau tombol ↶ untuk membatalkan langkah terakhir. Pembatalan hanya tersedia sekali sebelum langkah berikutnya.' },
+      { q: 'Apakah bisa dimainkan offline?', a: 'Bisa. Setelah halaman terbuka, game berjalan sepenuhnya di browser tanpa koneksi internet.' },
+      { q: 'Apakah cocok untuk anak-anak?', a: 'Ya. Gabung Angka bebas kekerasan dan membantu melatih logika serta pemahaman kelipatan dua.' },
     ],
   },
   {
     slug: 'kurir-lompat',
     name: 'Kurir Lompat',
-    tagline: 'Lari di atap kota malam, lompati kotak dan celah',
-    description: 'Main Kurir Lompat gratis: game lari tanpa akhir di atap kota. Lompat, lompat ganda, kumpulkan paket, dan cetak jarak terjauh.',
+    tagline: 'Berlari di atap kota malam, lompati rintangan dan celah',
+    description: 'Main Kurir Lompat gratis: endless runner di atap kota malam. Lompat, lompat ganda, kumpulkan paket, dan cetak jarak terjauhmu.',
     genre: 'Endless runner',
     tags: ['Aksi', 'Arcade'],
     era: 'Modern',
@@ -305,36 +356,36 @@ export const GAMES: Game[] = [
     scoreLabel: 'Skor',
     minutes: '1–4 menit per ronde',
     intro:
-      'Kurir Lompat adalah game lari tanpa akhir (endless runner). Kamu kurir paket yang berlari di atap gedung kota pada malam hari. ' +
-      'Kurir berlari otomatis; kamu cukup menentukan kapan melompat melewati kotak, antena, dan celah antar-gedung. Kecepatan bertambah seiring jarak, dan paket yang dikumpulkan menambah skor.',
+      'Kurir Lompat adalah endless runner dengan latar atap gedung kota pada malam hari. Kamu berperan sebagai kurir paket yang terus berlari tanpa henti. ' +
+      'Larinya otomatis, jadi tugasmu hanya menentukan kapan melompati kotak, antena, dan celah antargedung. Kecepatan meningkat seiring jarak, dan setiap paket yang terkumpul menambah skor.',
     howTo: [
-      'Tekan Mulai. Kurir langsung berlari ke kanan.',
+      'Tekan Mulai. Kurir akan berlari ke kanan.',
       'Tekan spasi, panah atas, klik, atau ketuk layar untuk melompat.',
       'Tekan sekali lagi saat di udara untuk lompat ganda.',
-      'Tahan tombol lebih lama untuk lompatan lebih tinggi.',
-      'Skor = jarak dalam meter + 25 per paket. Ambil paket dan hindari rintangan atau jatuh ke celah.',
+      'Tahan tombol lebih lama untuk lompatan yang lebih tinggi.',
+      'Skor dihitung dari jarak dalam meter ditambah 25 per paket. Hindari rintangan dan jangan sampai jatuh ke celah.',
     ],
     keys: [
       { key: 'Spasi / ↑ / W / klik', touch: 'Ketuk layar atau tombol lompat', action: 'Lompat (tekan lagi = lompat ganda)' },
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Lompat sedikit lebih awal untuk celah lebar, dan simpan lompat ganda untuk koreksi.',
-      'Lompatan pendek (tekan sebentar) lebih aman untuk kotak rendah karena kamu cepat mendarat lagi.',
-      'Lihat jauh ke depan: rintangan berikutnya muncul dari sisi kanan layar.',
-      'Jarak adalah skor utama; jangan memaksakan diri mengambil paket yang berisiko.',
+      'Melompatlah sedikit lebih awal di celah lebar dan simpan lompat ganda untuk koreksi.',
+      'Lompatan pendek lebih aman untuk kotak rendah karena kamu mendarat lebih cepat.',
+      'Arahkan pandangan jauh ke depan. Rintangan berikutnya selalu muncul dari sisi kanan layar.',
+      'Jarak adalah sumber skor utama. Jangan memaksakan diri mengejar paket di posisi berisiko.',
     ],
     faq: [
-      { q: 'Apakah Kurir Lompat punya akhir?', a: 'Tidak. Kurir Lompat adalah endless runner: kamu berlari sejauh mungkin sampai menabrak rintangan atau jatuh.' },
-      { q: 'Bagaimana cara lompat ganda?', a: 'Tekan tombol lompat sekali untuk melompat, lalu tekan sekali lagi saat masih di udara.' },
-      { q: 'Apakah game ini ringan di HP kentang?', a: 'Ya. Game digambar langsung di kanvas browser tanpa aset berat, jadi tetap lancar di HP entry-level.' },
-      { q: 'Kenapa makin lama makin cepat?', a: 'Kecepatan lari naik perlahan seiring jarak agar tantangan terus bertambah.' },
+      { q: 'Apakah Kurir Lompat punya akhir?', a: 'Tidak. Sebagai endless runner, tujuanmu berlari sejauh mungkin sampai menabrak rintangan atau terjatuh.' },
+      { q: 'Bagaimana cara lompat ganda?', a: 'Tekan tombol lompat sekali, lalu tekan lagi selagi masih di udara.' },
+      { q: 'Apakah ringan di HP spesifikasi rendah?', a: 'Ya. Game digambar langsung di kanvas browser tanpa aset berat, sehingga tetap lancar di HP entry-level.' },
+      { q: 'Kenapa makin lama makin cepat?', a: 'Kecepatan lari naik bertahap seiring jarak agar tantangannya terus meningkat.' },
     ],
   },
   {
     slug: 'ingat-kartu',
     name: 'Ingat Kartu',
-    tagline: 'Balik kartu, cari pasangan, uji daya ingat',
+    tagline: 'Buka kartu, temukan pasangannya, uji daya ingat',
     description: 'Main Ingat Kartu gratis: game memori mencocokkan pasangan kartu bertema gaming. Selesaikan dengan langkah sesedikit mungkin. Cocok untuk semua umur.',
     genre: 'Puzzle',
     tags: ['Puzzle', 'Santai'],
@@ -348,13 +399,13 @@ export const GAMES: Game[] = [
     lowerIsBetter: true,
     minutes: '1–3 menit per ronde',
     intro:
-      'Ingat Kartu adalah game memori klasik. Enam belas kartu tertutup berisi delapan pasang simbol gaming. Balik dua kartu setiap giliran: jika simbolnya sama, kartu tetap terbuka; jika berbeda, kartu ditutup lagi. ' +
-      'Temukan semua pasangan dengan langkah sesedikit mungkin. Langkah paling sedikit tersimpan sebagai rekor.',
+      'Ingat Kartu adalah game memori klasik. Enam belas kartu tertutup menyimpan delapan pasang simbol gaming. Buka dua kartu setiap giliran; bila simbolnya sama, keduanya tetap terbuka, bila berbeda, keduanya kembali tertutup. ' +
+      'Temukan semua pasangan dengan langkah sesedikit mungkin. Catatan langkah terbaikmu tersimpan sebagai rekor.',
     howTo: [
-      'Tekan Mulai. Semua kartu tertutup diacak.',
+      'Tekan Mulai. Semua kartu tertutup dan diacak.',
       'Klik atau ketuk satu kartu, lalu kartu kedua.',
-      'Kartu yang cocok tetap terbuka. Kartu yang tidak cocok tertutup lagi setelah sesaat.',
-      'Setiap pasangan kartu yang dibuka dihitung satu langkah.',
+      'Kartu yang cocok tetap terbuka, sedangkan yang tidak cocok tertutup kembali setelah sesaat.',
+      'Setiap dua kartu yang dibuka dihitung sebagai satu langkah.',
       'Ronde selesai saat semua pasangan ditemukan. Makin sedikit langkah, makin baik.',
     ],
     keys: [
@@ -363,23 +414,23 @@ export const GAMES: Game[] = [
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Buka kartu secara berurutan per baris di awal agar lebih mudah mengingat posisinya.',
-      'Sebutkan simbolnya dalam hati ("stik di pojok kiri") untuk memperkuat ingatan.',
-      'Jika kartu pertama yang kamu buka sudah pernah terlihat, langsung buka pasangannya.',
-      'Rekor sempurna adalah 8 langkah, tapi 12–16 langkah sudah termasuk bagus.',
+      'Buka kartu baris demi baris di awal agar posisinya lebih mudah diingat.',
+      'Sebutkan simbol dan letaknya dalam hati, misalnya "stik di pojok kiri", untuk memperkuat ingatan.',
+      'Bila kartu pertama yang kamu buka sudah pernah terlihat, segera buka pasangannya.',
+      'Rekor sempurna adalah 8 langkah, tetapi 12–16 langkah sudah tergolong sangat baik.',
     ],
     faq: [
-      { q: 'Berapa langkah minimal di Ingat Kartu?', a: 'Minimal 8 langkah, yaitu jika setiap pasangan langsung ditemukan. Itu hanya mungkin dengan keberuntungan.' },
-      { q: 'Apakah game memori bagus untuk otak?', a: 'Game mencocokkan kartu melatih memori kerja jangka pendek dan konsentrasi. Cocok untuk anak-anak maupun dewasa.' },
-      { q: 'Apakah posisi kartu selalu sama?', a: 'Tidak. Kartu diacak ulang setiap ronde baru.' },
-      { q: 'Bisa dimainkan dengan keyboard?', a: 'Bisa. Pakai tombol panah untuk memilih kartu dan Enter atau spasi untuk membukanya.' },
+      { q: 'Berapa langkah minimal di Ingat Kartu?', a: 'Delapan langkah, yaitu bila setiap pasangan langsung ditemukan. Hasil itu hanya mungkin dengan sedikit keberuntungan.' },
+      { q: 'Apakah game memori bermanfaat?', a: 'Mencocokkan kartu melatih memori kerja jangka pendek dan konsentrasi, cocok untuk anak-anak maupun orang dewasa.' },
+      { q: 'Apakah posisi kartu selalu sama?', a: 'Tidak. Kartu diacak ulang di setiap ronde baru.' },
+      { q: 'Bisakah dimainkan dengan keyboard?', a: 'Bisa. Gunakan tombol panah untuk memilih kartu, lalu Enter atau spasi untuk membukanya.' },
     ],
   },
   {
     slug: 'hujan-meteor',
     name: 'Hujan Meteor',
-    tagline: 'Pesawat luar angkasa melawan badai meteor',
-    description: 'Main Hujan Meteor gratis: tembak dan hindari meteor yang berjatuhan, pecahkan batu besar, ambil perisai. Game shooter arcade ringan di browser.',
+    tagline: 'Pesawat tempur melawan badai meteor',
+    description: 'Main Hujan Meteor gratis: tembak dan hindari meteor yang berjatuhan, pecahkan batu besar, kumpulkan perisai. Shooter arkade ringan di browser.',
     genre: 'Shooter',
     tags: ['Retro', 'Aksi', 'Arcade'],
     era: 'Retro',
@@ -391,14 +442,14 @@ export const GAMES: Game[] = [
     scoreLabel: 'Skor',
     minutes: '2–6 menit per ronde',
     intro:
-      'Hujan Meteor adalah game shooter arcade vertikal. Pesawatmu menembak otomatis ke atas; kamu cukup bergerak ke kiri dan kanan untuk mengarahkan tembakan dan menghindari meteor. ' +
-      'Meteor besar pecah menjadi dua meteor kecil saat ditembak. Kumpulkan perisai dan tembakan ganda dari kapsul yang jatuh, dan bertahanlah selama mungkin saat badai makin deras.',
+      'Hujan Meteor adalah shooter arkade vertikal. Pesawatmu menembak ke atas secara otomatis, sehingga kamu cukup bergerak ke kiri dan kanan untuk membidik sekaligus menghindar. ' +
+      'Meteor besar terbelah menjadi dua saat ditembak. Kumpulkan perisai dan tembakan ganda dari kapsul yang jatuh, lalu bertahanlah selama mungkin saat badai makin deras.',
     howTo: [
-      'Tekan Mulai. Pesawat menembak otomatis.',
-      'Gerakkan pesawat dengan mouse, geser jari, tombol panah, atau A/D.',
-      'Tembak meteor: kecil +10, sedang +20, besar +40. Meteor besar pecah menjadi dua.',
-      'Ambil kapsul biru (perisai) dan kapsul kuning (tembakan ganda selama 8 detik).',
-      'Kamu punya 3 nyawa. Tertabrak meteor tanpa perisai = nyawa berkurang.',
+      'Tekan Mulai. Pesawat akan menembak otomatis.',
+      'Gerakkan pesawat dengan mouse, geseran jari, tombol panah, atau A/D.',
+      'Tembak meteor: kecil +10, sedang +20, besar +40. Meteor besar terbelah menjadi dua.',
+      'Ambil kapsul biru untuk perisai dan kapsul kuning untuk tembakan ganda selama 8 detik.',
+      'Kamu punya tiga nyawa. Setiap tabrakan tanpa perisai mengurangi satu nyawa.',
     ],
     keys: [
       { key: '← → / A D / mouse', touch: 'Geser jari atau tombol kiri/kanan', action: 'Gerakkan pesawat' },
@@ -406,16 +457,16 @@ export const GAMES: Game[] = [
       { key: 'P / Esc', touch: 'Tombol jeda', action: 'Jeda' },
     ],
     tips: [
-      'Tetap di sepertiga bawah tengah layar agar punya ruang menghindar ke dua arah.',
-      'Prioritaskan meteor besar saat masih jauh, karena pecahannya butuh waktu untuk dibersihkan.',
-      'Tembakan ganda paling berguna saat badai deras; jangan memaksakan diri mengambilnya di tengah kerumunan meteor.',
-      'Setelah terkena, kamu kebal sesaat (pesawat berkedip). Pakai momen itu untuk pindah ke posisi aman.',
+      'Bertahanlah di sepertiga bawah bagian tengah layar agar punya ruang menghindar ke dua sisi.',
+      'Prioritaskan meteor besar selagi masih jauh, karena pecahannya butuh waktu untuk dibersihkan.',
+      'Tembakan ganda paling berguna saat badai deras, tetapi jangan memaksakan diri mengambilnya di tengah kerumunan meteor.',
+      'Setelah terkena, pesawat kebal sesaat dan berkedip. Manfaatkan jeda itu untuk pindah ke posisi aman.',
     ],
     faq: [
-      { q: 'Apakah Hujan Meteor perlu menekan tombol tembak?', a: 'Tidak. Pesawat menembak otomatis, jadi kamu cukup fokus bergerak dan menghindar.' },
-      { q: 'Apa isi kapsul yang jatuh?', a: 'Kapsul biru memberi perisai yang menahan satu tabrakan, kapsul kuning memberi tembakan ganda selama 8 detik.' },
-      { q: 'Bisa dimainkan di HP?', a: 'Bisa. Geser jari di area permainan untuk memindahkan pesawat, atau pakai tombol kiri/kanan di bawah layar.' },
-      { q: 'Kenapa meteor makin banyak?', a: 'Jumlah dan kecepatan meteor naik perlahan seiring waktu bertahan, jadi skor tinggi butuh refleks yang makin cepat.' },
+      { q: 'Apakah perlu menekan tombol tembak?', a: 'Tidak. Pesawat menembak otomatis, jadi kamu bisa fokus bergerak dan menghindar.' },
+      { q: 'Apa isi kapsul yang jatuh?', a: 'Kapsul biru memberi perisai yang menahan satu tabrakan, sedangkan kapsul kuning memberi tembakan ganda selama 8 detik.' },
+      { q: 'Bisakah dimainkan di HP?', a: 'Bisa. Geser jari di area permainan untuk memindahkan pesawat, atau gunakan tombol kiri/kanan di bawah layar.' },
+      { q: 'Kenapa meteor makin banyak?', a: 'Jumlah dan kecepatan meteor meningkat bertahap seiring waktu, sehingga skor tinggi menuntut refleks yang makin tajam.' },
     ],
   },
 ];

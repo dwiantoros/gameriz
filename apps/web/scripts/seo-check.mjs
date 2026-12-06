@@ -13,10 +13,10 @@ import { join, relative, sep } from 'node:path';
 const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, Pagefind on /cari only, and the
 // calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them), the /game-online
-// hub + player + one game script per game page, and the 3D party games (Balap Kart Gaspol with its phone gamepad /pad,
-// Sepak Bola Gaspol with /pad-bola), which are also Astro bundles.
+// hub + player + one game script per game page, and the 3D party games (Turbo Kart with its phone gamepad /pad,
+// Matchday Football with /pad-bola, Center Court Tennis with /pad-tenis), which are also Astro bundles.
 // Pages besides /kalkulator that may load Astro bundles (/_astro/*.js).
-const BUNDLE_PAGES = ['/game-online/balap-kart', '/pad', '/game-online/sepak-bola', '/pad-bola'];
+const BUNDLE_PAGES = ['/game-online/balap-kart', '/pad', '/game-online/sepak-bola', '/pad-bola', '/game-online/tenis', '/pad-tenis'];
 const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search|heroes|game-hub|game-shell|games\/[a-z0-9-]+)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
@@ -111,7 +111,7 @@ export async function runSeoCheck(dist) {
 
     const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
     // /cari loads Pagefind's stylesheet; calculator pages add /styles/calc.css, hero pages /styles/hero.css, game pages /styles/game.css.
-    if (blocking > (page === '/game-online/balap-kart' || page === '/game-online/sepak-bola' ? 3 : page.startsWith('/kalkulator') || page.startsWith('/hero-ml') || page.startsWith('/game-online') || page === '/pasang-iklan' ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    if (blocking > (['/game-online/balap-kart', '/game-online/sepak-bola', '/game-online/tenis'].includes(page) ? 3 : page.startsWith('/kalkulator') || page.startsWith('/hero-ml') || page.startsWith('/game-online') || page === '/pasang-iklan' ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
     for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
       const src = attr(s, 'src');
       if (src.startsWith('/_astro/') && !page.startsWith('/kalkulator') && !BUNDLE_PAGES.includes(page)) err(`skrip bundel Astro di luar /kalkulator dan game 3D: ${src}`);

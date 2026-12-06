@@ -1,4 +1,4 @@
-// Halaman /pad-bola: HP menjadi stik untuk Sepak Bola Gaspol yang tampil di layar laptop/TV. Scan QR di layar (atau
+// Halaman /pad-bola: HP menjadi stik untuk Matchday Football yang tampil di layar laptop/TV. Scan QR di layar (atau
 // ketik kode 4 huruf), isi nama, pilih tim, lalu main. Tombol di HP berganti fungsi sesuai situasi (pesan "ctx" dari
 // layar). Input dikirim hanya saat berubah (stik dibatasi ~16 kali/detik, tombol langsung) plus detak tiap 1,5 detik.
 import { CODE_RE, Party, randomId } from '../kart/net';
@@ -135,8 +135,8 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'welcome') {
       if (m.g !== 'bola') {
-        // kode ini milik game lain (mis. Balap Kart): pindah ke gamepad yang sesuai
-        location.replace(`/pad?r=${code}`);
+        // kode ini milik game lain: pindah ke kontroler yang sesuai
+        location.replace(m.g === 'tenis' ? `/pad-tenis?r=${code}` : `/pad?r=${code}`);
         return;
       }
       joined = true;
@@ -225,7 +225,7 @@ function boot(root: HTMLElement) {
         if (s === 'closed' && root.dataset.view !== 'error') status.textContent = 'Koneksi putus, menyambung lagi…';
       },
       onReject: (why) => {
-        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Sepak Bola Gaspol masih terbuka di laptop dan kodenya sama.`);
+        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Matchday Football masih terbuka di laptop dan kodenya sama.`);
         else if (why === 'full') err('Ruang penuh', 'Terlalu banyak HP tersambung ke layar ini.');
       },
     });

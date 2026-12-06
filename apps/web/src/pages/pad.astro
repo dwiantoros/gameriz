@@ -1,12 +1,12 @@
 ---
-// /pad: HP sebagai gamepad untuk Balap Kart Gaspol (/game-online/balap-kart). Halaman aplikasi layar penuh tanpa
+// /pad: HP sebagai gamepad untuk Turbo Kart (/game-online/balap-kart). Halaman aplikasi layar penuh tanpa
 // header/footer situs, noindex. Logika di src/kart/pad.ts; koneksi lewat /api/party/{KODE} (worker/party.ts).
 import { getData } from '../lib/data';
 
 const d = getData('id');
 const siteUrl = d.settings.site.url.replace(/\/$/, '');
-const title = `Gamepad HP Balap Kart Gaspol | ${d.settings.site.name}`;
-const description = 'Jadikan HP gamepad untuk Balap Kart Gaspol: scan QR di layar laptop atau ketik kode ruang, isi nama, lalu balapan bareng sampai 4 pemain.';
+const title = `Gamepad HP Turbo Kart | ${d.settings.site.name}`;
+const description = 'Jadikan HP gamepad untuk Turbo Kart: scan QR di layar laptop atau ketik kode ruang, isi nama, dan balapan bersama hingga 4 pemain.';
 ---
 <!doctype html>
 <html lang="id">
@@ -29,7 +29,7 @@ const description = 'Jadikan HP gamepad untuk Balap Kart Gaspol: scan QR di laya
   <body class="pad-body">
     <main class="pad" data-padapp data-view="join">
       <section class="pad-card" data-v="join">
-        <p class="pad-kicker">Balap Kart Gaspol</p>
+        <p class="pad-kicker">Turbo Kart</p>
         <h1 class="pad-title">HP jadi gamepad</h1>
         <p class="pad-text">Sambungkan HP ini ke game yang terbuka di layar laptop atau TV.</p>
         <form class="pad-form" data-join novalidate>
@@ -45,7 +45,7 @@ const description = 'Jadikan HP gamepad untuk Balap Kart Gaspol: scan QR di laya
           <button type="submit" class="pad-btn">Gabung</button>
           <p class="pad-msg" data-join-msg role="alert"></p>
         </form>
-        <p class="pad-tip">Belum ada layar? Buka <a href="/game-online/balap-kart">Balap Kart Gaspol</a> di laptop, PC, atau TV, lalu scan QR-nya.</p>
+        <p class="pad-tip">Belum ada layar? Buka <a href="/game-online/balap-kart">Turbo Kart</a> di laptop, PC, atau TV, lalu scan QR-nya.</p>
       </section>
 
       <section class="pad-card" data-v="wait" hidden>

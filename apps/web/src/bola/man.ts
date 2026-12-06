@@ -1,4 +1,4 @@
-// Tampilan 3D pemain dan bola Sepak Bola Gaspol. Pemain dibuat dari bentuk dasar (kapsul, bola, kotak) dengan sendi
+// Tampilan 3D pemain dan bola Matchday Football. Pemain dibuat dari bentuk dasar (kapsul, bola, kotak) dengan sendi
 // pinggul/lutut/bahu/siku, dianimasikan secara prosedural dari "pose" (posisi, arah, fase lari, aksi): lari, giring,
 // tendang, tekel, sliding, jatuh, kiper terbang, lempar ke dalam, selebrasi. Nomor punggung digambar di canvas.
 // Pose dibaca dari array (Match.snapshot / Match.replayFrame) supaya tayangan ulang memakai tampilan yang sama.

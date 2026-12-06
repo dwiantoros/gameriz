@@ -1,4 +1,4 @@
-// Halaman /game-online/sepak-bola: layar utama (laptop/TV) Sepak Bola Gaspol. Lobi (QR untuk HP, pemain dan tim
+// Halaman /game-online/sepak-bola: layar utama (laptop/TV) Matchday Football. Lobi (QR untuk HP, pemain dan tim
 // masing-masing, pilihan tim, format 5/7/11 pemain, durasi, level lawan, siang/malam), input (keyboard, stik Gamepad
 // API, HP lewat ruang party, layar sentuh), pertandingan dengan kamera siaran TV, tayangan ulang gol, HUD papan skor,
 // radar, penanda pemain, jeda, dan hasil + statistik. Di lobi dua tim AI bertanding di latar sebagai "mode pamer".

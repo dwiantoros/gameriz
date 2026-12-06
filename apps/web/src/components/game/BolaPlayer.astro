@@ -1,5 +1,5 @@
 ---
-// Pemutar Sepak Bola Gaspol (game "party"): kanvas 3D + HUD (papan skor, radar, penanda pemain) + lobi (QR untuk HP,
+// Pemutar Matchday Football (game "party"): kanvas 3D + HUD (papan skor, radar, penanda pemain) + lobi (QR untuk HP,
 // pemain dan timnya, pilihan tim/format/durasi/level/siang-malam) + hasil + jeda + kontrol sentuh. Logika di
 // src/bola/host.ts (dibundel Astro ke /_astro/). HP pemain membuka /pad-bola?r={KODE} (src/pages/pad-bola.astro) dan
 // tersambung lewat /api/party/{KODE} (worker/party.ts). Gaya: public/styles/kart.css (bagian umum + bagian bola).
@@ -57,7 +57,7 @@ const { game: g } = Astro.props;
             <span class="kl-chip kl-chip--static"><kbd>A</kbd> Stik</span>
             <button type="button" class="kl-chip kl-chip--touch" data-act="touch">Main di HP ini</button>
           </div>
-          <p class="kl-small bl-tip">Tekan tombol tim (⇄) untuk pindah tim. Satu tim = main bareng lawan CPU, beda tim = saling lawan.</p>
+          <p class="kl-small bl-tip">Pemain dalam satu tim bekerja sama melawan CPU; pemain di tim berbeda saling berhadapan. Tekan tombol tim (⇄) untuk berpindah.</p>
         </div>
         <div class="kl-card kl-set">
           <p class="kl-h">Pertandingan</p>

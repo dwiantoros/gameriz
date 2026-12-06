@@ -1,4 +1,4 @@
-// Data Sepak Bola Gaspol: tim fiktif (nama dan seragam buatan Gameriz), ukuran lapangan per format (5, 7, atau 11
+// Data Matchday Football: tim fiktif (nama dan seragam buatan Gameriz), ukuran lapangan per format (5, 7, atau 11
 // pemain), dan formasi. Formasi memakai koordinat serang: ax -1 = garis gawang sendiri, +1 = gawang lawan; az -1..1 =
 // lebar lapangan (dicerminkan otomatis untuk tim yang menyerang ke kiri).
 

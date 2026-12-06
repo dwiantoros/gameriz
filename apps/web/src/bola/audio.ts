@@ -1,4 +1,4 @@
-// Suara Sepak Bola Gaspol, disintesis WebAudio tanpa file: dengung penonton yang naik-turun mengikuti serangan,
+// Suara Matchday Football, disintesis WebAudio tanpa file: dengung penonton yang naik-turun mengikuti serangan,
 // sorakan gol, "ooh" saat peluang gagal, tepuk tangan berirama, peluit wasit, tendangan, tiang, jaring, dan tekel.
 
 export class BolaAudio {

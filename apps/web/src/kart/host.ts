@@ -41,7 +41,7 @@ interface View {
 }
 
 const MAX_HUMANS = 4;
-const BOT_NAMES = ['Bang Jago', 'Mbak Turbo', 'Si Kancil', 'Pak Ngebut', 'Neng Nitro', 'Mas Drift', 'Kak Gaspol', 'Om Rem Blong', 'Dek Kilat', 'Tante Ban'];
+const BOT_NAMES = ['Bang Jago', 'Mbak Turbo', 'Si Kancil', 'Pak Ngebut', 'Neng Nitro', 'Mas Drift', 'Kak Kencang', 'Om Rem Blong', 'Dek Kilat', 'Tante Ban'];
 const SETTINGS_KEY = 'gz-kart-settings';
 
 function load<T>(k: string, d: T): T {

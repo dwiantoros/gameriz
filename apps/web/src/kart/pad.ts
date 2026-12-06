@@ -1,4 +1,4 @@
-// Halaman /pad: HP menjadi gamepad untuk Balap Kart Gaspol yang tampil di layar laptop/TV. Pemain scan QR di layar
+// Halaman /pad: HP menjadi gamepad untuk Turbo Kart yang tampil di layar laptop/TV. Pemain scan QR di layar
 // (atau buka /pad dan ketik kode 4 huruf), isi nama, lalu HP tersambung ke ruang party yang sama dengan layar.
 // Input dikirim hanya saat berubah (setir dibatasi ~22 kali/detik) plus detak tiap 1,5 detik.
 import { BTN, CODE_RE, Party, randomId } from './net';
@@ -127,9 +127,9 @@ function boot(root: HTMLElement) {
       return;
     }
     if (m.t === 'welcome') {
-      if (m.g === 'bola') {
-        // kode ini milik Sepak Bola Gaspol: pindah ke gamepad bola
-        location.replace(`/pad-bola?r=${codeIn.value.toUpperCase()}`);
+      if (m.g === 'bola' || m.g === 'tenis') {
+        // kode ini milik Matchday Football / Center Court Tennis: pindah ke kontroler game itu
+        location.replace(`/pad-${m.g}?r=${codeIn.value.toUpperCase()}`);
         return;
       }
       joined = true;
@@ -219,7 +219,7 @@ function boot(root: HTMLElement) {
         if (s === 'closed' && root.dataset.view !== 'error') status.textContent = 'Koneksi putus, menyambung lagi…';
       },
       onReject: (why) => {
-        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Balap Kart Gaspol masih terbuka di laptop dan kodenya sama.`);
+        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Turbo Kart masih terbuka di laptop dan kodenya sama.`);
         else if (why === 'full') err('Ruang penuh', 'Terlalu banyak HP tersambung ke layar ini.');
       },
     });

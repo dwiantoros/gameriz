@@ -1,4 +1,4 @@
-// Sirkuit Balap Kart Gaspol. Lintasan = kurva Catmull-Rom tertutup lewat titik [x, z, y] (y = tinggi). Jalan, pembatas,
+// Sirkuit Turbo Kart. Lintasan = kurva Catmull-Rom tertutup lewat titik [x, z, y] (y = tinggi). Jalan, pembatas,
 // tanggul, garis start, kotak item, dan pad turbo dibangun dari kurva ini (track.ts). Semua sirkuit rancangan Gameriz.
 // Bentuk diperiksa oleh scripts/kart-tracks-check.mjs: radius tikungan cukup lebar dan tidak ada bagian lintasan yang
 // saling berimpit.

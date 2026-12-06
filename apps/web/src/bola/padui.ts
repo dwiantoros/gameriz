@@ -1,4 +1,4 @@
-// Gamepad sentuh Sepak Bola Gaspol (dipakai di HP lewat /pad-bola dan di layar sentuh "Main di HP ini").
+// Gamepad sentuh Matchday Football (dipakai di HP lewat /pad-bola dan di layar sentuh "Main di HP ini").
 // Jempol kiri: stik mengambang (muncul di titik sentuh), dorong penuh = lari cepat. Jempol kanan: tiga tombol yang
 // berganti fungsi sesuai situasi. Menyerang: UMPAN (tahan = lambung), TEMBAK (tahan = isi tenaga, cincin di tombol),
 // TEROBOSAN. Bertahan: GANTI pemain, TEKEL (sambil lari cepat = sliding), KEJAR (tahan = lari otomatis ke bola).

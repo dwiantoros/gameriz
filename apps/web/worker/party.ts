@@ -1,4 +1,4 @@
-// Ruang main "party" untuk game multipemain /game-online (mis. Balap Kart Gaspol): layar laptop/TV menjadi host, HP pemain
+// Ruang main "party" untuk game multipemain /game-online (mis. Turbo Kart): layar laptop/TV menjadi host, HP pemain
 // menjadi gamepad. Satu Durable Object per kode ruang (4 karakter), dipanggil lewat GET /api/party/{KODE} (WebSocket).
 //
 //  - host: ?role=host&id={idHost}. Hanya satu host per ruang; host lain dengan id berbeda ditolak (kode 4009, klien

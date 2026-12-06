@@ -1,4 +1,4 @@
-// Stadion Sepak Bola Gaspol, dibangun prosedural sesuai ukuran lapangan: rumput bergaris pangkas, garis lapangan,
+// Stadion Matchday Football, dibangun prosedural sesuai ukuran lapangan: rumput bergaris pangkas, garis lapangan,
 // gawang dengan jaring yang bergetar saat gol, bendera sudut, papan iklan LED berjalan, tribun bertingkat dengan
 // ribuan penonton (satu InstancedMesh; lompatan dihitung di shader dari gl_InstanceID), atap, menara lampu, langit
 // siang atau malam, dan cahaya (matahari / lampu stadion) dengan bayangan.

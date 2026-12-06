@@ -1,4 +1,4 @@
-// Satu pertandingan Sepak Bola Gaspol: fisika bola (gravitasi, pantulan, gesekan rumput, efek putar, tiang dan jaring
+// Satu pertandingan Matchday Football: fisika bola (gravitasi, pantulan, gesekan rumput, efek putar, tiang dan jaring
 // gawang), pemain (lari, giring, umpan, tembak, tekel, sliding), kiper (posisi, menangkap, menepis, terbang), AI tim
 // (formasi bergeser, menekan, menutup ruang, membuka ruang, mengoper, menembak), aturan arkade (lemparan ke dalam,
 // tendangan sudut, tendangan gawang, kick-off, babak, gol; tanpa offside/pelanggaran), statistik, dan rekaman 7 detik

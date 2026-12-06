@@ -1,4 +1,4 @@
-// Memeriksa bentuk sirkuit Balap Kart Gaspol (src/kart/tracks.ts): radius tikungan minimum dan jarak minimum antara
+// Memeriksa bentuk sirkuit Turbo Kart (src/kart/tracks.ts): radius tikungan minimum dan jarak minimum antara
 // bagian lintasan yang tidak bersebelahan (pembatas tidak boleh saling tembus). Jalankan: node scripts/kart-tracks-check.mjs
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';

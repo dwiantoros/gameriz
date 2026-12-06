@@ -24,6 +24,28 @@ const id = `gc-${g.slug}-${uid}`;
   </defs>
   <rect width="160" height="160" fill={`url(#${id}-bg)`} />
   <rect width="160" height="160" fill={`url(#${id}-glow)`} />
+  {g.slug === 'tenis' && (
+    <g>
+      <path d="M0 160 L34 74 H126 L160 160 Z" fill="#3f7a3a" />
+      <path d="M14 160 L44 80 H116 L146 160 Z" fill="#1e5fa8" />
+      <path d="M14 160 L44 80 H116 L146 160 Z M27 160 L51 80 M133 160 L109 80 M80 80 V100 M80 128 V160 M42 128 H118 M48 100 H112" fill="none" stroke="#f1f5f9" stroke-width="1.5" opacity="0.9" />
+      <path d="M30 112 H130 V100 H30 Z" fill="#0b0d17" opacity="0.35" />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => <path d={`M${34 + k * 10} 101 V112`} stroke="#e5e7eb" stroke-width="0.5" opacity="0.5" />)}
+      <path d="M30 100 H130" stroke="#fff" stroke-width="2.4" />
+      <path d="M30 100 V114 M130 100 V114" stroke="#cbd5e1" stroke-width="2" />
+      <path d="M0 62 Q80 46 160 62 V76 H0 Z" fill="#111827" opacity="0.65" />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((k) => <circle cx={8 + k * 12} cy={60 + (k % 3)} r="2.2" fill={['#e11d48', '#facc15', '#60a5fa', '#f4f4f5'][k % 4]} opacity="0.8" />)}
+      <g transform="translate(104 126) rotate(-32)">
+        <rect x="-3" y="10" width="6" height="22" rx="2.5" fill="#1f2937" />
+        <ellipse cx="0" cy="-6" rx="13" ry="17" fill="none" stroke={g.color} stroke-width="3.4" />
+        <path d="M-8 -18 V6 M-3 -22 V10 M3 -22 V10 M8 -18 V6 M-12 -12 H12 M-13 -5 H13 M-12 2 H12" stroke="#e5e7eb" stroke-width="0.6" opacity="0.8" />
+      </g>
+      <path d="M40 132 Q58 104 70 92" stroke="#fef08a" stroke-width="2" fill="none" stroke-dasharray="3 4" opacity="0.7" />
+      <ellipse cx="73" cy="104" rx="5" ry="1.5" fill="#000" opacity="0.35" />
+      <circle cx="72" cy="88" r="6" fill="#d9f99d" stroke="#a3e635" stroke-width="1" />
+      <path d="M67 86 Q72 90 77 86" stroke="#fff" stroke-width="1" fill="none" opacity="0.85" />
+    </g>
+  )}
   {g.slug === 'sepak-bola' && (
     <g>
       <path d="M0 160 L30 88 H130 L160 160 Z" fill="#1f8a3c" />
