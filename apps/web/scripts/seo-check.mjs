@@ -12,8 +12,11 @@ import { join, relative, sep } from 'node:path';
 
 const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, Pagefind on /cari only, and the
-// calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them), and the /game-online
-// hub + player + one game script per game page.
+// calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them), the /game-online
+// hub + player + one game script per game page, and the 3D party game (Balap Kart Gaspol) with its phone gamepad /pad,
+// which are also Astro bundles.
+// Pages besides /kalkulator that may load Astro bundles (/_astro/*.js).
+const BUNDLE_PAGES = ['/game-online/balap-kart', '/pad'];
 const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search|heroes|game-hub|game-shell|games\/[a-z0-9-]+)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {
@@ -108,10 +111,10 @@ export async function runSeoCheck(dist) {
 
     const blocking = (html.match(/<link rel="stylesheet"[^>]*>/gi) ?? []).length;
     // /cari loads Pagefind's stylesheet; calculator pages add /styles/calc.css, hero pages /styles/hero.css, game pages /styles/game.css.
-    if (blocking > (page.startsWith('/kalkulator') || page.startsWith('/hero-ml') || page.startsWith('/game-online') || page === '/pasang-iklan' ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
+    if (blocking > (page === '/game-online/balap-kart' ? 3 : page.startsWith('/kalkulator') || page.startsWith('/hero-ml') || page.startsWith('/game-online') || page === '/pasang-iklan' ? 2 : 1) && page !== '/cari' && page !== '/en/search') warn(`${blocking} stylesheet render-blocking (target 1)`);
     for (const s of html.match(/<script\b[^>]*\ssrc="[^"]+"[^>]*>/gi) ?? []) {
       const src = attr(s, 'src');
-      if (src.startsWith('/_astro/') && !page.startsWith('/kalkulator')) err(`skrip kalkulator di luar /kalkulator: ${src}`);
+      if (src.startsWith('/_astro/') && !page.startsWith('/kalkulator') && !BUNDLE_PAGES.includes(page)) err(`skrip bundel Astro di luar /kalkulator dan game 3D: ${src}`);
       if (!ALLOWED_SCRIPTS.some((re) => re.test(src))) err(`skrip tidak diizinkan di halaman publik: ${src}`);
       // type="module" scripts are deferred by the browser.
       if (!/\s(async|defer)[\s>=]/.test(s) && !/\stype="module"/.test(s) && !src.startsWith('/pagefind/')) err(`skrip render-blocking (tanpa async/defer): ${src}`);

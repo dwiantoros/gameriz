@@ -24,6 +24,27 @@ const id = `gc-${g.slug}-${uid}`;
   </defs>
   <rect width="160" height="160" fill={`url(#${id}-bg)`} />
   <rect width="160" height="160" fill={`url(#${id}-glow)`} />
+  {g.slug === 'balap-kart' && (
+    <g>
+      <path d="M0 160 L62 70 H98 L160 160 Z" fill="#2b2b33" />
+      <path d="M0 160 L62 70 H66 L8 160 Z M160 160 L98 70 H94 L152 160 Z" fill="#f4f1ea" opacity="0.9" />
+      {[0, 1, 2, 3].map((k) => <rect x={78.5 - k * 0.6} y={78 + k * 22} width={3 + k * 1.2} height={8 + k * 3} fill="#ffd166" opacity="0.85" />)}
+      <circle cx="128" cy="34" r="16" fill="#ffd9a0" opacity="0.85" />
+      <path d="M0 70 Q40 52 80 64 T160 58 V72 H0 Z" fill="#1f2937" opacity="0.6" />
+      <g transform="translate(80 118)">
+        <ellipse cx="0" cy="24" rx="40" ry="7" fill="#000" opacity="0.35" />
+        <rect x="-38" y="6" width="16" height="20" rx="5" fill="#18181b" />
+        <rect x="22" y="6" width="16" height="20" rx="5" fill="#18181b" />
+        <path d="M-26 18 L-22 -4 Q0 -14 22 -4 L26 18 Z" fill={g.color} />
+        <rect x="-30" y="-12" width="60" height="7" rx="3" fill={g.color2} />
+        <circle cx="0" cy="-18" r="11" fill={g.color} stroke="#fff" stroke-width="2" />
+        <path d="M-8 -20 h16 v5 h-16z" fill="#0d1424" />
+        <circle cx="-9" cy="22" r="4" fill="#ffae2a" />
+        <circle cx="9" cy="22" r="4" fill="#ffae2a" />
+      </g>
+      <path d="M36 140 l-14 6 M124 140 l14 6" stroke="#5fc8ff" stroke-width="3" stroke-linecap="round" />
+    </g>
+  )}
   {g.slug === 'ular-neon' && (
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path d="M22 118 H70 V78 H110 V42 H136" stroke={g.color} stroke-width="14" opacity="0.35" />

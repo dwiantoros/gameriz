@@ -6,14 +6,19 @@
 //  3. Real 404s are answered with the static 404 page (/en/404 for English URLs).
 //  4. POST /api/game-email: the email a player gives after 5 minutes on /game-online is stored in D1 (game_emails).
 //  5. POST /api/ad-event: views and clicks of the sponsor ads on /game-online, counted per day in D1 (ad_events).
+//  6. GET /api/party/{KODE} (WebSocket): ruang main multipemain, layar host + HP sebagai gamepad (worker/party.ts).
 //  Paths with repeated slashes ("//game/x") are first 301-redirected to their single-slash form.
 import {
   SPONSOR_SLOTS, escapeHtml, formatDate, jsonForScript, mediaSrcset, mediaUrl, renderArticleBody, safeHttpUrl, type Lang,
 } from '@gameriz/shared';
+import { PartyRoom } from './party';
+
+export { PartyRoom };
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  PARTY: DurableObjectNamespace;
   MEDIA_BASE_URL: string;
   SITE_URL: string;
 }
@@ -303,6 +308,12 @@ export default {
     if (url.pathname === '/api/ad-event') {
       if (req.method !== 'POST') return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } }));
       return saveAdEvent(req, env, url).catch(() => secure(new Response(null, { status: 500 })));
+    }
+    const party = url.pathname.match(/^\/api\/party\/([A-Z2-9]{4})$/);
+    if (party) {
+      // Hanya halaman situs ini yang boleh membuka ruang (situs lain tidak bisa memakai relay ini).
+      if (req.headers.get('Origin') !== url.origin) return secure(new Response('Forbidden', { status: 403 }));
+      return env.PARTY.get(env.PARTY.idFromName(party[1])).fetch(req);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return secure(new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } }));

@@ -4,9 +4,12 @@
 // Setelah GATE_SECONDS detik bermain (total semua game, dihitung di browser), shell meminta email sebelum game lanjut;
 // email dikirim ke POST /api/game-email (worker/index.ts) dan disimpan di D1 (tabel game_emails).
 // JSON-LD: VideoGame + FAQPage + BreadcrumbList.
+// Game "party" (g.party, mis. Balap Kart Gaspol) memakai pemutar 3D sendiri (KartPlayer, HP sebagai gamepad lewat /pad):
+// tanpa game-shell.js, tanpa gerbang email, tanpa popup iklan, dan tanpa kolom iklan samping agar layar balapan lebar.
 import { formatDateId, safeHttpUrl } from '@gameriz/shared';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import GameCover from '../../components/game/GameCover.astro';
+import KartPlayer from '../../components/game/KartPlayer.astro';
 import PostCard from '../../components/PostCard.astro';
 import Layout from '../../layouts/Layout.astro';
 import { absolute, adsFor, getData } from '../../lib/data';
@@ -31,16 +34,16 @@ const others = otherGames(g, 5);
 
 // Iklan langsung (CMS → Iklan → Iklan langsung). AdSense tidak dipakai di dekat game (lihat SponsorSettings).
 const sp = d.settings.sponsor;
-const side = sp.game_sidebar_enabled && safeHttpUrl(sp.game_sidebar_url)
+const side = !g.party && sp.game_sidebar_enabled && safeHttpUrl(sp.game_sidebar_url)
   ? { url: safeHttpUrl(sp.game_sidebar_url), img: safeHttpUrl(sp.game_sidebar_image, { httpsOnly: true }), mob: safeHttpUrl(sp.game_sidebar_image_mobile, { httpsOnly: true }), alt: sp.game_sidebar_alt || 'Iklan' }
   : null;
-const popup = sp.game_popup_enabled && safeHttpUrl(sp.game_popup_url) && safeHttpUrl(sp.game_popup_image, { httpsOnly: true })
+const popup = !g.party && sp.game_popup_enabled && safeHttpUrl(sp.game_popup_url) && safeHttpUrl(sp.game_popup_image, { httpsOnly: true })
   ? { url: safeHttpUrl(sp.game_popup_url), img: safeHttpUrl(sp.game_popup_image, { httpsOnly: true }), alt: sp.game_popup_alt || 'Iklan', brand: sp.game_popup_brand }
   : null;
 const brand = sp.game_brand_slug === g.slug && sp.game_brand_name
   ? { name: sp.game_brand_name, logo: safeHttpUrl(sp.game_brand_logo, { httpsOnly: true }), url: safeHttpUrl(sp.game_brand_url) }
   : null;
-const houseAd = !side?.img && sp.game_house_ad;
+const houseAd = !g.party && !side?.img && sp.game_house_ad;
 const hasAside = !!side?.img || houseAd;
 const adData = { 'data-campaign': sp.campaign, 'data-ends': sp.ends_at || undefined };
 const articles = gamingArticles(d, 4);
@@ -65,8 +68,8 @@ const jsonLd = [
     gamePlatform: ['Web browser', 'Android', 'iOS', 'PC'],
     applicationCategory: 'Game',
     operatingSystem: 'Semua (browser modern)',
-    playMode: 'SinglePlayer',
-    numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 1 },
+    playMode: g.maxPlayers && g.maxPlayers > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
+    numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: g.maxPlayers ?? 1 },
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: 0, priceCurrency: 'IDR', availability: 'https://schema.org/InStock', url },
     datePublished: GAMES_PUBLISHED,
@@ -104,7 +107,7 @@ const pads: Record<string, { btn: string; label: string; icon: string }[]> = {
 };
 const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, icon: 'M9 7L4 12l5 5v-3.5h5a3.5 3.5 0 0 1 0 7h-2v2h2a5.5 5.5 0 0 0 0-11H9z' }] : [])];
 ---
-<Layout title={title} description={g.description} path={gameUrl(g)} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/game.css']}>
+<Layout title={title} description={g.description} path={gameUrl(g)} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={g.party ? ['/styles/game.css', '/styles/kart.css'] : ['/styles/game.css']}>
   <div class="gx gx--game" style={`--gc:${g.color};--gc2:${g.color2}`} data-pagefind-body>
     <Breadcrumb items={crumbs} />
     <header class="gx-gamehead">
@@ -123,6 +126,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
 
     <div class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
 
+    {g.party ? <KartPlayer game={g} /> : (
     <section
       class="gp"
       data-player
@@ -233,6 +237,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
         </div>
       )}
     </section>
+    )}
 
     {hasAside && (
       <aside class="gp-aside" aria-label="Iklan">
@@ -268,7 +273,9 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
       <div class="prose">
         <h2>Tentang game {g.name}</h2>
         <p>{g.intro}</p>
-        <p>Durasi: {g.minutes}. Genre: {g.genre}. Bisa dimainkan di HP (layar sentuh), tablet, dan PC (keyboard/mouse).</p>
+        <p>Durasi: {g.minutes}. Genre: {g.genre}. {g.party
+          ? <>Paling seru di laptop, PC, atau TV dengan HP sebagai gamepad; bisa juga dimainkan sendiri dengan keyboard, stik, atau layar sentuh HP.</>
+          : <>Bisa dimainkan di HP (layar sentuh), tablet, dan PC (keyboard/mouse).</>}</p>
 
         <h2>Cara main {g.name}</h2>
         <ol>{g.howTo.map((s) => <li>{s}</li>)}</ol>
@@ -325,6 +332,6 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
     )}
   </div>
   {(side || popup || brand) && <script defer src="/scripts/sponsor.js" is:inline></script>}
-  <script defer src="/scripts/game-shell.js" is:inline></script>
-  <script defer src={`/scripts/games/${g.slug}.js`} is:inline></script>
+  {!g.party && <script defer src="/scripts/game-shell.js" is:inline></script>}
+  {!g.party && <script defer src={`/scripts/games/${g.slug}.js`} is:inline></script>}
 </Layout>

@@ -1,0 +1,88 @@
+---
+// /pad: HP sebagai gamepad untuk Balap Kart Gaspol (/game-online/balap-kart). Halaman aplikasi layar penuh tanpa
+// header/footer situs, noindex. Logika di src/kart/pad.ts; koneksi lewat /api/party/{KODE} (worker/party.ts).
+import { getData } from '../lib/data';
+
+const d = getData('id');
+const siteUrl = d.settings.site.url.replace(/\/$/, '');
+const title = `Gamepad HP Balap Kart Gaspol | ${d.settings.site.name}`;
+const description = 'Jadikan HP gamepad untuk Balap Kart Gaspol: scan QR di layar laptop atau ketik kode ruang, isi nama, lalu balapan bareng sampai 4 pemain.';
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={`${siteUrl}/pad`} />
+    <meta name="robots" content="noindex, follow" />
+    <meta name="theme-color" content="#0b0d17" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${siteUrl}/og/game-balap-kart.png`} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles/kart.css" />
+  </head>
+  <body class="pad-body">
+    <main class="pad" data-padapp data-view="join">
+      <section class="pad-card" data-v="join">
+        <p class="pad-kicker">Balap Kart Gaspol</p>
+        <h1 class="pad-title">HP jadi gamepad</h1>
+        <p class="pad-text">Sambungkan HP ini ke game yang terbuka di layar laptop atau TV.</p>
+        <form class="pad-form" data-join novalidate>
+          <p class="pad-known" data-code-known hidden>Kode ruang <b data-code-show></b></p>
+          <label class="pad-field" data-code-row>
+            <span>Kode di layar game</span>
+            <input name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="ABCD" />
+          </label>
+          <label class="pad-field">
+            <span>Nama kamu</span>
+            <input name="name" type="text" maxlength="14" placeholder="Pemain" autocomplete="nickname" enterkeyhint="go" />
+          </label>
+          <button type="submit" class="pad-btn">Gabung</button>
+          <p class="pad-msg" data-join-msg role="alert"></p>
+        </form>
+        <p class="pad-tip">Belum ada layar? Buka <a href="/game-online/balap-kart">Balap Kart Gaspol</a> di laptop, PC, atau TV, lalu scan QR-nya.</p>
+      </section>
+
+      <section class="pad-card" data-v="wait" hidden>
+        <p class="pad-me"><span data-me>P?</span><b data-me-name></b></p>
+        <p class="pad-text" data-wait-text>Menyambung…</p>
+        <p class="pad-track">Sirkuit: <b data-track>–</b></p>
+        <div data-lead hidden>
+          <button type="button" class="pad-btn" data-act="start">Mulai balapan</button>
+          <p class="pad-small">Kamu pemain 1, jadi bisa memulai balapan dari HP.</p>
+        </div>
+        <p class="pad-small" data-notlead>Pemain 1 atau layar game akan memulai balapan.</p>
+        <p class="pad-tip">Putar HP mendatar saat balapan. Jempol kiri: geser untuk belok. Jempol kanan: DRIFT, ITEM, REM. Gas otomatis.</p>
+        <p class="pad-status" data-status></p>
+        <button type="button" class="pad-link" data-act="leave">Keluar</button>
+      </section>
+
+      <section class="pad-play" data-v="play" hidden></section>
+
+      <section class="pad-card" data-v="results" hidden>
+        <p class="pad-kicker">Posisi kamu</p>
+        <p class="pad-place" data-res-place>–</p>
+        <p class="pad-text" data-res-total></p>
+        <p class="pad-text" data-res-time></p>
+        <div data-lead-only hidden>
+          <button type="button" class="pad-btn" data-act="again">Balapan lagi</button>
+          <button type="button" class="pad-link" data-act="lobby">Ke lobi</button>
+        </div>
+      </section>
+
+      <section class="pad-card" data-v="error" hidden>
+        <p class="pad-title" data-err-title>Gagal tersambung</p>
+        <p class="pad-text" data-err-text></p>
+        <button type="button" class="pad-btn" data-act="retry">Coba lagi</button>
+      </section>
+    </main>
+    <script>
+      import '../kart/pad';
+    </script>
+  </body>
+</html>

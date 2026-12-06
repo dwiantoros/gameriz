@@ -1,16 +1,18 @@
 // Game online gratis di /game-online (edisi Indonesia saja). Semua game buatan Gameriz sendiri: mekanik genre klasik
-// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa) dengan nama, aturan, dan tampilan sendiri.
-// Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap game ada di public/scripts/games/{slug}.js.
+// (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart) dengan nama, aturan, dan
+// tampilan sendiri. Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap game 2D ada di
+// public/scripts/games/{slug}.js. Game "party" (party: true, mis. Balap Kart Gaspol) punya pemutar 3D sendiri
+// (src/components/game/KartPlayer.astro + src/kart/) dengan HP sebagai gamepad lewat /pad.
 import type { Post, SiteData } from './data';
 
 export const GAME_BASE = '/game-online';
 /** Tanggal halaman game terakhir diperiksa redaksi (YYYY-MM-DD). Naikkan setiap kali game atau teksnya diubah. */
-export const GAMES_UPDATED = '2026-12-05';
+export const GAMES_UPDATED = '2026-12-06';
 export const GAMES_PUBLISHED = '2026-12-05';
 /** Detik bermain (total semua game) sebelum pemain diminta email untuk lanjut. */
 export const GATE_SECONDS = 300;
 
-export type GameTag = 'Retro' | 'Arcade' | 'Puzzle' | 'Santai' | 'Aksi';
+export type GameTag = 'Retro' | 'Arcade' | 'Puzzle' | 'Santai' | 'Aksi' | 'Balap' | 'Multiplayer';
 
 /** Tombol virtual di layar sentuh. dpad = 4 arah, lr = kiri/kanan, lr-a = kiri/kanan + aksi, a = satu tombol aksi, none = ketuk kanvas. */
 export type TouchPad = 'dpad' | 'lr' | 'lr-a' | 'a' | 'none';
@@ -45,9 +47,67 @@ export interface Game {
   keys: { key: string; touch: string; action: string }[];
   tips: string[];
   faq: { q: string; a: string }[];
+  /**
+   * Game 3D multipemain dengan pemutar sendiri (bukan game-shell.js): layar laptop/TV + HP sebagai gamepad (scan QR).
+   * Tanpa gerbang email dan tanpa iklan popup, karena dimainkan bersama dan tidak boleh disela.
+   */
+  party?: boolean;
+  /** Jumlah pemain maksimum (JSON-LD numberOfPlayers). */
+  maxPlayers?: number;
 }
 
 export const GAMES: Game[] = [
+  {
+    slug: 'balap-kart',
+    name: 'Balap Kart Gaspol',
+    tagline: 'Balap kart 3D sampai 4 pemain, HP jadi stik',
+    description: 'Main Balap Kart Gaspol gratis: balapan kart 3D sampai 4 pemain di satu layar, HP jadi gamepad lewat scan QR. Drift, turbo, roket, tanpa download.',
+    genre: 'Racing',
+    tags: ['Balap', 'Multiplayer', 'Aksi'],
+    era: 'Modern',
+    color: '#ff5a1f',
+    color2: '#8a1c0c',
+    w: 1280,
+    h: 720,
+    pad: 'none',
+    scoreLabel: 'Waktu',
+    lowerIsBetter: true,
+    minutes: '3–5 menit per balapan',
+    party: true,
+    maxPlayers: 4,
+    intro:
+      'Balap Kart Gaspol adalah game balap kart 3D yang bisa dimainkan ramai-ramai di satu layar. Buka game di laptop atau TV, lalu setiap pemain cukup scan kode QR di layar dengan kamera HP: HP langsung berubah menjadi gamepad, tanpa install aplikasi. ' +
+      'Sampai 4 pemain balapan bersama dengan layar terbagi, ditemani pembalap bot. Ada tiga sirkuit (Pantai Senja, Bukit Pinus, dan Kota Neon), drift dengan mini-turbo tiga tingkat, pad turbo, lompatan, serta kotak item berisi nitro, roket pengejar, bom, oli, dan perisai.',
+    howTo: [
+      'Buka halaman ini di laptop, PC, atau TV pintar. Lobi menampilkan kode QR dan kode ruang 4 huruf.',
+      'Setiap pemain scan QR dengan kamera HP (atau buka gameriz.com/pad dan ketik kodenya), isi nama, lalu tekan Gabung. Bisa juga main pakai keyboard (tekan Enter) atau stik (tombol A).',
+      'Pilih sirkuit, jumlah putaran, dan jumlah bot, lalu tekan Mulai Balapan. Pemain pertama juga bisa memulai dari HP-nya.',
+      'Di HP, geser jempol kiri ke kiri/kanan untuk belok; gas berjalan otomatis. Tahan DRIFT sambil menikung, lepas saat percikan berubah warna untuk mini-turbo.',
+      'Lewati kotak "?" untuk dapat item, lalu tekan ITEM untuk memakainya. Selesaikan semua putaran secepat mungkin dan rebut posisi pertama.',
+    ],
+    keys: [
+      { key: '← → / A D', touch: 'Geser stik kiri, atau miringkan HP', action: 'Belok' },
+      { key: '↑ / W', touch: 'Otomatis', action: 'Gas' },
+      { key: '↓ / S', touch: 'Tombol REM', action: 'Rem / mundur' },
+      { key: 'Spasi / Shift', touch: 'Tombol DRIFT', action: 'Lompat kecil + drift' },
+      { key: 'E / X', touch: 'Tombol ITEM', action: 'Pakai item' },
+      { key: 'Esc / P', touch: 'Tombol jeda', action: 'Jeda' },
+    ],
+    tips: [
+      'Tekan gas tepat saat hitungan "2" berganti ke "1" untuk turbo saat start. Terlalu awal tidak dapat apa-apa.',
+      'Drift makin lama makin kuat: percikan biru, lalu oranye, lalu ungu. Lepas DRIFT saat ungu untuk turbo terpanjang.',
+      'Ambil jalur dalam tikungan dan hindari bahu jalan berpasir atau berumput, karena kecepatan turun banyak.',
+      'Simpan perisai saat memimpin: perisai menahan satu roket atau bom. Oli paling efektif dijatuhkan di tikungan sempit.',
+      'Mendarat dari lompatan tinggi memberi turbo kecil. Lewati pad oranye bergaris panah untuk dorongan tambahan.',
+    ],
+    faq: [
+      { q: 'Bagaimana cara memakai HP sebagai gamepad?', a: 'Buka game di laptop atau TV, lalu scan kode QR yang tampil di lobi dengan kamera HP. Halaman gamepad terbuka di browser HP, isi nama dan tekan Gabung. Tidak perlu install aplikasi, cukup HP dan laptop sama-sama terhubung ke internet.' },
+      { q: 'Berapa pemain yang bisa main bersama?', a: 'Sampai 4 pemain di satu layar dengan layar terbagi. Sisa slot di grid start diisi pembalap bot, jumlahnya bisa diatur dari 0 sampai 7.' },
+      { q: 'Apakah HP dan laptop harus di Wi-Fi yang sama?', a: 'Tidak harus. HP dan laptop tersambung lewat server Gameriz, jadi HP dengan data seluler pun bisa. Koneksi yang stabil membuat kontrol terasa lebih responsif.' },
+      { q: 'Bisa main sendiri tanpa HP tambahan?', a: 'Bisa. Main dengan keyboard atau stik di laptop/PC, atau buka game langsung di HP dan tekan "Main di HP ini" untuk kontrol layar sentuh.' },
+      { q: 'Apakah Balap Kart Gaspol gratis?', a: 'Ya, gratis dan langsung jalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login.' },
+    ],
+  },
   {
     slug: 'ular-neon',
     name: 'Ular Neon',
@@ -322,7 +382,7 @@ export const GAMES: Game[] = [
 export const gameLabels = (g: Game) => [...new Set<string>([...g.tags, g.era])].join(' · ');
 export const gameUrl = (g: Game) => `${GAME_BASE}/${g.slug}`;
 export const gameOgPath = (g: Game | null) => (g ? `/og/game-${g.slug}.png` : '/og/game-online.png');
-export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai'];
+export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai', 'Balap', 'Multiplayer'];
 
 /** Game lain untuk rail "Main juga": yang berbagi tag lebih dulu. */
 export function otherGames(g: Game, limit = 5): Game[] {

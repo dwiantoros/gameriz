@@ -101,6 +101,14 @@ Gabung Angka, Kurir Lompat, Ingat Kartu, Hujan Meteor.
   pengguna yang menghapus data browser: ini pengumpul email, bukan paywall.
 - **SEO**: setiap game punya teks unik yang terbaca tanpa JS, JSON-LD `VideoGame` + `FAQPage` + `BreadcrumbList`, gambar OG sendiri,
   dan tautan ke game lain + berita gaming. Rekor dan "terakhir dimainkan" disimpan di browser untuk membuat pemain kembali.
+- **Balap Kart Gaspol** (`/game-online/balap-kart`, `party: true` di `games.ts`): game 3D (Three.js) sampai 4 pemain dengan layar
+  terbagi + bot. Kode di `apps/web/src/kart/` (dibundel Astro ke `/_astro/`, ±185 KB gzip): `tracks.ts` (3 sirkuit; cek bentuknya
+  dengan `node apps/web/scripts/kart-tracks-check.mjs`), `track.ts` (dunia 3D), `kart.ts` (model), `race.ts` (fisika, item, AI),
+  `host.ts` (layar utama), `pad.ts` + `padui.ts` (gamepad HP). Pemain scan QR di lobi → `/pad?r={KODE}` di HP. Layar dan HP
+  tersambung lewat WebSocket `GET /api/party/{KODE}` ke Durable Object `PartyRoom` (`apps/web/worker/party.ts`, hibernasi, hanya
+  meneruskan pesan kecil, tidak menyimpan apa pun). Tanpa gerbang email dan tanpa popup/sidebar iklan. `?q=low` memaksa mode ringan.
+  Biaya: setiap pesan dari HP adalah 1/20 permintaan Durable Object; HP mengirim input hanya saat berubah (setir maks. ~22×/detik),
+  jadi satu balapan 3 menit dengan 4 HP kira-kira beberapa ratus sampai ~1.000 permintaan. Pantau di dashboard Cloudflare bila game ramai.
 - **Iklan**: halaman game hanya memuat Auto ads (tanpa slot manual). Kebijakan AdSense melarang iklan di dekat kontrol game; pantau
   posisi Anchor ad di HP agar tidak menutupi tombol sentuh, dan matikan Anchor untuk `/game-online/*` bila perlu.
 

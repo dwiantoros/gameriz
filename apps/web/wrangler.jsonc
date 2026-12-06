@@ -18,6 +18,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "gameriz", "database_id": "27b3c313-8b6d-4257-a833-976d13eaa717" }
   ],
+  // Ruang main multipemain (HP sebagai gamepad): satu Durable Object per kode ruang, lihat worker/party.ts.
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "PartyRoom" }] },
+  "migrations": [{ "tag": "party-v1", "new_sqlite_classes": ["PartyRoom"] }],
   "vars": {
     "MEDIA_BASE_URL": "https://media.gameriz.com",
     "SITE_URL": "https://www.gameriz.com"
