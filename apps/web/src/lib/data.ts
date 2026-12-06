@@ -593,31 +593,46 @@ function fillPlaceholders(res: PageAds, page: AdPage, lang: Lang): void {
   }
 }
 
-/** Article body with in-article ads placed by the revenue/density rules in planInArticleAds. */
-const knownPaths = new WeakMap<SiteData, Set<string>>();
+interface LiveArticles {
+  articlePath: RegExp;
+  sections: Set<string>;
+  known: Set<string>;
+}
+const liveArticles = new WeakMap<SiteData, LiveArticles>();
+const liveArticlesOf = (d: SiteData): LiveArticles => {
+  let v = liveArticles.get(d);
+  if (!v) {
+    const prefix = d.prefix.replace(/\//g, '\\/');
+    v = {
+      articlePath: new RegExp(`^${prefix}\\/([a-z0-9-]+)\\/[a-z0-9-]+\\/?$`),
+      sections: new Set(d.categories.map((c) => c.slug)),
+      known: new Set([...d.posts.map((p) => p.url), ...d.topics.map((t) => t.url), ...d.redirects.map((r) => r.from_path)]),
+    };
+    liveArticles.set(d, v);
+  }
+  return v;
+};
 
 /**
  * Links to an article that is not live yet (scheduled, draft, or removed) are rendered as plain text, so an article can
  * link to a guide scheduled for later: the link appears by itself on the build that publishes the target.
- * Only paths shaped like an article in this edition (/{kanal}/{slug}, /en/{section}/{slug}) are touched; redirects count as live.
+ * Only paths shaped like an article (/{kanal}/{slug}, /en/{section}/{slug}) are touched; redirects count as live.
+ * An English article may link to an Indonesian one (its translation keeps the original links), so the English edition
+ * also checks Indonesian article paths against the Indonesian edition.
  */
 export function unlinkMissing(d: SiteData, html: string): string {
-  let known = knownPaths.get(d);
-  if (!known) {
-    known = new Set([...d.posts.map((p) => p.url), ...d.topics.map((t) => t.url), ...d.redirects.map((r) => r.from_path)]);
-    knownPaths.set(d, known);
-  }
-  const sections = new Set(d.categories.map((c) => c.slug));
-  const prefix = d.prefix.replace(/\//g, '\\/');
-  const articlePath = new RegExp(`^${prefix}\\/([a-z0-9-]+)\\/[a-z0-9-]+\\/?$`);
+  const editions = (d.lang === 'en' ? [d, getData('id')] : [d]).map(liveArticlesOf);
   return html.replace(/<a\b[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (whole, href: string, text: string) => {
     const path = href.split(/[?#]/)[0];
-    const m = path.match(articlePath);
-    if (!m || !sections.has(m[1]) || known!.has(path.replace(/\/$/, ''))) return whole;
-    return text;
+    for (const e of editions) {
+      const m = path.match(e.articlePath);
+      if (m && e.sections.has(m[1])) return e.known.has(path.replace(/\/$/, '')) ? whole : text;
+    }
+    return whole;
   });
 }
 
+/** Article body with in-article ads placed by the revenue/density rules in planInArticleAds. */
 export function articleHtml(d: SiteData, post: Post, ads: PageAds): string {
   let html = unlinkMissing(d, renderArticleBody(post.rawHtml, { mediaBase: d.mediaBase, lang: post.lang, sponsored: post.sponsored, siteUrl: d.settings.site.url }));
   if (!ads.inArticle.length) return html;
