@@ -145,7 +145,12 @@ settings.get('/menus', async (c) => {
 
 const cleanItems = (items: unknown): MenuItem[] =>
   (Array.isArray(items) ? (items as Partial<MenuItem>[]) : [])
-    .map((i) => ({ label: cleanText(i?.label, 100), url: safeLinkUrl(i?.url) }))
+    .map((i) => {
+      const item: MenuItem = { label: cleanText(i?.label, 100), url: safeLinkUrl(i?.url) };
+      const en = cleanText(i?.label_en, 100);
+      if (en) item.label_en = en;
+      return item;
+    })
     .filter((i) => i.label && i.url)
     .slice(0, MENU_MAX_ITEMS);
 
@@ -158,7 +163,10 @@ settings.put('/menus/:location', requireRole('admin'), async (c) => {
     ? (Array.isArray(body) ? (body as Partial<FooterColumn>[]) : [])
         .map((col): FooterColumn => {
           const source = col?.source === 'channels' ? 'channels' : 'links';
-          return { title: cleanText(col?.title, 60), source, items: source === 'links' ? cleanItems(col?.items) : [] };
+          const out: FooterColumn = { title: cleanText(col?.title, 60), source, items: source === 'links' ? cleanItems(col?.items) : [] };
+          const en = cleanText(col?.title_en, 60);
+          if (en) out.title_en = en;
+          return out;
         })
         .filter((col) => col.title)
         .slice(0, FOOTER_MAX_COLUMNS)

@@ -12,7 +12,7 @@ const pages = new Hono<AppEnv>();
 
 pages.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
-    'SELECT id, title, slug, published, in_footer, sort_order, updated_at FROM pages ORDER BY sort_order, title',
+    "SELECT id, title, slug, published, in_footer, sort_order, updated_at, title_en, slug_en, published_en, content_html_en != '' AS has_en_content FROM pages ORDER BY sort_order, title",
   ).all();
   return c.json(results);
 });

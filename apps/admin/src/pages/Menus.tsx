@@ -9,14 +9,26 @@ import { useToast } from '../components/Toast';
 // Header: [] = automatic (active channels, then Game, Hero ML, Kalkulator).
 // Footer: no columns = automatic (Kanal + site pages marked "Tampil di footer" + Pasang Iklan). RSS and the language
 // switch always close the last column.
+// English edition: the same items, each linked to its /en counterpart and labelled with label_en (or the counterpart's
+// English name). Items with no English page are left out there (see apps/web/src/lib/data.ts, toEn).
 
 type Tab = 'header' | 'footer';
+type Lang = 'id' | 'en';
+/** Where an item leads in the English edition: url null = not shown there. maybe = only when the hub has English articles. */
+interface EnInfo {
+  url: string | null;
+  name: string;
+  maybe?: boolean;
+}
+type EnOf = (url: string) => EnInfo;
 interface Row extends MenuItem {
   key: number;
+  label_en: string;
 }
 interface Col {
   key: number;
   title: string;
+  title_en: string;
   source: FooterColumn['source'];
   items: Row[];
 }
@@ -47,11 +59,18 @@ const CHANNEL_COLORS: Record<string, string> = {
 const FALLBACK_COLORS = ['#db2777', '#0891b2', '#65a30d', '#9333ea', '#ea580c'];
 
 let seq = 0;
-const withKeys = (items: MenuItem[]): Row[] => items.map((i) => ({ label: i.label, url: i.url, key: ++seq }));
-const toCols = (cols: FooterColumn[]): Col[] => cols.map((c) => ({ key: ++seq, title: c.title, source: c.source, items: withKeys(c.items ?? []) }));
-const strip = (rows: Row[]): MenuItem[] => rows.map(({ label, url }) => ({ label: label.trim(), url: url.trim() }));
+const withKeys = (items: MenuItem[]): Row[] => items.map((i) => ({ label: i.label, url: i.url, label_en: i.label_en ?? '', key: ++seq }));
+const toCols = (cols: FooterColumn[]): Col[] =>
+  cols.map((c) => ({ key: ++seq, title: c.title, title_en: c.title_en ?? '', source: c.source, items: withKeys(c.items ?? []) }));
+const strip = (rows: Row[]): MenuItem[] =>
+  rows.map(({ label, url, label_en }) => ({ label: label.trim(), url: url.trim(), ...(label_en.trim() ? { label_en: label_en.trim() } : {}) }));
 const stripCols = (cols: Col[]): FooterColumn[] =>
-  cols.map((c) => ({ title: c.title.trim(), source: c.source, items: c.source === 'links' ? strip(c.items) : [] }));
+  cols.map((c) => ({
+    title: c.title.trim(),
+    ...(c.title_en.trim() ? { title_en: c.title_en.trim() } : {}),
+    source: c.source,
+    items: c.source === 'links' ? strip(c.items) : [],
+  }));
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const normUrl = (u: string) => u.trim().replace(/\/+$/, '') || '/';
 const isExternal = (u: string) => /^https?:\/\//i.test(u.trim());
@@ -66,7 +85,11 @@ export function Menus() {
   const [saved, setSaved] = useState<Draft | null>(null);
   const [draft, setDraft] = useState<Draft>({ header: [], footer: [] });
   const [legacyFooter, setLegacyFooter] = useState<MenuItem[]>([]);
-  const [pages, setPages] = useState<{ title: string; slug: string; published: number; in_footer: number; sort_order: number }[]>([]);
+  const [lang, setLang] = useState<Lang>('id');
+  const [pages, setPages] = useState<{
+    id: number; title: string; slug: string; published: number; in_footer: number; sort_order: number;
+    title_en: string; slug_en: string; published_en: number; has_en_content: number;
+  }[]>([]);
   const [target, setTarget] = useState(0); // footer column that the add panel adds to
   const [saving, setSaving] = useState(false);
   const [removed, setRemoved] = useState<{ undo: () => void; text: string } | null>(null);
@@ -116,9 +139,10 @@ export function Menus() {
     [pages],
   );
   const autoFooter: FooterColumn[] = useMemo(() => [
-    { title: 'Kanal', source: 'channels', items: [] },
+    { title: 'Kanal', title_en: 'Sections', source: 'channels', items: [] },
     {
       title: site.name,
+      title_en: site.name,
       source: 'links',
       items: [...footerPages, ...legacyFooter, ...(legacyFooter.some((m) => m.url === PASANG_IKLAN.url) ? [] : [PASANG_IKLAN])],
     },
@@ -151,6 +175,30 @@ export function Menus() {
     const i = activeCats.findIndex((c) => normUrl(`/${c.slug}`) === normUrl(url));
     return i < 0 ? 'var(--volt)' : CHANNEL_COLORS[activeCats[i].slug] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length];
   };
+
+  const catBySlug = new Map(categories.map((c) => [c.slug, c]));
+  const enOf: EnOf = (raw) => {
+    const url = raw.trim();
+    if (isExternal(url)) return { url, name: '' };
+    if (url === '/en' || url.startsWith('/en/')) return { url, name: '' };
+    const path = normUrl(url.split(/[?#]/)[0]);
+    if (path === '/') return { url: '/en', name: 'Home' };
+    if (path === '/cari') return { url: '/en/search', name: 'Search' };
+    if (path === '/rss.xml') return { url: '/en/rss.xml', name: 'RSS' };
+    const [a, b, extra] = path.slice(1).split('/');
+    const cat = catBySlug.get(a);
+    if (cat?.active && !extra) {
+      const catEn = cat.slug_en || cat.slug;
+      if (!b) return { url: `/en/${catEn}`, name: cat.name_en || cat.name };
+      const t = topics.find((x) => x.category_id === cat.id && x.slug === b && x.active);
+      if (t) return { url: `/en/${catEn}/${t.slug_en || t.slug}`, name: t.name_en || t.name, maybe: true };
+    }
+    const pg = !b ? pages.find((x) => x.slug === a) : undefined;
+    if (pg && pg.published && pg.published_en && pg.title_en && pg.slug_en && pg.has_en_content) return { url: `/en/${pg.slug_en}`, name: pg.title_en };
+    return { url: null, name: '' };
+  };
+  const enLabel = (m: MenuItem) => m.label_en?.trim() || enOf(m.url).name || m.label;
+  const en = lang === 'en';
 
   const headerAuto = draft.header.length === 0;
   const footerAuto = draft.footer.length === 0;
@@ -190,7 +238,8 @@ export function Menus() {
   }
   function addColumn() {
     if (draft.footer.length >= FOOTER_MAX_COLUMNS) return;
-    const col: Col = { key: ++seq, title: '', source: 'links', items: [] };
+    const col: Col = { key: ++seq, title: '', title_en: '', source: 'links', items: [] };
+    setLang('id');
     setFooter([...draft.footer, col]);
     setTarget(draft.footer.length);
     setFocusKey(col.key);
@@ -245,11 +294,20 @@ export function Menus() {
   const customUrlBad = customTried && !safeLinkUrl(fixUrl(custom.url));
   const customLabelBad = customTried && !custom.label.trim();
 
-  const headerPreview = headerAuto ? autoHeader : strip(draft.header).filter((r) => r.label);
-  const footerPreview = (footerAuto ? autoFooter : stripCols(draft.footer)).map((c) => ({
-    title: c.title,
-    links: c.source === 'channels' ? channelLinks : c.items.filter((r) => r.label),
-  }));
+  // In English mode the preview shows what /en will render: English labels, only items with an English page.
+  const toPreview = (items: MenuItem[]) =>
+    en ? items.filter((m) => m.label && enOf(m.url).url).map((m) => ({ label: enLabel(m), url: m.url })) : items.filter((m) => m.label);
+  const enChannels = activeCats.map((c) => ({ label: c.name_en || c.name, url: `/${c.slug}` }));
+  const headerPreview = headerAuto ? (en ? enChannels : autoHeader) : toPreview(strip(draft.header));
+  const footerPreview = footerAuto && en
+    ? [{ title: 'Sections', links: enChannels }, { title: site.name, links: toPreview(footerPages) }]
+    : (footerAuto ? autoFooter : stripCols(draft.footer))
+        .map((c) => ({
+          title: en ? c.title_en || c.title : c.title,
+          channels: c.source === 'channels',
+          links: c.source === 'channels' ? (en ? enChannels : channelLinks) : toPreview(c.items),
+        }))
+        .filter((c) => !en || c.channels || c.links.length);
 
   const addPanel = (
     <aside className="box menu-add">
@@ -324,6 +382,7 @@ export function Menus() {
         lalu tekan <strong>Simpan menu</strong>. Situs diperbarui setelah build selesai (beberapa menit).
       </p>
 
+      <div className="menu-toolbar">
       <div className="tabs" role="tablist">
         {(['header', 'footer'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} onClick={() => { setTab(t); setRemoved(null); }}>
@@ -335,10 +394,24 @@ export function Menus() {
           </button>
         ))}
       </div>
+        <div className="lang-switch">
+          <span>Label untuk</span>
+          <div className="seg" role="radiogroup" aria-label="Bahasa label">
+            <button type="button" role="radio" aria-checked={!en} className={!en ? 'active' : ''} onClick={() => setLang('id')}>Indonesia</button>
+            <button type="button" role="radio" aria-checked={en} className={en ? 'active' : ''} onClick={() => setLang('en')}>English (/en)</button>
+          </div>
+        </div>
+      </div>
+      {en && (
+        <p className="hint-box en-hint">
+          <strong>Mode English:</strong> urutan dan isi menu sama dengan versi Indonesia. Di sini Anda hanya mengisi label bahasa Inggris
+          (kosong = nama English kanal/halaman). Tautan tanpa halaman bahasa Inggris, seperti Game, Hero ML, Kalkulator, dan Pasang Iklan, tidak tampil di /en.
+        </p>
+      )}
 
       {/* Live preview */}
       <section className="menu-preview" aria-label="Pratinjau">
-        <div className="menu-preview__label"><Icon name="eye" size={14} /> Pratinjau {tab === 'header' ? 'header' : 'footer'}</div>
+        <div className="menu-preview__label"><Icon name="eye" size={14} /> Pratinjau {tab === 'header' ? 'header' : 'footer'} · {en ? 'versi English (/en)' : 'versi Indonesia'}</div>
         {tab === 'header' ? (
           <div className="mp-header">
             <span className="mp-logo">{site.name}<i /></span>
@@ -359,7 +432,7 @@ export function Menus() {
                 {i === footerPreview.length - 1 && (
                   <>
                     <span className="sys">RSS</span>
-                    <span className="sys">Read in English</span>
+                    <span className="sys">{en ? 'Baca dalam Bahasa Indonesia' : 'Read in English'}</span>
                   </>
                 )}
               </div>
@@ -388,6 +461,8 @@ export function Menus() {
             ) : (
               <>
                 <LinkList
+                  lang={lang}
+                  enOf={enOf}
                   rows={draft.header}
                   onChange={setHeader}
                   colorFor={colorFor}
@@ -446,9 +521,15 @@ export function Menus() {
                       <Icon name="trash" size={16} />
                     </button>
                   </div>
-                  <label>Judul kolom
-                    <input data-focus-key={c.key} value={c.title} maxLength={60} placeholder="mis. Tentang kami" aria-invalid={titleBad} onChange={(e) => updateCol(c.key, { title: e.target.value })} />
-                  </label>
+                  {en ? (
+                    <label>Judul kolom (English)
+                      <input value={c.title_en} maxLength={60} placeholder={c.title ? `Kosong = “${c.title}”` : 'mis. About us'} onChange={(e) => updateCol(c.key, { title_en: e.target.value })} />
+                    </label>
+                  ) : (
+                    <label>Judul kolom
+                      <input data-focus-key={c.key} value={c.title} maxLength={60} placeholder="mis. Tentang kami" aria-invalid={titleBad} onChange={(e) => updateCol(c.key, { title: e.target.value })} />
+                    </label>
+                  )}
                   {titleBad && <span className="field-error">Judul kolom wajib diisi.</span>}
                   <div className="seg" role="radiogroup" aria-label="Isi kolom">
                     <button type="button" role="radio" aria-checked={c.source === 'channels'} className={c.source === 'channels' ? 'active' : ''} onClick={() => updateCol(c.key, { source: 'channels' })}>
@@ -463,6 +544,8 @@ export function Menus() {
                   ) : (
                     <>
                       <LinkList
+                        lang={lang}
+                        enOf={enOf}
                         rows={c.items}
                         onChange={(items) => updateCol(c.key, { items })}
                         onRemoved={(text, undo) => setRemoved({ text, undo })}
@@ -563,6 +646,8 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
 
 /** Reorderable list of links: drag by the handle, ↑/↓ on the focused handle, or the arrow buttons. */
 function LinkList(props: {
+  lang: Lang;
+  enOf: EnOf;
   rows: Row[];
   onChange: (rows: Row[]) => void;
   onRemoved: (text: string, undo: () => void) => void;
@@ -586,7 +671,8 @@ function LinkList(props: {
   const urlCount = new Map<string, number>();
   rows.forEach((r) => urlCount.set(normUrl(r.url), (urlCount.get(normUrl(r.url)) ?? 0) + 1));
 
-  const update = (key: number, patch: Partial<MenuItem>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const en = props.lang === 'en';
+  const update = (key: number, patch: Partial<Row>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   function move(from: number, to: number) {
     if (to < 0 || to >= rows.length || from === to) return;
     const list = [...rows];
@@ -640,6 +726,8 @@ function LinkList(props: {
         const err = rowError(r);
         const dup = !err && (urlCount.get(normUrl(r.url)) ?? 0) > 1;
         const ext = isExternal(r.url);
+        const info = props.enOf(r.url);
+        const hiddenEn = en && !info.url;
         return (
           <li
             key={r.key}
@@ -649,6 +737,7 @@ function LinkList(props: {
               overIndex === i ? 'drop-before' : '',
               overIndex === rows.length && i === rows.length - 1 ? 'drop-after' : '',
               err ? 'has-error' : '',
+              hiddenEn ? 'off-en' : '',
             ].join(' ')}
             draggable
             onDragStart={(e) => onDragStart(e, r.key)}
@@ -668,6 +757,25 @@ function LinkList(props: {
               <Icon name="grip" size={16} />
             </button>
             <span className="menu-row__num" style={props.colorFor ? { background: props.colorFor(r.url) } : undefined}>{i + 1}</span>
+            {en ? (
+              <div className="menu-row__fields">
+                <input
+                  aria-label="Label English"
+                  className="menu-row__label"
+                  value={r.label_en}
+                  maxLength={100}
+                  disabled={hiddenEn}
+                  placeholder={hiddenEn ? r.label : `Kosong = “${info.name || r.label}”`}
+                  onChange={(e) => update(r.key, { label_en: e.target.value })}
+                />
+                <div className="menu-row__url">
+                  <Icon name={info.url ? (ext ? 'external' : 'redirect') : 'eye'} size={13} />
+                  {info.url ? <code className="en-url">{info.url}</code> : <span className="mbadge warn tiny">Tidak tampil di /en</span>}
+                  {info.maybe && <span className="mbadge tiny" title="Halaman subkanal English baru ada setelah subkanal ini punya artikel berbahasa Inggris.">jika ada artikel English</span>}
+                </div>
+                {hiddenEn && <span className="field-hint muted">Belum ada versi bahasa Inggris untuk tujuan ini, jadi tautan ini hanya tampil di versi Indonesia.</span>}
+              </div>
+            ) : (
             <div className="menu-row__fields">
               <input
                 data-focus-key={r.key}
@@ -694,6 +802,7 @@ function LinkList(props: {
               {err && <span className="field-error">{err}</span>}
               {dup && <span className="field-warn">Tujuan ini muncul lebih dari sekali.</span>}
             </div>
+            )}
             <div className="menu-row__actions">
               <button type="button" className="icon-btn sm" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Naikkan" title="Naikkan">
                 <Icon name="arrowUp" size={16} />

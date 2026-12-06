@@ -368,11 +368,43 @@ function load(): Record<Lang, SiteData> {
 
   const menuRows = new Map((raw.menus as Raw[]).map((m) => [m.location, json<unknown>(m.items_json, [])]));
   const links = (v: unknown): MenuItem[] =>
-    (Array.isArray(v) ? v : []).map((m: Raw) => ({ label: String(m?.label ?? ''), url: safeLinkUrl(m?.url) })).filter((m) => m.label && m.url);
+    (Array.isArray(v) ? v : [])
+      .map((m: Raw) => ({ label: String(m?.label ?? ''), url: safeLinkUrl(m?.url), label_en: String(m?.label_en ?? '') }))
+      .filter((m) => m.label && m.url);
   const menu = (loc: string) => links(menuRows.get(loc));
   const footerColumns: FooterColumn[] = (Array.isArray(menuRows.get('footer_columns')) ? (menuRows.get('footer_columns') as Raw[]) : [])
-    .map((col) => ({ title: String(col?.title ?? ''), source: col?.source === 'channels' ? 'channels' as const : 'links' as const, items: links(col?.items) }))
+    .map((col) => ({
+      title: String(col?.title ?? ''), title_en: String(col?.title_en ?? ''),
+      source: col?.source === 'channels' ? 'channels' as const : 'links' as const, items: links(col?.items),
+    }))
     .filter((col) => col.title);
+
+  // The CMS menus are written for the Indonesian edition. The English edition shows the same items, each linked to its
+  // English counterpart (channel, subchannel with English articles, page with an English version) and labelled with
+  // label_en or that counterpart's English name. Items with no English page (Game, Hero ML, Kalkulator, Pasang Iklan,
+  // pages without a translation) are left out there; links to other sites are kept.
+  const trimSlash = (u: string) => u.replace(/(.)\/+$/, '$1');
+  const enTarget = new Map<string, { url: string; name: string }>([
+    ['/', { url: PATHS.en.home, name: 'Home' }],
+    [PATHS.id.search, { url: PATHS.en.search, name: 'Search' }],
+    [PATHS.id.rss, { url: PATHS.en.rss, name: 'RSS' }],
+  ]);
+  const catEnById = new Map(cats.en.map((c) => [c.id, c]));
+  for (const c of cats.id) { const e = catEnById.get(c.id); if (e) enTarget.set(c.url, { url: e.url, name: e.name }); }
+  for (const t of topics.id) { const e = topicById.en.get(t.id); if (e) enTarget.set(t.url, { url: e.url, name: e.name }); }
+  const pageEnById = new Map(pagesEn.map((pg) => [pg.id, pg]));
+  for (const pg of pagesId) { const e = pageEnById.get(pg.id); if (e) enTarget.set(pg.url, { url: e.url, name: e.title }); }
+  const toEn = (m: MenuItem): MenuItem | null => {
+    if (/^https?:\/\//i.test(m.url)) return { label: m.label_en || m.label, url: m.url };
+    if (m.url === '/en' || m.url.startsWith('/en/')) return { label: m.label_en || m.label, url: m.url };
+    const e = enTarget.get(trimSlash(m.url.split(/[?#]/)[0]));
+    return e ? { label: m.label_en || e.name || m.label, url: e.url } : null;
+  };
+  const enLinks = (items: MenuItem[]) => items.map(toEn).filter((m): m is MenuItem => !!m);
+  const headerEn = enLinks(menu('header'));
+  const footerColumnsEn: FooterColumn[] = footerColumns
+    .map((col) => ({ title: col.title_en || col.title, source: col.source, items: enLinks(col.items) }))
+    .filter((col) => col.source === 'channels' || col.items.length);
   const adSlots: AdSlot[] = (raw.ad_slots as Raw[]).map((s) => ({
     ...s,
     kind: s.kind ?? 'display',
@@ -399,9 +431,9 @@ function load(): Record<Lang, SiteData> {
       menus: { header: menu('header'), footer: menu('footer'), footerColumns },
     },
     en: {
-      // Custom menus link to Indonesian pages, so the English edition uses its own sections instead.
+      // CMS menus mapped to English pages (see toEn). The old free-form footer links stay Indonesian-only.
       ...common, lang: 'en', prefix: '/en', t: DICT.en, paths: PATHS.en, settings: enSettings, categories: cats.en, topics: topics.en,
-      tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: [], footer: [], footerColumns: [] },
+      tags: [], authors: authors.en, posts: postsEn, pages: pagesEn, menus: { header: headerEn, footer: [], footerColumns: footerColumnsEn },
     },
   };
 }

@@ -253,6 +253,8 @@ export function directLive(slot: Pick<AdSlot, 'position' | 'direct'>, today: str
 export interface MenuItem {
   label: string;
   url: string;
+  /** Label in the English edition (CMS menus only). Empty = the English name of the linked channel/page, else label. */
+  label_en?: string;
 }
 
 /**
@@ -262,6 +264,8 @@ export interface MenuItem {
  */
 export interface FooterColumn {
   title: string;
+  /** Column title in the English edition. Empty = title. */
+  title_en?: string;
   source: 'channels' | 'links';
   items: MenuItem[];
 }

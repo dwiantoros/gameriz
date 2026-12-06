@@ -724,3 +724,12 @@ button.ad-card:hover { border-color: var(--ink); transform: translateY(-1px); }
 .custom-link label { margin: 6px 0; }
 .custom-link .btn { margin-top: 6px; }
 .savebar__err { color: #fca5a5; font-weight: 600; }
+.menu-toolbar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.menu-toolbar .tabs { border-bottom: 0; margin-bottom: -1px; flex: 1; }
+.lang-switch { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.lang-switch .seg { margin: 0; }
+.lang-switch .seg button { padding: 5px 12px; font-size: 0.82rem; }
+.en-hint { margin-bottom: 14px; }
+.menu-row.off-en { background: var(--soft); }
+.menu-row.off-en .menu-row__label { opacity: 0.6; }
+.en-url { background: none; padding: 0; color: var(--muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
