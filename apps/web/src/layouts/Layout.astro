@@ -24,6 +24,9 @@ interface Props {
   rss?: { title: string; href: string };
   /** Extra stylesheets after site.css, for page types that need their own (e.g. /styles/calc.css). */
   stylesheets?: string[];
+  /** CSS khusus satu jenis halaman yang di-inline di <head> (mis. beranda: src/styles/home.css), supaya tidak menambah
+   *  stylesheet render-blocking kedua dan tidak ikut membebani site.css di halaman lain. */
+  inlineCss?: string;
   /** Show the "Terkini" headline strip under the masthead. */
   ticker?: boolean;
   /**
@@ -122,6 +125,7 @@ const switchHref = alt[other] ?? p.switchTo ?? getData(other).paths.home;
     <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles/site.css" />
     {p.stylesheets?.map((href) => <link rel="stylesheet" href={href} />)}
+    {p.inlineCss && <style is:inline set:html={p.inlineCss} />}
     {p.preloadImage && <link rel="preload" as="image" href={p.preloadImage.src} imagesrcset={p.preloadImage.srcset} imagesizes="(max-width: 760px) 100vw, 760px" fetchpriority="high" />}
 
     <meta property="og:site_name" content={s.site.name} />
