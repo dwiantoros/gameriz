@@ -1,6 +1,6 @@
 ---
-// Hub game online (/game-online, English: /en/games): tampilan "dasbor konsol" (rail tile + panel game terpilih, bisa
-// dinavigasi panah/gamepad), lalu daftar semua game yang bisa disaring per tag, panduan, FAQ, dan berita gaming. Semua
+// Hub game online (/game-online, English: /en/games): layar beranda ala konsol (art game terpilih full-bleed, rail tile,
+// legenda tombol; bisa dinavigasi panah/gamepad), lalu daftar semua game yang bisa disaring per tag, panduan, FAQ, dan berita gaming. Semua
 // tautan dan teks ada di HTML statis (terbaca Google tanpa JS); /scripts/game-hub.js hanya menambahkan navigasi konsol,
 // filter, dan rekor/terakhir dimainkan. JSON-LD: CollectionPage + ItemList (VideoGame) + FAQPage + BreadcrumbList.
 import { formatDate, type Lang } from '@gameriz/shared';
@@ -39,6 +39,8 @@ const articles = gamingArticles(d, 4);
 const first = games[0];
 const tagCount = (t: string) => games.filter((g) => g.tags.includes(t as never)).length;
 const gateMin = GATE_SECONDS / 60;
+const cover = (g: { slug: string }, w = 1024) => `/images/games/${g.slug}-${w}.webp`;
+const players = (g: { maxPlayers?: number }) => (g.maxPlayers ?? 1) > 1 ? L(`1–${g.maxPlayers} pemain`, `1–${g.maxPlayers} players`) : L('1 pemain', '1 player');
 
 const faq = en
   ? [
@@ -145,90 +147,119 @@ const jsonLd = [
 ];
 ---
 <Layout title={title} description={description} path={base} alternates={{ id: GAME_BASE, en: GAME_BASE_EN }} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/game.css']}>
-  <div class="gx" data-pagefind-body>
-    <Breadcrumb items={crumbs} />
+  <div class="gx gx--hub" data-pagefind-body>
+    <div class="cx-system">
+    <section class="cx" data-console style={`--gc:${first.color};--gc2:${first.color2}`} aria-labelledby="gx-title">
+      <div class="cx-bg" aria-hidden="true">
+        <img class="cx-bg__blur" src={cover(first, 256)} alt="" width="320" height="320" data-bg-blur />
+        <img class="cx-bg__art is-on" src={cover(first)} alt="" width="320" height="320" data-bg-art />
+        <img class="cx-bg__art" alt="" width="320" height="320" data-bg-art />
+      </div>
+      <div class="cx-inner">
+        <div class="cx-bar">
+          <Breadcrumb items={crumbs} />
+          <div class="cx-bar__status" data-pagefind-ignore>
+            <span class="cx-pad" data-pad-status hidden title={L('Stik tersambung', 'Controller connected')}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 3.6a2.3 2.3 0 0 1-3.9 1.1L15 15.5H9l-2.2 2.2a2.3 2.3 0 0 1-3.9-1.1L2.1 13A5 5 0 0 1 7 7zm0 3v1.5H5.5v1H7V14h1v-1.5h1.5v-1H8V10zm9 .2a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8zm-1.8 1.8a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z" fill="currentColor"/></svg>
+              <span class="visually-hidden">{L('Stik tersambung', 'Controller connected')}</span>
+            </span>
+            <time class="cx-clock" data-clock></time>
+          </div>
+        </div>
+        <h1 id="gx-title" class="cx-title">{L('Game Online Gratis: Pilih Game, Langsung Main', 'Free Online Games: Pick a Game, Play Instantly')}</h1>
 
-    <section class="gx-console" data-console style={`--gc:${first.color};--gc2:${first.color2}`} aria-labelledby="gx-title">
-      <div class="gx-console__bg" aria-hidden="true"></div>
-      <header class="gx-console__top">
-        <p class="gx-kicker"><span>Arcade</span>{siteName}</p>
-        <h1 id="gx-title">{L('Game Online Gratis: Pilih Game, Langsung Main', 'Free Online Games: Pick a Game, Play Instantly')}</h1>
-        <p class="gx-console__lead">
+        <ul class="cx-rail" data-rail aria-label={L('Pilih game', 'Choose a game')}>
+          {games.map((g, i) => (
+            <li
+              class="cx-tile"
+              data-selected={i === 0 ? '' : undefined}
+              data-tile
+              data-slug={g.slug}
+              data-name={g.name}
+              data-tagline={g.tagline}
+              data-tags={gameLabels(g, lang)}
+              data-color={g.color}
+              data-color2={g.color2}
+              data-players={players(g)}
+              data-minutes={g.minutes}
+              data-party={g.party ? '1' : undefined}
+              data-score-label={g.scoreLabel}
+              data-lower={g.lowerIsBetter ? '1' : undefined}
+              style={`--gc:${g.color}`}
+            >
+              <a href={gameUrl(g, lang)} tabindex={i === 0 ? 0 : -1} aria-current={i === 0 ? 'true' : undefined}>
+                <GameCover game={g} size={128} eager />
+                <span class="cx-tile__name">{g.name}</span>
+                <span class="cx-tile__recent" data-recent hidden>{L('Terakhir dimainkan', 'Last played')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <div class="cx-stage" data-pagefind-ignore>
+          <div class="cx-stage__info" aria-live="polite">
+            <p class="cx-stage__tags" data-stage-tags>{gameLabels(first, lang)}</p>
+            <h2 class="cx-stage__name" data-stage-name>{first.name}</h2>
+            <p class="cx-stage__tagline" data-stage-tagline>{first.tagline}</p>
+            <ul class="cx-meta">
+              <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0z" fill="currentColor"/></svg><span data-stage-players>{players(first)}</span></li>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.4V7h-2v6.2l4.3 2.6 1-1.7z" fill="currentColor"/></svg><span data-stage-minutes>{first.minutes}</span></li>
+              <li data-stage-party hidden={!first.party}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h8V5zm4 14.2a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z" fill="currentColor"/></svg>{L('HP jadi stik', 'Phone as controller')}</li>
+            </ul>
+            <p class="cx-stage__best" data-stage-best hidden></p>
+            <div class="cx-actions">
+              <a class="gx-btn gx-btn--play" href={gameUrl(first, lang)} data-stage-play>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+                <span>{L('Main', 'Play')}<span class="visually-hidden"> <span data-stage-play-name>{first.name}</span></span></span>
+              </a>
+              <a class="gx-btn gx-btn--ghost" href="#semua-game">{L('Semua game', 'All games')}</a>
+            </div>
+          </div>
+        </div>
+
+        <ul class="cx-legend" data-pagefind-ignore aria-hidden="true">
+          <li><span class="cx-key cx-key--wide">◀ ▶</span>{L('Pilih', 'Select')}</li>
+          <li><span class="cx-key">A</span>{L('Main', 'Play')}</li>
+          <li><span class="cx-key cx-key--wide">Enter</span>{L('Main', 'Play')}</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="lib" aria-labelledby="semua-game">
+      <div class="lib-inner">
+        <p class="lib-lead">
           {en
             ? <>{total} lightweight games made by {siteName} that you can play right away in a phone or PC browser. No download, no install, no login.
-                Pick a game below with a click, the arrow keys, or a controller.</>
+                Pick a game with a click, the arrow keys, or a controller.</>
             : <>{total} game ringan buatan {siteName} yang bisa langsung dimainkan di browser HP atau PC. Tanpa download, tanpa install, tanpa login.
-                Pilih game di bawah dengan klik, tombol panah, atau stik.</>}
+                Pilih game dengan klik, tombol panah, atau stik.</>}
         </p>
-      </header>
-
-      <div class="gx-stage" data-pagefind-ignore>
-        <div class="gx-stage__info" aria-live="polite">
-          <p class="gx-stage__tags" data-stage-tags>{gameLabels(first, lang)}</p>
-          <h2 class="gx-stage__name" data-stage-name>{first.name}</h2>
-          <p class="gx-stage__tagline" data-stage-tagline>{first.tagline}</p>
-          <p class="gx-stage__best" data-stage-best hidden></p>
-          <a class="gx-btn gx-btn--play" href={gameUrl(first, lang)} data-stage-play>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
-            <span>{L('Main', 'Play')} <span data-stage-play-name>{first.name}</span></span>
-          </a>
-          <p class="gx-stage__hint"><kbd>←</kbd><kbd>→</kbd> {L('pilih', 'choose')} · <kbd>Enter</kbd> {L('main', 'play')} · 🎮 {L('stik didukung', 'controllers supported')}</p>
+        <div class="lib-head">
+          <h2 id="semua-game" class="lib-title">{L('Semua game', 'All games')} <span class="lib-count">{total}</span></h2>
+          <div class="lib-tabs" role="group" aria-label={L('Saring jenis game', 'Filter by game type')} data-game-filter data-pagefind-ignore>
+            <button type="button" class="lib-tab" data-tag="" aria-pressed="true">{L('Semua', 'All')}</button>
+            {GAME_TAGS.map((t) => <button type="button" class="lib-tab" data-tag={t} aria-pressed="false">{tagLabel(t, lang)} <span>{tagCount(t)}</span></button>)}
+          </div>
         </div>
-      </div>
-
-      <ul class="gx-rail" data-rail aria-label={L('Pilih game', 'Choose a game')}>
-        {games.map((g, i) => (
-          <li
-            class="gx-tile"
-            data-selected={i === 0 ? '' : undefined}
-            data-tile
-            data-slug={g.slug}
-            data-name={g.name}
-            data-tagline={g.tagline}
-            data-tags={gameLabels(g, lang)}
-            data-color={g.color}
-            data-color2={g.color2}
-            data-score-label={g.scoreLabel}
-            data-lower={g.lowerIsBetter ? '1' : undefined}
-            style={`--gc:${g.color}`}
-          >
-            <a href={gameUrl(g, lang)} tabindex={i === 0 ? 0 : -1} aria-current={i === 0 ? 'true' : undefined}>
-              <GameCover game={g} size={150} uid="rail" />
-              <span class="gx-tile__name">{g.name}</span>
-              <span class="gx-tile__recent" data-recent hidden>{L('Terakhir dimainkan', 'Last played')}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-
-    <section class="gx-library" aria-labelledby="semua-game">
-      <div class="gx-library__head">
-        <h2 id="semua-game" class="gx-title">{L('Semua game', 'All games')}</h2>
-        <div class="gx-chips" role="group" aria-label={L('Saring jenis game', 'Filter by game type')} data-game-filter data-pagefind-ignore>
-          <button type="button" class="gx-chip" data-tag="" aria-pressed="true">{L('Semua', 'All')} ({total})</button>
-          {GAME_TAGS.map((t) => <button type="button" class="gx-chip" data-tag={t} aria-pressed="false">{tagLabel(t, lang)} ({tagCount(t)})</button>)}
-        </div>
-      </div>
-      <ul class="gx-grid">
-        {games.map((g) => (
-          <li class="gx-card" data-game-card data-tags={g.tags.join(' ')} style={`--gc:${g.color}`}>
-            <a href={gameUrl(g, lang)} class="gx-card__link">
-              <GameCover game={g} size={120} uid="grid" />
-              <span class="gx-card__body">
-                <h3 class="gx-card__name">{g.name}</h3>
-                <span class="gx-card__tagline">{g.tagline}</span>
-                <span class="gx-card__meta">
-                  {g.tags.map((t) => <span class="gx-tag">{tagLabel(t, lang)}</span>)}
-                  <span class="gx-card__time">{g.minutes}</span>
+        <ul class="lib-grid">
+          {games.map((g) => (
+            <li class="lib-card" data-game-card data-tags={g.tags.join(' ')} style={`--gc:${g.color}`}>
+              <a href={gameUrl(g, lang)} class="lib-card__link">
+                <span class="lib-card__art">
+                  <GameCover game={g} size={240} sizes="(min-width: 760px) 240px, 46vw" />
+                  {g.party && <span class="lib-card__badge">{L(`3D · ${g.maxPlayers ?? 1} pemain`, `3D · ${g.maxPlayers ?? 1} players`)}</span>}
                 </span>
-                <span class="gx-card__best" data-best={g.slug} data-score-label={g.scoreLabel} hidden></span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
+                <h3 class="lib-card__name">{g.name}</h3>
+                <span class="lib-card__tagline">{g.tagline}</span>
+                <span class="lib-card__meta">{g.tags.map((t) => tagLabel(t, lang)).join(' · ')}</span>
+                <span class="lib-card__best" data-best={g.slug} data-score-label={g.scoreLabel} hidden></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
+    </div>
 
     <div class="gx-body">
       {en ? (

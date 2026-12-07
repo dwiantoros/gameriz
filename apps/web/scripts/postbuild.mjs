@@ -91,6 +91,8 @@ await writeFile(
   Cache-Control: public, max-age=31536000, immutable
 /og/*
   Cache-Control: public, max-age=604800
+/images/games/*
+  Cache-Control: public, max-age=604800
 /pagefind/*
   Cache-Control: public, max-age=3600
 /styles/*

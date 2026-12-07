@@ -119,22 +119,44 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
 ---
 <Layout title={title} description={g.description} path={gameUrl(g, lang)} alternates={{ id: gameUrl(g, 'id'), en: gameUrl(g, 'en') }} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={g.party ? ['/styles/game.css', '/styles/kart.css'] : ['/styles/game.css']}>
   <div class="gx gx--game" style={`--gc:${g.color};--gc2:${g.color2}`} data-pagefind-body>
-    <Breadcrumb items={crumbs} />
-    <header class="gx-gamehead">
-      <p class="gx-kicker"><span>{g.era}</span>{g.tags.filter((t) => t !== g.era).map((t) => tagLabel(t, lang)).join(' · ')}</p>
-      <h1>{L(`Main ${g.name} Online Gratis`, `Play ${g.name} Online Free`)}</h1>
-      <p class="gx-gamehead__lead">{g.tagline}. {L('Langsung main di browser HP atau PC, tanpa download dan tanpa login.', 'Play right in your phone or PC browser, with no download and no login.')}</p>
-      {brand && (
-        <p class="gx-brand" data-sponsor {...adData}>
-          {L('Dipersembahkan oleh', 'Presented by')}{' '}
-          {brand.url
-            ? <a href={brand.url} target="_blank" rel="sponsored noopener">{brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : brand.name}</a>
-            : brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : <b>{brand.name}</b>}
-        </p>
-      )}
-    </header>
+    <div class="gh">
+      <div class="cx-bg" aria-hidden="true">
+        <img class="cx-bg__blur" src={`/images/games/${g.slug}-256.webp`} alt="" width="320" height="320" />
+        <img class="cx-bg__art is-on" src={`/images/games/${g.slug}-1024.webp`} fetchpriority="high" alt="" width="320" height="320" />
+      </div>
+      <div class="gh-inner">
+        <Breadcrumb items={crumbs} />
+        <header class="gh-head">
+          <span class="gh-cover"><GameCover game={g} size={176} eager /></span>
+          <div class="gh-info">
+            <p class="gh-tags">{[g.era, ...g.tags.filter((t) => t !== g.era).map((t) => tagLabel(t, lang))].join(' · ')}</p>
+            <h1>{L(`Main ${g.name} Online Gratis`, `Play ${g.name} Online Free`)}</h1>
+            <p class="gh-lead">{g.tagline}. {L('Langsung main di browser HP atau PC, tanpa download dan tanpa login.', 'Play right in your phone or PC browser, with no download and no login.')}</p>
+            <ul class="cx-meta">
+              <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0z" fill="currentColor"/></svg>{(g.maxPlayers ?? 1) > 1 ? L(`1–${g.maxPlayers} pemain`, `1–${g.maxPlayers} players`) : L('1 pemain', '1 player')}</li>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.4V7h-2v6.2l4.3 2.6 1-1.7z" fill="currentColor"/></svg>{g.minutes}</li>
+              <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H4zm-2 12h20v2H2z" fill="currentColor"/></svg>{g.party ? L('PC/TV + HP sebagai stik', 'PC/TV + phones as controllers') : L('HP, tablet, PC', 'Phone, tablet, PC')}</li>
+              <li class="cx-meta__free">{L('Gratis', 'Free')}</li>
+            </ul>
+            <div class="cx-actions">
+              <a class="gx-btn gx-btn--play" href="#main" data-jump-play>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+                {L('Main sekarang', 'Play now')}
+              </a>
+              <a class="gx-btn gx-btn--ghost" href="#cara-main">{L('Cara main', 'How to play')}</a>
+            </div>
+            {brand && (
+              <p class="gx-brand" data-sponsor {...adData}>
+                {L('Dipersembahkan oleh', 'Presented by')}{' '}
+                {brand.url
+                  ? <a href={brand.url} target="_blank" rel="sponsored noopener">{brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : brand.name}</a>
+                  : brand.logo ? <img src={brand.logo} alt={brand.name} height="28" /> : <b>{brand.name}</b>}
+              </p>
+            )}
+          </div>
+        </header>
 
-    <div class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
+    <div id="main" class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
 
     {g.party === 'bola' ? <BolaPlayer game={g} lang={lang} /> : g.party === 'tenis' ? <TenisPlayer game={g} lang={lang} /> : g.party ? <KartPlayer game={g} lang={lang} /> : (
     <section
@@ -280,6 +302,8 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
         </a>
       </div>
     )}
+      </div>
+    </div>
 
     <div class="gx-body">
       <div class="prose">
@@ -295,7 +319,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
             : <>Bisa dimainkan di HP (layar sentuh), tablet, dan PC (keyboard/mouse).</>}</p>
         )}
 
-        <h2>{L(`Cara main ${g.name}`, `How to play ${g.name}`)}</h2>
+        <h2 id="cara-main">{L(`Cara main ${g.name}`, `How to play ${g.name}`)}</h2>
         <ol>{g.howTo.map((s) => <li>{s}</li>)}</ol>
 
         <h2>{L('Kontrol', 'Controls')}</h2>
@@ -337,7 +361,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
         {others.map((o) => (
           <li style={`--gc:${o.color}`}>
             <a href={gameUrl(o, lang)}>
-              <GameCover game={o} size={120} uid="more" />
+              <GameCover game={o} size={160} />
               <span class="gx-more__name">{o.name}</span>
               <span class="gx-more__tag">{o.tags.map((t) => tagLabel(t, lang)).join(' · ')}</span>
             </a>

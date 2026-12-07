@@ -1,5 +1,6 @@
-// /game-online: menu ala konsol. Tile di rail bisa dipilih dengan hover, fokus, tombol panah, atau stik (D-pad/analog);
-// panel di atasnya menampilkan game terpilih dan latar berganti warna. Enter / tombol A membuka game.
+// /game-online: layar beranda ala konsol. Tile di rail bisa dipilih dengan hover, fokus, tombol panah, atau stik (D-pad/analog);
+// panel di bawahnya menampilkan game terpilih dan art latar berganti (crossfade). Enter / tombol A membuka game.
+// Status bar: jam dan indikator stik tersambung.
 // Juga: rekor tiap game dan "terakhir dimainkan" dari localStorage (ditulis oleh game-shell.js), dan filter tag daftar game.
 (function () {
   'use strict';
@@ -27,7 +28,27 @@
     best: $('[data-stage-best]'),
     play: $('[data-stage-play]'),
     playName: $('[data-stage-play-name]'),
+    players: $('[data-stage-players]'),
+    minutes: $('[data-stage-minutes]'),
+    party: $('[data-stage-party]'),
   };
+  var arts = [].slice.call(consoleEl.querySelectorAll('[data-bg-art]'));
+  var blur = $('[data-bg-blur]');
+  var artOn = 0;
+  function setArt(slug) {
+    var src = '/images/games/' + slug + '-1024.webp';
+    if (arts[artOn].getAttribute('src') === src) return;
+    var next = arts[1 - artOn];
+    var show = function () {
+      arts[artOn].classList.remove('is-on');
+      next.classList.add('is-on');
+      artOn = 1 - artOn;
+      if (blur) blur.src = '/images/games/' + slug + '-256.webp';
+    };
+    next.onload = show;
+    next.src = src;
+    if (next.complete && next.naturalWidth) { next.onload = null; show(); }
+  }
   var current = 0;
 
   function bestOf(tile) {
@@ -60,6 +81,10 @@
     stage.tagline.textContent = t.getAttribute('data-tagline');
     stage.play.href = a.getAttribute('href');
     stage.playName.textContent = t.getAttribute('data-name');
+    stage.players.textContent = t.getAttribute('data-players');
+    stage.minutes.textContent = t.getAttribute('data-minutes');
+    stage.party.hidden = !t.hasAttribute('data-party');
+    setArt(t.getAttribute('data-slug'));
     var b = bestOf(t);
     stage.best.hidden = !b;
     stage.best.textContent = b || '';
@@ -99,7 +124,7 @@
     var b = load('gz-best-' + el.getAttribute('data-best'), null);
     if (b === null) return;
     el.hidden = false;
-    el.textContent = '🏆 ' + (EN ? 'Best ' + el.getAttribute('data-score-label').toLowerCase() : el.getAttribute('data-score-label') + ' terbaik') + ': ' + fmt(b);
+    el.textContent = (EN ? 'Best ' + el.getAttribute('data-score-label').toLowerCase() : el.getAttribute('data-score-label') + ' terbaik') + ': ' + fmt(b);
   });
 
   // Stik: D-pad/analog kiri-kanan pindah game, A/X atau Start buka game.
@@ -118,10 +143,26 @@
     prev = now;
     requestAnimationFrame(poll);
   }
+  var padIcon = $('[data-pad-status]');
+  window.addEventListener('gamepaddisconnected', function () {
+    var any = [].some.call(navigator.getGamepads ? navigator.getGamepads() : [], Boolean);
+    if (!any && padIcon) padIcon.hidden = true;
+  });
   window.addEventListener('gamepadconnected', function () {
     consoleEl.classList.add('has-pad');
+    if (padIcon) padIcon.hidden = false;
     if (!polling) { polling = true; requestAnimationFrame(poll); }
   });
+
+  // Jam di status bar (seperti menu konsol), diperbarui tiap menit.
+  var clock = $('[data-clock]');
+  function tick() {
+    var d = new Date();
+    clock.textContent = d.toLocaleTimeString(EN ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' });
+    clock.setAttribute('datetime', d.toISOString());
+    setTimeout(tick, 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()));
+  }
+  if (clock) tick();
 
   // Filter tag di daftar semua game.
   var bar = document.querySelector('[data-game-filter]');
