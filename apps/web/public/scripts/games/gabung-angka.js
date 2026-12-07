@@ -22,7 +22,7 @@ GZ.register(function (api) {
   function hud() {
     maxTile = Math.max.apply(null, grid);
     api.score(score);
-    api.extra('Petak terbesar', maxTile);
+    api.extra(api.L('Petak terbesar', 'Biggest tile'), maxTile);
   }
 
   function reset() {

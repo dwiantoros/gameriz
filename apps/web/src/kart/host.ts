@@ -12,7 +12,8 @@ import { PadUI } from './padui';
 import { ITEM_NAME, Race, emptyCtrl, type Ctrl, type Kart } from './race';
 import * as X from './tex';
 import { Track, type Quality } from './track';
-import { TRACKS } from './tracks';
+import { TRACKS, trackText } from './tracks';
+import { EN, L, PAD_PATH, ordinal } from '../lib/ui-lang';
 
 type Src = { t: 'kb' } | { t: 'gp'; i: number } | { t: 'pad'; id: string } | { t: 'touch' };
 interface Player {
@@ -41,7 +42,11 @@ interface View {
 }
 
 const MAX_HUMANS = 4;
-const BOT_NAMES = ['Bang Jago', 'Mbak Turbo', 'Si Kancil', 'Pak Ngebut', 'Neng Nitro', 'Mas Drift', 'Kak Kencang', 'Om Rem Blong', 'Dek Kilat', 'Tante Ban'];
+const BOT_NAMES = EN
+  ? ['Captain Fast', 'Turbo Tia', 'Sly Fox', 'Mr. Speedy', 'Nitro Nell', 'Drift Dan', 'Swift Sam', 'No-Brakes Bob', 'Little Flash', 'Auntie Tire']
+  : ['Bang Jago', 'Mbak Turbo', 'Si Kancil', 'Pak Ngebut', 'Neng Nitro', 'Mas Drift', 'Kak Kencang', 'Om Rem Blong', 'Dek Kilat', 'Tante Ban'];
+/** Track name in the page's language (also sent to the phone pads). */
+const trackName = (id: string) => trackText(TRACKS.find((t) => t.id === id)!, EN).name;
 const SETTINGS_KEY = 'gz-kart-settings';
 
 function load<T>(k: string, d: T): T {
@@ -94,7 +99,7 @@ function boot(root: HTMLElement) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: !weak, powerPreference: 'high-performance' });
   } catch {
-    loadingEl.textContent = 'Browser ini tidak mendukung WebGL. Coba Chrome atau Edge versi terbaru.';
+    loadingEl.textContent = L('Browser ini tidak mendukung WebGL. Coba Chrome atau Edge versi terbaru.', 'This browser does not support WebGL. Try the latest Chrome or Edge.');
     return;
   }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -135,7 +140,7 @@ function boot(root: HTMLElement) {
       onMessage: onNet,
       onStatus: (s) => {
         netDot.dataset.s = s;
-        netDot.textContent = s === 'open' ? 'Siap disambungkan' : s === 'connecting' ? 'Menyambung…' : 'Terputus, mencoba lagi…';
+        netDot.textContent = s === 'open' ? L('Siap disambungkan', 'Ready to connect') : s === 'connecting' ? L('Menyambung…', 'Connecting…') : L('Terputus, mencoba lagi…', 'Disconnected, retrying…');
       },
       onReject: (why) => {
         if (why === 'taken') {
@@ -154,7 +159,7 @@ function boot(root: HTMLElement) {
     party?.send({ ...m, to: '*' });
   }
   function padUrl() {
-    return `${location.origin}/pad?r=${code}`;
+    return `${location.origin}${PAD_PATH.kart}?r=${code}`;
   }
   function drawQR() {
     const qr = qrcode(0, 'M');
@@ -173,7 +178,7 @@ function boot(root: HTMLElement) {
     for (const el of root.querySelectorAll('[data-code]')) el.textContent = code;
     for (const el of root.querySelectorAll<HTMLAnchorElement>('[data-pad-link]')) {
       el.href = padUrl();
-      el.textContent = `${location.host.replace(/^www\./, '')}/pad`;
+      el.textContent = `${location.host.replace(/^www\./, '')}${PAD_PATH.kart}`;
     }
   }
 
@@ -186,7 +191,7 @@ function boot(root: HTMLElement) {
   function welcome(p: Player) {
     if (p.src.t !== 'pad') return;
     sendTo(p.src.id, { t: 'welcome', n: players.indexOf(p) + 1, color: p.color, name: p.name, lead: lead() === p });
-    sendTo(p.src.id, { t: 'phase', p: state, track: TRACKS.find((t) => t.id === settings.track)!.name });
+    sendTo(p.src.id, { t: 'phase', p: state, track: trackName(settings.track) });
     p.hudSent = '';
   }
 
@@ -212,7 +217,7 @@ function boot(root: HTMLElement) {
     const msg = m.m || {};
     let p = padPlayer(id);
     if (msg.t === 'hello') {
-      const name = cleanName(msg.name, 'Pemain');
+      const name = cleanName(msg.name, L('Pemain', 'Player'));
       if (p) {
         p.on = true;
         p.name = name;
@@ -317,7 +322,7 @@ function boot(root: HTMLElement) {
       const press = (n: number) => b[n] && !prev[n];
       let p = players.find((q) => q.src.t === 'gp' && q.src.i === gp.index);
       if (!p && (state === 'lobby' || state === 'results') && press(0)) {
-        addPlayer({ t: 'gp', i: gp.index }, `Stik ${gp.index + 1}`);
+        addPlayer({ t: 'gp', i: gp.index }, `${L('Stik', 'Pad')} ${gp.index + 1}`);
         continue;
       }
       if (!p) continue;
@@ -450,7 +455,7 @@ function boot(root: HTMLElement) {
 
   function startRace() {
     if (!players.length) {
-      flashLobby('Tambah pemain dulu: scan QR pakai HP, tekan Enter (keyboard), atau tombol A di stik.');
+      flashLobby(L('Tambah pemain dulu: scan QR pakai HP, tekan Enter (keyboard), atau tombol A di stik.', 'Add a player first: scan the QR code with a phone, press Enter (keyboard), or press A on a controller.'));
       return;
     }
     audio.init();
@@ -490,13 +495,13 @@ function boot(root: HTMLElement) {
       el.className = 'kh';
       el.style.cssText = `left:${rects[i][0] * 100}%;top:${rects[i][1] * 100}%;width:${rects[i][2] * 100}%;height:${rects[i][3] * 100}%;--pc:${p.color}`;
       el.innerHTML = `
-        <div class="kh-tl"><p class="kh-place"><b data-k="place">-</b><span data-k="of"></span></p><p class="kh-lap">Putaran <b data-k="lap">1</b>/${settings.laps}</p></div>
+        <div class="kh-tl"><p class="kh-place"><b data-k="place">-</b><span data-k="of"></span></p><p class="kh-lap">${L('Putaran', 'Lap')} <b data-k="lap">1</b>/${settings.laps}</p></div>
         <div class="kh-tr"><div class="kh-item" data-k="item"></div></div>
         <div class="kh-bl">${players.length > 1 ? `<p class="kh-name"><i></i>${esc(p.name)}</p>` : ''}<p class="kh-time" data-k="time">0:00.00</p></div>
-        <div class="kh-br"><div class="kh-drift" data-k="drift"><i></i><i></i><i></i></div><p class="kh-speed"><b data-k="speed">0</b> km/j</p></div>
+        <div class="kh-br"><div class="kh-drift" data-k="drift"><i></i><i></i><i></i></div><p class="kh-speed"><b data-k="speed">0</b> ${L('km/j', 'km/h')}</p></div>
         <p class="kh-msg" data-k="msg"></p>
-        <p class="kh-wrong" data-k="wrong" hidden>Arah salah!</p>
-        <p class="kh-auto" data-k="auto" hidden>HP terputus · autopilot</p>`;
+        <p class="kh-wrong" data-k="wrong" hidden>${L('Arah salah!', 'Wrong way!')}</p>
+        <p class="kh-auto" data-k="auto" hidden>${L('HP terputus · autopilot', 'Phone disconnected · autopilot')}</p>`;
       hudEl.appendChild(el);
       const cam = newCam();
       for (let l = 1; l <= MAX_HUMANS; l++) if (l !== 1 + i) cam.layers.enable(l);
@@ -517,7 +522,7 @@ function boot(root: HTMLElement) {
     pauseEl.hidden = true;
     root.dataset.state = 'race';
     touchEl.hidden = !touchPad;
-    sendAll({ t: 'phase', p: 'race', track: tr.def.name });
+    sendAll({ t: 'phase', p: 'race', track: trackName(tr.def.id) });
     countdownShown = -1;
     renderer.shadowMap.needsUpdate = true;
     remember();
@@ -560,7 +565,7 @@ function boot(root: HTMLElement) {
       const v = views.find((q) => q.p.kart === k);
       if (v) {
         const el = v.el.querySelector<HTMLElement>('[data-k="msg"]')!;
-        el.innerHTML = `FINIS! <small>Posisi ${k.place}</small>`;
+        el.innerHTML = EN ? `FINISH! <small>${ordinal(k.place)} place</small>` : `FINIS! <small>Posisi ${k.place}</small>`;
         el.className = 'kh-msg is-on is-stay final';
         v.msgT = 999;
       }
@@ -599,8 +604,12 @@ function boot(root: HTMLElement) {
       .join('');
     const win = r.order[0];
     const wp = players.find((q) => q.kart === win);
-    $('[data-res-title]').textContent = wp ? `${win.spec.name} juara!` : players.length === 1 ? `Kamu finis ke-${players[0].kart!.place}` : 'Bot juara kali ini!';
-    $('[data-res-sub]').textContent = `${tr.def.name} · ${settings.laps} putaran${newRec ? ` · Rekor putaran baru: ${fmtTime(recT)} oleh ${newRec.name}` : rec ? ` · Rekor putaran: ${fmtTime(rec)}` : ''}`;
+    $('[data-res-title]').textContent = EN
+      ? wp ? `${win.spec.name} wins!` : players.length === 1 ? `You finished ${ordinal(players[0].kart!.place)}` : 'A bot wins this time!'
+      : wp ? `${win.spec.name} juara!` : players.length === 1 ? `Kamu finis ke-${players[0].kart!.place}` : 'Bot juara kali ini!';
+    $('[data-res-sub]').textContent = EN
+      ? `${trackName(tr.def.id)} · ${settings.laps} laps${newRec ? ` · New lap record: ${fmtTime(recT)} by ${newRec.name}` : rec ? ` · Lap record: ${fmtTime(rec)}` : ''}`
+      : `${trackName(tr.def.id)} · ${settings.laps} putaran${newRec ? ` · Rekor putaran baru: ${fmtTime(recT)} oleh ${newRec.name}` : rec ? ` · Rekor putaran: ${fmtTime(rec)}` : ''}`;
     $('[data-res-rows]').innerHTML = rows;
     resultsEl.hidden = false;
     for (const p of players) {
@@ -623,7 +632,7 @@ function boot(root: HTMLElement) {
     for (const p of [...players]) if (!p.on && p.src.t === 'pad') removePlayer(p);
     for (const p of players) welcome(p);
     // HP yang datang saat balapan berjalan (penonton) diberi tahu agar bisa bergabung sekarang
-    sendAll({ t: 'phase', p: 'lobby', track: TRACKS.find((t) => t.id === settings.track)!.name });
+    sendAll({ t: 'phase', p: 'lobby', track: trackName(settings.track) });
     startAttract();
     renderLobby();
   }
@@ -644,10 +653,10 @@ function boot(root: HTMLElement) {
     for (let i = 0; i < MAX_HUMANS; i++) {
       const p = players[i];
       if (p) {
-        const dev = p.src.t === 'pad' ? 'HP' : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? 'Stik' : 'Layar sentuh';
-        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : ' · terputus'}</span><button type="button" class="kl-x" data-rm="${p.key}" aria-label="Keluarkan ${esc(p.name)}">✕</button></li>`;
+        const dev = p.src.t === 'pad' ? L('HP', 'Phone') : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? L('Stik', 'Controller') : L('Layar sentuh', 'Touch screen');
+        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : L(' · terputus', ' · disconnected')}</span><button type="button" class="kl-x" data-rm="${p.key}" aria-label="${L('Keluarkan', 'Remove')} ${esc(p.name)}">✕</button></li>`;
       } else {
-        html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">Kosong</span></li>`;
+        html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">${L('Kosong', 'Empty')}</span></li>`;
       }
     }
     list.innerHTML = html;
@@ -659,7 +668,7 @@ function boot(root: HTMLElement) {
     for (const el of root.querySelectorAll<HTMLElement>('[data-bots]')) el.setAttribute('aria-pressed', String(+el.dataset.bots! === settings.bots));
     for (const el of root.querySelectorAll<HTMLElement>('[data-level]')) el.setAttribute('aria-pressed', String(+el.dataset.level! === settings.level));
     const rec = load<number | null>(`gz-kart-lap-${settings.track}`, null);
-    $('[data-rec]').textContent = rec ? `Rekor putaran di browser ini: ${fmtTime(rec)}` : 'Belum ada rekor putaran di sirkuit ini.';
+    $('[data-rec]').textContent = rec ? `${L('Rekor putaran di browser ini', 'Lap record in this browser')}: ${fmtTime(rec)}` : L('Belum ada rekor putaran di sirkuit ini.', 'No lap record on this circuit yet.');
     const touchBtn = root.querySelector<HTMLElement>('[data-act="touch"]');
     if (touchBtn) touchBtn.hidden = players.some((p) => p.src.t === 'touch');
   }
@@ -681,7 +690,7 @@ function boot(root: HTMLElement) {
       settings.track = a.dataset.track;
       save(SETTINGS_KEY, settings);
       if (state === 'lobby') startAttract();
-      for (const p of players) if (p.src.t === 'pad') sendTo(p.src.id, { t: 'phase', p: state, track: TRACKS.find((x) => x.id === settings.track)!.name });
+      for (const p of players) if (p.src.t === 'pad') sendTo(p.src.id, { t: 'phase', p: state, track: trackName(settings.track) });
     } else if (a.dataset.laps) {
       settings.laps = +a.dataset.laps;
       save(SETTINGS_KEY, settings);
@@ -702,13 +711,13 @@ function boot(root: HTMLElement) {
       else if (act === 'quit') { setPause(false); toLobby(); }
       else if (act === 'kb') { if (!players.some((p) => p.src.t === 'kb')) addPlayer({ t: 'kb' }, 'Keyboard'); }
       else if (act === 'touch') {
-        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, 'Kamu');
+        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, L('Kamu', 'You'));
         fullscreen(true);
       }
       else if (act === 'fullscreen') fullscreen();
       else if (act === 'sound') toggleMute();
       else if (act === 'copy') {
-        navigator.clipboard?.writeText(padUrl()).then(() => flashLobby('Tautan gamepad disalin. Kirim ke teman yang ada di ruangan ini.'));
+        navigator.clipboard?.writeText(padUrl()).then(() => flashLobby(L('Tautan gamepad disalin. Kirim ke teman yang ada di ruangan ini.', 'Gamepad link copied. Send it to friends in the same room.')));
       }
     }
     renderLobby();
@@ -865,7 +874,7 @@ function boot(root: HTMLElement) {
     if (n === countdownShown) return;
     if (countdownShown === -1 && n === 3) audio.sfx('count');
     countdownShown = n;
-    centerEl.innerHTML = n < 0 ? '' : `<span class="kc ${n === 0 ? 'kc--go' : ''}" key="${n}">${n === 0 ? 'GAS!' : n}</span>`;
+    centerEl.innerHTML = n < 0 ? '' : `<span class="kc ${n === 0 ? 'kc--go' : ''}" key="${n}">${n === 0 ? L('GAS!', 'GO!') : n}</span>`;
   }
 
   // ---------------------------------------------------------------------------------------------------------- kamera

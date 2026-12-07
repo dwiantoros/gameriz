@@ -11,7 +11,9 @@
       return fallback;
     }
   }
-  function fmt(n) { return Number(n).toLocaleString('id-ID'); }
+  // /game-online (id) atau /en/games (en).
+  var EN = document.documentElement.lang === 'en';
+  function fmt(n) { return Number(n).toLocaleString(EN ? 'en-US' : 'id-ID'); }
 
   var consoleEl = document.querySelector('[data-console]');
   var rail = document.querySelector('[data-rail]');
@@ -30,7 +32,7 @@
 
   function bestOf(tile) {
     var b = load('gz-best-' + tile.getAttribute('data-slug'), null);
-    return b === null ? null : tile.getAttribute('data-score-label') + ' terbaikmu: ' + fmt(b);
+    return b === null ? null : (EN ? 'Your best ' + tile.getAttribute('data-score-label').toLowerCase() + ': ' : tile.getAttribute('data-score-label') + ' terbaikmu: ') + fmt(b);
   }
 
   function select(i, focus) {
@@ -97,7 +99,7 @@
     var b = load('gz-best-' + el.getAttribute('data-best'), null);
     if (b === null) return;
     el.hidden = false;
-    el.textContent = '🏆 ' + el.getAttribute('data-score-label') + ' terbaik: ' + fmt(b);
+    el.textContent = '🏆 ' + (EN ? 'Best ' + el.getAttribute('data-score-label').toLowerCase() : el.getAttribute('data-score-label') + ' terbaik') + ': ' + fmt(b);
   });
 
   // Stik: D-pad/analog kiri-kanan pindah game, A/X atau Start buka game.

@@ -11,6 +11,7 @@ import { Arena, LOOKS, type Quality } from './court';
 import { TenisPadUI } from './padui';
 import { ACT, DW, HL, Match, SURFACES, type Pilot, type SimEvents, type Player as SimPlayer } from './sim';
 import { BallView, PlayerView, type Outfit } from './view';
+import { EN, L, PAD_PATH } from '../lib/ui-lang';
 
 type Src = { t: 'kb' } | { t: 'gp'; i: number } | { t: 'pad'; id: string } | { t: 'touch' };
 interface Player {
@@ -30,11 +31,13 @@ const MAX_HUMANS = 4;
 const PCOL = ['#38a8ff', '#ff4d6d', '#ffd166', '#2fe08a'];
 const SETTINGS_KEY = 'gz-tenis-settings';
 const TEAM = [
-  { name: 'Biru', color: '#2563eb', outfit: [{ shirt: '#1d4ed8', shorts: '#f8fafc', trim: '#0f172a' }, { shirt: '#3b82f6', shorts: '#f8fafc', trim: '#1e293b' }] },
-  { name: 'Merah', color: '#e11d48', outfit: [{ shirt: '#dc2626', shorts: '#111827', trim: '#e5e7eb' }, { shirt: '#f43f5e', shorts: '#1f2937', trim: '#f1f5f9' }] },
+  { name: L('Biru', 'Blue'), color: '#2563eb', outfit: [{ shirt: '#1d4ed8', shorts: '#f8fafc', trim: '#0f172a' }, { shirt: '#3b82f6', shorts: '#f8fafc', trim: '#1e293b' }] },
+  { name: L('Merah', 'Red'), color: '#e11d48', outfit: [{ shirt: '#dc2626', shorts: '#111827', trim: '#e5e7eb' }, { shirt: '#f43f5e', shorts: '#1f2937', trim: '#f1f5f9' }] },
 ];
-const FORMATS = ['1 game', 'Best of 3 game', '1 set'];
-const COURTS: Record<string, string> = { hard: 'Hard court', grass: 'Rumput', clay: 'Tanah liat', night: 'Indoor malam' };
+const FORMATS = ['1 game', L('Best of 3 game', 'Best of 3 games'), '1 set'];
+const COURTS: Record<string, string> = { hard: 'Hard court', grass: L('Rumput', 'Grass'), clay: L('Tanah liat', 'Clay'), night: L('Indoor malam', 'Indoor night') };
+/** "Tim Biru" / "Blue team". */
+const teamLabel = (name: string) => (EN ? `${name} team` : `Tim ${name}`);
 /** koreksi jeda (detik) antara ayunan nyata dan sampainya pesan: HP lewat internet lebih lambat */
 const LAG: Record<Src['t'], number> = { pad: 0.11, kb: 0.02, gp: 0.03, touch: 0.04 };
 
@@ -83,7 +86,7 @@ function boot(root: HTMLElement) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: !weak, powerPreference: 'high-performance' });
   } catch {
-    loadingEl.textContent = 'Browser ini belum mendukung WebGL. Coba Chrome atau Edge versi terbaru.';
+    loadingEl.textContent = L('Browser ini belum mendukung WebGL. Coba Chrome atau Edge versi terbaru.', 'This browser does not support WebGL yet. Try the latest Chrome or Edge.');
     return;
   }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -124,7 +127,7 @@ function boot(root: HTMLElement) {
       onMessage: onNet,
       onStatus: (s) => {
         netDot.dataset.s = s;
-        netDot.textContent = s === 'open' ? 'Siap disambungkan' : s === 'connecting' ? 'Menyambung…' : 'Terputus, mencoba lagi…';
+        netDot.textContent = s === 'open' ? L('Siap disambungkan', 'Ready to connect') : s === 'connecting' ? L('Menyambung…', 'Connecting…') : L('Terputus, mencoba lagi…', 'Disconnected, retrying…');
       },
       onReject: (why) => {
         if (why === 'taken') {
@@ -138,7 +141,7 @@ function boot(root: HTMLElement) {
   }
   const sendTo = (id: string, m: Record<string, unknown>) => party?.send({ ...m, to: id });
   const sendAll = (m: Record<string, unknown>) => party?.send({ ...m, to: '*' });
-  const padUrl = () => `${location.origin}/pad-tenis?r=${code}`;
+  const padUrl = () => `${location.origin}${PAD_PATH.tenis}?r=${code}`;
   function drawQR() {
     const qr = qrcode(0, 'M');
     qr.addData(padUrl());
@@ -155,15 +158,15 @@ function boot(root: HTMLElement) {
     for (const el of root.querySelectorAll('[data-code]')) el.textContent = code;
     for (const el of root.querySelectorAll<HTMLAnchorElement>('[data-pad-link]')) {
       el.href = padUrl();
-      el.textContent = `${location.host.replace(/^www\./, '')}/pad-tenis`;
+      el.textContent = `${location.host.replace(/^www\./, '')}${PAD_PATH.tenis}`;
     }
   }
 
   const padPlayer = (id: string) => players.find((p) => p.src.t === 'pad' && p.src.id === id);
   const lead = () => players[0];
-  const teamsInfo = () => TEAM.map((t) => ({ name: `Tim ${t.name}`, color: t.color }));
+  const teamsInfo = () => TEAM.map((t) => ({ name: teamLabel(t.name), color: t.color }));
   function phaseMsg(): Record<string, unknown> {
-    return { t: 'phase', p: state === 'match' ? (paused ? 'pause' : 'match') : state, teams: teamsInfo(), fmt: `${settings.doubles ? 'Ganda' : 'Tunggal'} · ${FORMATS[settings.format]}` };
+    return { t: 'phase', p: state === 'match' ? (paused ? 'pause' : 'match') : state, teams: teamsInfo(), fmt: `${settings.doubles ? L('Ganda', 'Doubles') : L('Tunggal', 'Singles')} · ${FORMATS[settings.format]}` };
   }
   function welcome(p: Player) {
     if (p.src.t !== 'pad') return;
@@ -193,7 +196,7 @@ function boot(root: HTMLElement) {
     const msg = m.m || {};
     const p = padPlayer(id);
     if (msg.t === 'hello') {
-      const name = cleanName(msg.name, 'Pemain');
+      const name = cleanName(msg.name, L('Pemain', 'Player'));
       if (p) {
         p.on = true;
         p.name = name;
@@ -309,7 +312,7 @@ function boot(root: HTMLElement) {
       const press = (n: number) => b[n] && !prev[n];
       const p = players.find((q) => q.src.t === 'gp' && q.src.i === gp.index);
       if (!p) {
-        if (state !== 'match' && press(0)) addPlayer({ t: 'gp', i: gp.index }, `Stik ${gp.index + 1}`);
+        if (state !== 'match' && press(0)) addPlayer({ t: 'gp', i: gp.index }, `${L('Stik', 'Pad')} ${gp.index + 1}`);
         continue;
       }
       const ax = gp.axes[0] || 0;
@@ -476,7 +479,7 @@ function boot(root: HTMLElement) {
   let introT = 0;
   function startMatch() {
     if (!players.length) {
-      flashLobby('Tambah pemain dulu: scan QR pakai HP, tekan Enter untuk keyboard, atau tombol A di stik.');
+      flashLobby(L('Tambah pemain dulu: scan QR pakai HP, tekan Enter untuk keyboard, atau tombol A di stik.', 'Add a player first: scan the QR code with a phone, press Enter for the keyboard, or press A on a controller.'));
       return;
     }
     // kamera di belakang tim Biru: bila semua manusia di tim Merah, pindahkan ke Biru
@@ -485,7 +488,7 @@ function boot(root: HTMLElement) {
     if (!settings.doubles && (per[0] > 1 || per[1] > 1)) {
       settings.doubles = true;
       save(SETTINGS_KEY, settings);
-      flashLobby('Lebih dari satu pemain di satu tim, jadi pertandingan diubah ke ganda.');
+      flashLobby(L('Lebih dari satu pemain di satu tim, jadi pertandingan diubah ke ganda.', 'More than one player on a team, so the match was switched to doubles.'));
     }
     audio.init();
     audio.setMuted(audio.muted);
@@ -519,7 +522,7 @@ function boot(root: HTMLElement) {
     touchEl.hidden = !touchPad;
     introT = 3.2;
     const tn = (s: 0 | 1) => teamName(s);
-    centerEl.innerHTML = `<div class="bi"><p><i style="background:${TEAM[0].color}"></i>${esc(tn(0))}</p><span>vs</span><p><i style="background:${TEAM[1].color}"></i>${esc(tn(1))}</p><small>${settings.doubles ? 'Ganda' : 'Tunggal'} · ${esc(FORMATS[settings.format])} · ${esc(COURTS[settings.court])}</small></div>`;
+    centerEl.innerHTML = `<div class="bi"><p><i style="background:${TEAM[0].color}"></i>${esc(tn(0))}</p><span>vs</span><p><i style="background:${TEAM[1].color}"></i>${esc(tn(1))}</p><small>${settings.doubles ? L('Ganda', 'Doubles') : L('Tunggal', 'Singles')} · ${esc(FORMATS[settings.format])} · ${esc(COURTS[settings.court])}</small></div>`;
     renderScore(true);
     sendAll(phaseMsg());
     remember();
@@ -531,7 +534,7 @@ function boot(root: HTMLElement) {
     if (hs.length) return hs.join(' / ');
     const m = match;
     if (m) return m.team(s).map((x) => x.name).join(' / ');
-    return `Tim ${TEAM[s].name}`;
+    return teamLabel(TEAM[s].name);
   }
 
   function toLobby() {
@@ -575,7 +578,7 @@ function boot(root: HTMLElement) {
   }
   let speedT = 0;
   function showSpeed(kmh: number) {
-    speedEl.innerHTML = `Servis <b>${kmh}</b> km/j`;
+    speedEl.innerHTML = `${L('Servis', 'Serve')} <b>${kmh}</b> ${L('km/j', 'km/h')}`;
     speedEl.classList.add('is-on');
     clearTimeout(speedT);
     speedT = window.setTimeout(() => speedEl.classList.remove('is-on'), 2600);
@@ -670,10 +673,10 @@ function boot(root: HTMLElement) {
     }
   }
   function cueText(c: string, n: number) {
-    if (c === 'serve') return n === 2 ? 'Servis kedua. Lambungkan bola' : 'Servis kamu. Lambungkan bola';
-    if (c === 'toss') return 'Pukul!';
-    if (c === 'hit') return 'Bola datang. Bersiap';
-    return 'Siap';
+    if (c === 'serve') return n === 2 ? L('Servis kedua. Lambungkan bola', 'Second serve. Toss the ball') : L('Servis kamu. Lambungkan bola', 'Your serve. Toss the ball');
+    if (c === 'toss') return L('Pukul!', 'Hit!');
+    if (c === 'hit') return L('Bola datang. Bersiap', 'Ball incoming. Get ready');
+    return L('Siap', 'Ready');
   }
 
   // ------------------------------------------------------------------------------------------------------ hasil
@@ -684,18 +687,18 @@ function boot(root: HTMLElement) {
     touchEl.hidden = true;
     centerEl.innerHTML = '';
     const w = m.winner as 0 | 1;
-    $('[data-res-title]').textContent = `${teamName(w)} menang`;
+    $('[data-res-title]').textContent = L(`${teamName(w)} menang`, `${teamName(w)} ${teamName(w).includes(' / ') ? 'win' : 'wins'}`);
     $('[data-res-score]').innerHTML = `<span style="--tc:${TEAM[0].color}">${esc(teamName(0))}</span><b>${m.games[0]} - ${m.games[1]}</b><span style="--tc:${TEAM[1].color}">${esc(teamName(1))}</span>`;
     const [a, b] = m.st;
     const row = (label: string, x: string | number, y: string | number) => `<tr><td>${x}</td><th scope="row">${label}</th><td>${y}</td></tr>`;
     $('[data-res-rows]').innerHTML =
-      row('Poin dimenangkan', a.pointsWon, b.pointsWon) +
-      row('Ace', a.aces, b.aces) +
-      row('Winner', a.winners, b.winners) +
-      row('Error sendiri', a.errors, b.errors) +
-      row('Double fault', a.dfaults, b.dfaults) +
-      row('Servis tercepat', a.fastest ? `${a.fastest} km/j` : '–', b.fastest ? `${b.fastest} km/j` : '–');
-    $('[data-res-note]').textContent = `Reli terpanjang: ${m.longest} pukulan`;
+      row(L('Poin dimenangkan', 'Points won'), a.pointsWon, b.pointsWon) +
+      row(L('Ace', 'Aces'), a.aces, b.aces) +
+      row(L('Winner', 'Winners'), a.winners, b.winners) +
+      row(L('Error sendiri', 'Unforced errors'), a.errors, b.errors) +
+      row(L('Double fault', 'Double faults'), a.dfaults, b.dfaults) +
+      row(L('Servis tercepat', 'Fastest serve'), a.fastest ? `${a.fastest} ${L('km/j', 'km/h')}` : '–', b.fastest ? `${b.fastest} ${L('km/j', 'km/h')}` : '–');
+    $('[data-res-note]').textContent = L(`Reli terpanjang: ${m.longest} pukulan`, `Longest rally: ${m.longest} shots`);
     resultsEl.hidden = false;
     for (const p of players) {
       if (p.src.t !== 'pad') continue;
@@ -712,10 +715,10 @@ function boot(root: HTMLElement) {
     for (let i = 0; i < MAX_HUMANS; i++) {
       const p = players[i];
       if (p) {
-        const dev = p.src.t === 'pad' ? 'HP' : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? 'Stik' : 'Layar sentuh';
+        const dev = p.src.t === 'pad' ? L('HP', 'Phone') : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? L('Stik', 'Controller') : L('Layar sentuh', 'Touch screen');
         const t = TEAM[p.side];
-        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : ' · terputus'}</span><button type="button" class="bl-side" data-side="${p.key}" style="--tc:${t.color}" title="Pindah tim">${t.name} ⇄</button><button type="button" class="kl-x" data-rm="${p.key}" aria-label="Keluarkan ${esc(p.name)}">✕</button></li>`;
-      } else html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">Kosong</span></li>`;
+        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : L(' · terputus', ' · disconnected')}</span><button type="button" class="bl-side" data-side="${p.key}" style="--tc:${t.color}" title="${L('Pindah tim', 'Switch team')}">${t.name} ⇄</button><button type="button" class="kl-x" data-rm="${p.key}" aria-label="${L('Keluarkan', 'Remove')} ${esc(p.name)}">✕</button></li>`;
+      } else html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">${L('Kosong', 'Empty')}</span></li>`;
     }
     list.innerHTML = html;
     $('[data-count]').textContent = `${players.length}/${MAX_HUMANS}`;
@@ -778,11 +781,11 @@ function boot(root: HTMLElement) {
       } else if (act === 'kb') {
         if (!players.some((p) => p.src.t === 'kb')) addPlayer({ t: 'kb' }, 'Keyboard');
       } else if (act === 'touch') {
-        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, 'Kamu');
+        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, L('Kamu', 'You'));
         fullscreen(true);
       } else if (act === 'fullscreen') fullscreen();
       else if (act === 'sound') toggleMute();
-      else if (act === 'copy') navigator.clipboard?.writeText(padUrl()).then(() => flashLobby('Tautan raket disalin. Kirim ke teman yang ada di ruangan ini.'));
+      else if (act === 'copy') navigator.clipboard?.writeText(padUrl()).then(() => flashLobby(L('Tautan raket disalin. Kirim ke teman yang ada di ruangan ini.', 'Racket link copied. Send it to friends in the same room.')));
     }
     renderLobby();
   });

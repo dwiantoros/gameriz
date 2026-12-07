@@ -50,7 +50,7 @@ for (const t of data.post_translations ?? []) {
 // Calculator, Hero ML, game, and advertiser pages (not in D1): the sitemap carries each one's last-checked date; submit those changed recently.
 try {
   const pagesXml = await readFile(join(root, 'dist', 'sitemaps', 'pages.xml'), 'utf8');
-  for (const m of pagesXml.matchAll(/<url><loc>([^<]*\/(?:kalkulator|hero-ml|game-online|pasang-iklan)[^<]*)<\/loc><lastmod>([^<]+)<\/lastmod>/g)) {
+  for (const m of pagesXml.matchAll(/<url><loc>([^<]*\/(?:kalkulator|hero-ml|game-online|en\/games|pasang-iklan)[^<]*)<\/loc><lastmod>([^<]+)<\/lastmod>/g)) {
     if (m[2] >= since.slice(0, 10)) urls.add(m[1]);
   }
 } catch {

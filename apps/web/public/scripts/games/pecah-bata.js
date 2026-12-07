@@ -58,7 +58,7 @@ GZ.register(function (api) {
 
   function hud() {
     api.score(score);
-    api.extra('Nyawa · Level', lives + ' · ' + level);
+    api.extra(api.L('Nyawa · Level', 'Lives · Level'), lives + ' · ' + level);
   }
 
   function reset() {
@@ -250,7 +250,7 @@ GZ.register(function (api) {
       ctx.font = '600 14px Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Spasi / ketuk untuk meluncurkan bola', W / 2, PY - 60);
+      ctx.fillText(api.L('Spasi / ketuk untuk meluncurkan bola', 'Space / tap to launch the ball'), W / 2, PY - 60);
     }
   }
 

@@ -27,7 +27,7 @@ GZ.register(function (api) {
     score = 0;
     pulse = 0;
     api.score(0);
-    api.extra('Panjang', snake.length);
+    api.extra(api.L('Panjang', 'Length'), snake.length);
   }
 
   var DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -65,7 +65,7 @@ GZ.register(function (api) {
       coin = null;
     }
     api.score(score);
-    api.extra('Panjang', snake.length);
+    api.extra(api.L('Panjang', 'Length'), snake.length);
   }
 
   function update(dt) {

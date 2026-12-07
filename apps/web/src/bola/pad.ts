@@ -3,6 +3,7 @@
 // layar). Input dikirim hanya saat berubah (stik dibatasi ~16 kali/detik, tombol langsung) plus detak tiap 1,5 detik.
 import { CODE_RE, Party, randomId } from '../kart/net';
 import { BolaPadUI, type BolaPadState } from './padui';
+import { EN, L, PAD_PATH } from '../lib/ui-lang';
 
 const BIT = { a: 1, b: 2, c: 4, s: 8 } as const;
 const root = document.querySelector<HTMLElement>('[data-padapp]');
@@ -92,7 +93,7 @@ function boot(root: HTMLElement) {
     }
   });
 
-  const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || 'Pemain' });
+  const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || L('Pemain', 'Player') });
   function err(title: string, text: string) {
     $('[data-err-title]').textContent = title;
     $('[data-err-text]').textContent = text;
@@ -125,10 +126,10 @@ function boot(root: HTMLElement) {
   function onMsg(m: any) {
     if (m.t === 'host') {
       if (m.on) {
-        status.textContent = 'Tersambung ke layar';
+        status.textContent = L('Tersambung ke layar', 'Connected to the screen');
         hello();
       } else {
-        status.textContent = 'Layar game terputus. Menunggu layar kembali…';
+        status.textContent = L('Layar game terputus. Menunggu layar kembali…', 'Game screen disconnected. Waiting for it to come back…');
         if (root.dataset.view === 'play') show('wait');
       }
       return;
@@ -136,7 +137,7 @@ function boot(root: HTMLElement) {
     if (m.t === 'welcome') {
       if (m.g !== 'bola') {
         // kode ini milik game lain: pindah ke kontroler yang sesuai
-        location.replace(m.g === 'tenis' ? `/pad-tenis?r=${code}` : `/pad?r=${code}`);
+        location.replace(`${m.g === 'tenis' ? PAD_PATH.tenis : PAD_PATH.kart}?r=${code}`);
         return;
       }
       joined = true;
@@ -152,13 +153,13 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'full') {
       party?.stop();
-      err('Pemain sudah penuh', 'Layar ini sudah punya 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.');
+      err(L('Pemain sudah penuh', 'Lobby is full'), L('Layar ini sudah punya 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.', 'This screen already has 4 players. Wait until someone leaves, then try again.'));
       return;
     }
     if (m.t === 'kicked') {
       party?.stop();
       joined = false;
-      err('Kamu dikeluarkan dari lobi', 'Pemain di layar menghapus slotmu. Kamu bisa bergabung lagi.');
+      err(L('Kamu dikeluarkan dari lobi', 'You were removed from the lobby'), L('Pemain di layar menghapus slotmu. Kamu bisa bergabung lagi.', 'A player at the screen removed your slot. You can join again.'));
       return;
     }
     if (m.t === 'phase') {
@@ -170,18 +171,18 @@ function boot(root: HTMLElement) {
       } else if (m.p === 'results') {
         show('results');
         keepAwake(false);
-        $('[data-res-title]').textContent = m.win > 0 ? 'Menang!' : m.win < 0 ? 'Kalah' : 'Seri';
+        $('[data-res-title]').textContent = m.win > 0 ? L('Menang!', 'You win!') : m.win < 0 ? L('Kalah', 'You lose') : L('Seri', 'Draw');
         $('[data-res-score]').textContent = `${m.my ?? 0} - ${m.opp ?? 0}`;
-        $('[data-res-goals]').textContent = m.goals ? `Kamu mencetak ${m.goals} gol` : '';
+        $('[data-res-goals]').textContent = m.goals ? L(`Kamu mencetak ${m.goals} gol`, `You scored ${m.goals} goal${m.goals === 1 ? '' : 's'}`) : '';
         for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
         if (navigator.vibrate) navigator.vibrate(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
       } else if (m.p === 'lobby') {
         show('wait');
         keepAwake(false);
-        $('[data-wait-text]').textContent = 'Pilih tim, lalu tunggu pertandingan dimulai.';
+        $('[data-wait-text]').textContent = L('Pilih tim, lalu tunggu pertandingan dimulai.', 'Pick a team, then wait for the match to start.');
         if (!joined) hello();
       } else if (m.p === 'closed') {
-        status.textContent = 'Layar game ditutup.';
+        status.textContent = L('Layar game ditutup.', 'The game screen was closed.');
         show('wait');
       }
       return;
@@ -201,7 +202,7 @@ function boot(root: HTMLElement) {
     e.preventDefault();
     code = codeIn.value.toUpperCase();
     if (!CODE_RE.test(code)) {
-      $('[data-join-msg]').textContent = 'Kode harus 4 huruf/angka seperti yang tampil di layar game.';
+      $('[data-join-msg]').textContent = L('Kode harus 4 huruf/angka seperti yang tampil di layar game.', 'The code is the 4 letters/numbers shown on the game screen.');
       codeIn.focus();
       return;
     }
@@ -212,21 +213,21 @@ function boot(root: HTMLElement) {
     party?.stop();
     joined = false;
     show('wait');
-    $('[data-wait-text]').textContent = 'Menyambung ke layar…';
-    status.textContent = 'Menyambung…';
-    history.replaceState(null, '', `/pad-bola?r=${code}`);
+    $('[data-wait-text]').textContent = L('Menyambung ke layar…', 'Connecting to the screen…');
+    status.textContent = L('Menyambung…', 'Connecting…');
+    history.replaceState(null, '', `${PAD_PATH.bola}?r=${code}`);
     party = new Party({
       role: 'pad',
       code,
       id,
       onMessage: onMsg,
       onStatus: (s) => {
-        if (s === 'connecting') status.textContent = 'Menyambung…';
-        if (s === 'closed' && root.dataset.view !== 'error') status.textContent = 'Koneksi putus, menyambung lagi…';
+        if (s === 'connecting') status.textContent = L('Menyambung…', 'Connecting…');
+        if (s === 'closed' && root.dataset.view !== 'error') status.textContent = L('Koneksi putus, menyambung lagi…', 'Connection lost, reconnecting…');
       },
       onReject: (why) => {
-        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Matchday Football masih terbuka di laptop dan kodenya sama.`);
-        else if (why === 'full') err('Ruang penuh', 'Terlalu banyak HP tersambung ke layar ini.');
+        if (why === 'nohost') err(L('Layar tidak ditemukan', 'Screen not found'), EN ? `There is no game screen with code ${code}. Make sure the Matchday Football page is still open on the laptop and the code matches.` : `Tidak ada layar game dengan kode ${code}. Pastikan halaman Matchday Football masih terbuka di laptop dan kodenya sama.`);
+        else if (why === 'full') err(L('Ruang penuh', 'Room full'), L('Terlalu banyak HP tersambung ke layar ini.', 'Too many phones are connected to this screen.'));
       },
     });
   });

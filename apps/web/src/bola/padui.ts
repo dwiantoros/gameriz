@@ -2,6 +2,8 @@
 // Jempol kiri: stik mengambang (muncul di titik sentuh), dorong penuh = lari cepat. Jempol kanan: tiga tombol yang
 // berganti fungsi sesuai situasi. Menyerang: UMPAN (tahan = lambung), TEMBAK (tahan = isi tenaga, cincin di tombol),
 // TEROBOSAN. Bertahan: GANTI pemain, TEKEL (sambil lari cepat = sliding), KEJAR (tahan = lari otomatis ke bola).
+// Di halaman Inggris (/en/...) labelnya PASS/SHOOT/THROUGH dan SWITCH/TACKLE/PRESS.
+import { EN } from '../lib/ui-lang';
 
 export interface BolaPadState {
   x: number;
@@ -20,10 +22,15 @@ export interface BolaPadOpts {
   haptics?: boolean;
 }
 
-const LABELS = {
-  att: { a: ['UMPAN', 'tahan = lambung'], b: ['TEMBAK', 'tahan = keras'], c: ['TEROBOSAN', 'umpan ke depan'] },
-  def: { a: ['GANTI', 'pemain terdekat'], b: ['TEKEL', '+ lari = sliding'], c: ['KEJAR', 'tahan'] },
-};
+const LABELS = EN
+  ? {
+      att: { a: ['PASS', 'hold = lofted'], b: ['SHOOT', 'hold = harder'], c: ['THROUGH', 'ball ahead'] },
+      def: { a: ['SWITCH', 'nearest player'], b: ['TACKLE', '+ sprint = slide'], c: ['PRESS', 'hold'] },
+    }
+  : {
+      att: { a: ['UMPAN', 'tahan = lambung'], b: ['TEMBAK', 'tahan = keras'], c: ['TEROBOSAN', 'umpan ke depan'] },
+      def: { a: ['GANTI', 'pemain terdekat'], b: ['TEKEL', '+ lari = sliding'], c: ['KEJAR', 'tahan'] },
+    };
 
 export class BolaPadUI {
   state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, sprint: false };
@@ -44,11 +51,11 @@ export class BolaPadUI {
     el.dataset.mode = 'att';
     el.innerHTML = `
       <div class="bu-left" data-zone>
-        <div class="bu-stick"><span class="bu-run">LARI</span><div class="bu-knob"></div></div>
-        <p class="bu-hint">Geser jempol untuk lari · dorong sampai ujung = sprint</p>
+        <div class="bu-stick"><span class="bu-run">${EN ? 'SPRINT' : 'LARI'}</span><div class="bu-knob"></div></div>
+        <p class="bu-hint">${EN ? 'Slide your thumb to run · push to the edge = sprint' : 'Geser jempol untuk lari · dorong sampai ujung = sprint'}</p>
       </div>
       <div class="bu-top">
-        <p class="bu-score"><i data-hc></i><b data-ha>KIR</b><span data-sc>0 - 0</span><b data-aa>KAN</b><i data-ac></i></p>
+        <p class="bu-score"><i data-hc></i><b data-ha>${EN ? 'LFT' : 'KIR'}</b><span data-sc>0 - 0</span><b data-aa>${EN ? 'RGT' : 'KAN'}</b><i data-ac></i></p>
         <p class="bu-clock"><span data-clock>0'</span> <span class="bu-me" data-me></span></p>
       </div>
       <div class="bu-right">
@@ -56,7 +63,7 @@ export class BolaPadUI {
         <button type="button" class="bu-btn bu-btn--a" data-b="a"><b></b><small></small></button>
         <button type="button" class="bu-btn bu-btn--b" data-b="b"><b></b><small></small></button>
       </div>
-      <div class="bu-opts">${o.onPause ? '<button type="button" class="bu-opt" data-opt="pause" aria-label="Jeda">❚❚</button>' : ''}</div>`;
+      <div class="bu-opts">${o.onPause ? `<button type="button" class="bu-opt" data-opt="pause" aria-label="${EN ? 'Pause' : 'Jeda'}">❚❚</button>` : ''}</div>`;
     o.root.appendChild(el);
     this.stick = el.querySelector('.bu-stick')!;
     this.knob = el.querySelector('.bu-knob')!;
@@ -129,7 +136,7 @@ export class BolaPadUI {
       }
       if (this.held.a !== undefined && this.mode === 'att') {
         this.btn.a.classList.toggle('is-lob', now - this.held.a > 280);
-        this.btn.a.querySelector('b')!.textContent = now - this.held.a > 280 ? 'LAMBUNG' : LABELS.att.a[0];
+        this.btn.a.querySelector('b')!.textContent = now - this.held.a > 280 ? (EN ? 'LOFTED' : 'LAMBUNG') : LABELS.att.a[0];
         any = true;
       }
       if (any) this.raf = requestAnimationFrame(step);

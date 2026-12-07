@@ -41,7 +41,7 @@ GZ.register(function (api) {
     for (var i = 0; i < 14; i++) far.push({ x: i * 60, w: 40 + Math.random() * 30, h: 60 + Math.random() * 110 });
     while (roofs[roofs.length - 1].x < W * 2) addRoof();
     api.score(0);
-    api.extra('Jarak', '0 m');
+    api.extra(api.L('Jarak', 'Distance'), '0 m');
   }
 
   function jump() {
@@ -123,7 +123,7 @@ GZ.register(function (api) {
       return api.over(score());
     }
     api.score(score());
-    api.extra('Jarak', Math.floor(dist / 10) + ' m');
+    api.extra(api.L('Jarak', 'Distance'), Math.floor(dist / 10) + ' m');
   }
   function score() { return Math.floor(dist / 10) + bonus; }
 

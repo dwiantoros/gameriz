@@ -337,7 +337,7 @@ export default {
     const en = path.match(ARTICLE_EN_RE);
     const id = en ? null : path.match(ARTICLE_RE);
     let row: Row | null = null;
-    if (en && en[1] !== 'author') row = await findEn(env, en[1], en[2]);
+    if (en && en[1] !== 'author' && en[1] !== 'games') row = await findEn(env, en[1], en[2]);
     else if (id && id[1] !== 'tag' && id[1] !== 'penulis' && id[1] !== 'en' && id[1] !== 'kalkulator' && id[1] !== 'game-online' && id[1] !== 'hero-ml') row = await findId(env, id[1], id[2]);
     if (row) {
       const res = secure(await renderArticle(env, en ? 'en' : 'id', row, url.origin));

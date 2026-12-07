@@ -2,6 +2,7 @@
 // pemain), dan formasi. Formasi memakai koordinat serang: ax -1 = garis gawang sendiri, +1 = gawang lawan; az -1..1 =
 // lebar lapangan (dicerminkan otomatis untuk tim yang menyerang ke kiri).
 
+import { EN } from '../lib/ui-lang';
 export interface Kit {
   shirt: string;
   shorts: string;
@@ -97,3 +98,14 @@ export const NUMBERS: Record<number, number[]> = {
   7: [1, 2, 4, 3, 8, 7, 9],
   11: [1, 2, 4, 5, 3, 8, 6, 10, 7, 9, 11],
 };
+
+// English pages (/en/games/football): the same fictional clubs under English names, and "5 vs 5" format labels.
+// Swapped in place when the bundle loads in the browser; at build time EN is false and the Indonesian text stays.
+const TEAM_EN: Record<string, string> = {
+  rajawali: 'Red Hawks', badak: 'Blue Rhinos', macan: 'Black Panthers', elang: 'Green Eagles',
+  hiu: 'Ocean Sharks', komodo: 'Purple Komodos', banteng: 'Orange Bulls', kancil: 'Yellow Deer',
+};
+if (EN) {
+  for (const t of TEAMS) t.name = TEAM_EN[t.id] ?? t.name;
+  for (const f of FORMATS) f.label = `${f.n} vs ${f.n}`;
+}

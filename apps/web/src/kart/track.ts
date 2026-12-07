@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHOULDER, type TrackDef } from './tracks';
 import * as X from './tex';
+import { L } from '../lib/ui-lang';
 
 export interface Proj {
   /** Indeks sampel terdekat (di belakang posisi). */
@@ -297,7 +298,7 @@ export class Track {
       p.castShadow = this.q.shadows;
       grp.add(p);
     }
-    const bannerTex = X.banner('GAMERIZ', night ? '#7b2cff' : '#e3262e', '#ffffff', 1024, 160, 'BALAP KART GASPOL');
+    const bannerTex = X.banner('GAMERIZ', night ? '#7b2cff' : '#e3262e', '#ffffff', 1024, 160, L('BALAP KART GASPOL', 'TURBO KART'));
     const bm = new THREE.MeshStandardMaterial({ map: bannerTex, emissive: 0xffffff, emissiveMap: bannerTex, emissiveIntensity: night ? 0.9 : 0.25, roughness: 0.5 });
     const top = new THREE.Mesh(new THREE.BoxGeometry((e + 1.8) * 2, 2.4, 0.8), [pillarM, pillarM, pillarM, pillarM, bm, bm]);
     top.position.set(0, 8.2, 0);
@@ -650,7 +651,7 @@ export class Track {
       this.group.add(bulbs);
       this.instanced(poolG, poolM, pools, false);
       // papan neon
-      const words: [string, string][] = [['GASPOL', '#ff3fb4'], ['GAMERIZ', '#29e7ff'], ['NITRO', '#ffd23f'], ['TURBO', '#7dff6b'], ['KART', '#b06bff']];
+      const words: [string, string][] = [[L('GASPOL', 'FULL SPEED'), '#ff3fb4'], ['GAMERIZ', '#29e7ff'], ['NITRO', '#ffd23f'], ['TURBO', '#7dff6b'], ['KART', '#b06bff']];
       const rs = X.rng(64);
       for (let q = 0; q < 14; q++) {
         const i = Math.floor(rs() * this.N);

@@ -7,6 +7,8 @@ import {
 } from '@gameriz/shared';
 import { DICT, type Dict } from './i18n';
 import { ADVERTISE_PATH } from './advertise';
+import { GAME_BASE, GAME_BASE_EN, GAMES, gameUrl } from './games';
+import { GAMES_EN } from './games-en';
 
 // Loads .data/site.json (written by scripts/fetch-data.mjs) once per build and builds two editions from it:
 //  - 'id': the Indonesian site at the root (every published article)
@@ -381,14 +383,16 @@ function load(): Record<Lang, SiteData> {
 
   // The CMS menus are written for the Indonesian edition. The English edition shows the same items, each linked to its
   // English counterpart (channel, subchannel with English articles, page with an English version) and labelled with
-  // label_en or that counterpart's English name. Items with no English page (Game, Hero ML, Kalkulator, Pasang Iklan,
-  // pages without a translation) are left out there; links to other sites are kept.
+  // label_en or that counterpart's English name. Game (hub and each game) goes to /en/games. Items with no English page
+  // (Hero ML, Kalkulator, Pasang Iklan, pages without a translation) are left out there; links to other sites are kept.
   const trimSlash = (u: string) => u.replace(/(.)\/+$/, '$1');
   const enTarget = new Map<string, { url: string; name: string }>([
     ['/', { url: PATHS.en.home, name: 'Home' }],
     [PATHS.id.search, { url: PATHS.en.search, name: 'Search' }],
     [PATHS.id.rss, { url: PATHS.en.rss, name: 'RSS' }],
   ]);
+  enTarget.set(GAME_BASE, { url: GAME_BASE_EN, name: 'Games' });
+  for (const g of GAMES) enTarget.set(gameUrl(g), { url: gameUrl(g, 'en'), name: GAMES_EN[g.slug].name });
   const catEnById = new Map(cats.en.map((c) => [c.id, c]));
   for (const c of cats.id) { const e = catEnById.get(c.id); if (e) enTarget.set(c.url, { url: e.url, name: e.name }); }
   for (const t of topics.id) { const e = topicById.en.get(t.id); if (e) enTarget.set(t.url, { url: e.url, name: e.name }); }

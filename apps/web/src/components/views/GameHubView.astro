@@ -1,0 +1,306 @@
+---
+// Hub game online (/game-online, English: /en/games): tampilan "dasbor konsol" (rail tile + panel game terpilih, bisa
+// dinavigasi panah/gamepad), lalu daftar semua game yang bisa disaring per tag, panduan, FAQ, dan berita gaming. Semua
+// tautan dan teks ada di HTML statis (terbaca Google tanpa JS); /scripts/game-hub.js hanya menambahkan navigasi konsol,
+// filter, dan rekor/terakhir dimainkan. JSON-LD: CollectionPage + ItemList (VideoGame) + FAQPage + BreadcrumbList.
+import { formatDate, type Lang } from '@gameriz/shared';
+import Breadcrumb from '../Breadcrumb.astro';
+import GameCover from '../game/GameCover.astro';
+import PostCard from '../PostCard.astro';
+import Layout from '../../layouts/Layout.astro';
+import { absolute, adsFor, getData } from '../../lib/data';
+import {
+  GAME_BASE, GAME_BASE_EN, GAME_TAGS, GAMES, GAMES_PUBLISHED, GAMES_UPDATED, GATE_SECONDS, gameBase, gameIn, gameLabels, gameOgPath, gameUrl,
+  gamingArticles, tagLabel,
+} from '../../lib/games';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const en = lang === 'en';
+const L = (id: string, english: string) => (en ? english : id);
+const d = getData(lang);
+const siteName = d.settings.site.name;
+const games = GAMES.map((g) => gameIn(g, lang));
+const base = gameBase(lang);
+const total = games.length;
+const title = L(`Game Online Gratis Tanpa Download: ${total} Game Seru di Browser`, `Free Online Games, No Download: ${total} Fun Browser Games`);
+const description = L(
+  `Main ${total} game online gratis tanpa download dan tanpa login: ular, pecah bata, puzzle angka, runner, kartu memori, dan shooter. Bisa di HP dan PC.`,
+  `Play ${total} free online games with no download and no login: 3D party games, snake, brick breaker, number puzzle, runner, and memory. Phone and PC.`,
+);
+const url = absolute(d, base);
+const siteUrl = absolute(d, '/').replace(/\/$/, '');
+const ogImage = absolute(d, gameOgPath(null, lang));
+const date = (iso: string) => formatDate(iso + 'T00:00:00+07:00', lang, false);
+const redaksi = d.pages.find((p) => p.key === 'redaksi');
+const articles = gamingArticles(d, 4);
+const first = games[0];
+const tagCount = (t: string) => games.filter((g) => g.tags.includes(t as never)).length;
+const gateMin = GATE_SECONDS / 60;
+
+const faq = en
+  ? [
+      {
+        q: 'Are the games on this page really free?',
+        a: `Yes. All ${total} games are free to play right in your browser, with no download, no app to install, and no account. After ${gateMin} minutes of play, we ask for your email address once so you can keep playing without limits.`,
+      },
+      {
+        q: 'Can I play these games on my phone?',
+        a: 'Yes. Every game supports touch screens (tap, swipe, or on-screen buttons below the game) and fits a phone screen. On a PC, use the keyboard or mouse.',
+      },
+      {
+        q: 'Can I play with a controller (gamepad)?',
+        a: 'Yes, in browsers that support the Gamepad API (Chrome, Edge, Firefox). Connect your controller, then use the D-pad or analog stick to choose a game and the A/X button to start.',
+      },
+      {
+        q: 'Are these games safe for children?',
+        a: `Yes. Every game is made by the ${siteName} team, with no blood, no chat with strangers, and no in-game purchases.`,
+      },
+      {
+        q: `Why do you ask for my email after ${gateMin} minutes?`,
+        a: `We use your email to tell you about new games and selected gaming news from ${siteName}. We ask only once per browser, never show it publicly, and you can ask us to delete it at any time through our contact page.`,
+      },
+      {
+        q: 'Where is my high score saved?',
+        a: 'Your high scores and the last game you played are stored in your device’s browser (localStorage). That data is never sent to our server and is lost if you clear the site data in your browser.',
+      },
+    ]
+  : [
+      {
+        q: 'Apakah game di halaman ini benar-benar gratis?',
+        a: `Ya. Semua ${total} game bisa dimainkan gratis langsung di browser, tanpa download, tanpa install aplikasi, dan tanpa membuat akun. Setelah ${gateMin} menit bermain, kami meminta alamat email sekali saja agar kamu bisa lanjut main tanpa batas.`,
+      },
+      {
+        q: 'Bisakah game ini dimainkan di HP?',
+        a: 'Bisa. Semua game mendukung layar sentuh (ketuk, geser, atau tombol virtual di bawah layar) dan menyesuaikan ukuran layar HP. Di PC, gunakan keyboard atau mouse.',
+      },
+      {
+        q: 'Apakah bisa main pakai stik (gamepad)?',
+        a: 'Bisa di browser yang mendukung Gamepad API (Chrome, Edge, Firefox). Sambungkan stik, lalu gunakan D-pad atau analog untuk memilih game dan tombol A/X untuk memulai.',
+      },
+      {
+        q: 'Apakah game ini aman untuk anak-anak?',
+        a: 'Ya. Semua game dibuat oleh tim ' + siteName + ', tanpa darah, tanpa chat dengan orang asing, dan tanpa pembelian dalam game.',
+      },
+      {
+        q: `Kenapa diminta email setelah ${gateMin} menit?`,
+        a: `Email dipakai untuk mengabari game baru dan berita gaming pilihan dari ${siteName}. Email diminta sekali per browser, tidak ditampilkan ke publik, dan kamu bisa minta dihapus kapan saja lewat halaman kontak.`,
+      },
+      {
+        q: 'Di mana skor tertinggi saya disimpan?',
+        a: 'Skor tertinggi dan game terakhir yang kamu mainkan disimpan di browser perangkatmu (localStorage). Data itu tidak dikirim ke server dan hilang jika data situs di browser dihapus.',
+      },
+    ];
+
+const hubName = L('Game Online', 'Games');
+const crumbs = [{ name: d.t.home, url: d.paths.home }, { name: hubName }];
+const jsonLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    inLanguage: en ? 'en-US' : 'id-ID',
+    isPartOf: { '@id': `${siteUrl}/#website` },
+    datePublished: GAMES_PUBLISHED,
+    dateModified: GAMES_UPDATED,
+    primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
+    publisher: { '@id': `${siteUrl}/#organization` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: total,
+      itemListElement: games.map((g, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'VideoGame',
+          '@id': `${absolute(d, gameUrl(g, lang))}#game`,
+          name: g.name,
+          url: absolute(d, gameUrl(g, lang)),
+          description: g.description,
+          genre: g.genre,
+          image: absolute(d, gameOgPath(g, lang)),
+          gamePlatform: 'Web browser',
+          applicationCategory: 'Game',
+          isAccessibleForFree: true,
+        },
+      })),
+    },
+  },
+  {
+    '@type': 'FAQPage',
+    '@id': `${url}#faq`,
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: d.t.home, item: absolute(d, d.paths.home) },
+      { '@type': 'ListItem', position: 2, name: hubName },
+    ],
+  },
+];
+---
+<Layout title={title} description={description} path={base} alternates={{ id: GAME_BASE, en: GAME_BASE_EN }} jsonLd={jsonLd} ogImage={ogImage} ads={adsFor(d, null)} stylesheets={['/styles/game.css']}>
+  <div class="gx" data-pagefind-body>
+    <Breadcrumb items={crumbs} />
+
+    <section class="gx-console" data-console style={`--gc:${first.color};--gc2:${first.color2}`} aria-labelledby="gx-title">
+      <div class="gx-console__bg" aria-hidden="true"></div>
+      <header class="gx-console__top">
+        <p class="gx-kicker"><span>Arcade</span>{siteName}</p>
+        <h1 id="gx-title">{L('Game Online Gratis: Pilih Game, Langsung Main', 'Free Online Games: Pick a Game, Play Instantly')}</h1>
+        <p class="gx-console__lead">
+          {en
+            ? <>{total} lightweight games made by {siteName} that you can play right away in a phone or PC browser. No download, no install, no login.
+                Pick a game below with a click, the arrow keys, or a controller.</>
+            : <>{total} game ringan buatan {siteName} yang bisa langsung dimainkan di browser HP atau PC. Tanpa download, tanpa install, tanpa login.
+                Pilih game di bawah dengan klik, tombol panah, atau stik.</>}
+        </p>
+      </header>
+
+      <div class="gx-stage" data-pagefind-ignore>
+        <div class="gx-stage__info" aria-live="polite">
+          <p class="gx-stage__tags" data-stage-tags>{gameLabels(first, lang)}</p>
+          <h2 class="gx-stage__name" data-stage-name>{first.name}</h2>
+          <p class="gx-stage__tagline" data-stage-tagline>{first.tagline}</p>
+          <p class="gx-stage__best" data-stage-best hidden></p>
+          <a class="gx-btn gx-btn--play" href={gameUrl(first, lang)} data-stage-play>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+            <span>{L('Main', 'Play')} <span data-stage-play-name>{first.name}</span></span>
+          </a>
+          <p class="gx-stage__hint"><kbd>←</kbd><kbd>→</kbd> {L('pilih', 'choose')} · <kbd>Enter</kbd> {L('main', 'play')} · 🎮 {L('stik didukung', 'controllers supported')}</p>
+        </div>
+      </div>
+
+      <ul class="gx-rail" data-rail aria-label={L('Pilih game', 'Choose a game')}>
+        {games.map((g, i) => (
+          <li
+            class="gx-tile"
+            data-selected={i === 0 ? '' : undefined}
+            data-tile
+            data-slug={g.slug}
+            data-name={g.name}
+            data-tagline={g.tagline}
+            data-tags={gameLabels(g, lang)}
+            data-color={g.color}
+            data-color2={g.color2}
+            data-score-label={g.scoreLabel}
+            data-lower={g.lowerIsBetter ? '1' : undefined}
+            style={`--gc:${g.color}`}
+          >
+            <a href={gameUrl(g, lang)} tabindex={i === 0 ? 0 : -1} aria-current={i === 0 ? 'true' : undefined}>
+              <GameCover game={g} size={150} uid="rail" />
+              <span class="gx-tile__name">{g.name}</span>
+              <span class="gx-tile__recent" data-recent hidden>{L('Terakhir dimainkan', 'Last played')}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="gx-library" aria-labelledby="semua-game">
+      <div class="gx-library__head">
+        <h2 id="semua-game" class="gx-title">{L('Semua game', 'All games')}</h2>
+        <div class="gx-chips" role="group" aria-label={L('Saring jenis game', 'Filter by game type')} data-game-filter data-pagefind-ignore>
+          <button type="button" class="gx-chip" data-tag="" aria-pressed="true">{L('Semua', 'All')} ({total})</button>
+          {GAME_TAGS.map((t) => <button type="button" class="gx-chip" data-tag={t} aria-pressed="false">{tagLabel(t, lang)} ({tagCount(t)})</button>)}
+        </div>
+      </div>
+      <ul class="gx-grid">
+        {games.map((g) => (
+          <li class="gx-card" data-game-card data-tags={g.tags.join(' ')} style={`--gc:${g.color}`}>
+            <a href={gameUrl(g, lang)} class="gx-card__link">
+              <GameCover game={g} size={120} uid="grid" />
+              <span class="gx-card__body">
+                <h3 class="gx-card__name">{g.name}</h3>
+                <span class="gx-card__tagline">{g.tagline}</span>
+                <span class="gx-card__meta">
+                  {g.tags.map((t) => <span class="gx-tag">{tagLabel(t, lang)}</span>)}
+                  <span class="gx-card__time">{g.minutes}</span>
+                </span>
+                <span class="gx-card__best" data-best={g.slug} data-score-label={g.scoreLabel} hidden></span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="gx-body">
+      {en ? (
+        <div class="prose">
+          <h2>Play free online games with no download</h2>
+          <p>
+            Every game on this page is made in-house by the {siteName} team and runs right in your browser. The classic games use HTML5 Canvas and weigh only a few
+            kilobytes, so they open fast even on a weak signal and stay smooth on entry-level phones. The 3D party games turn the phones in the room into
+            controllers. There is no app to install, no permissions to grant, and nothing to buy in-game.
+          </p>
+          <h2>Pick a game for your mood</h2>
+          <ul>
+            {games.map((g) => (
+              <li><strong><a href={gameUrl(g, lang)}>{g.name}</a></strong> ({g.genre.toLowerCase()}, {g.minutes}): {g.tagline.charAt(0).toLowerCase() + g.tagline.slice(1)}.</li>
+            ))}
+          </ul>
+          <h2>How to play on a phone, a PC, or a controller</h2>
+          <p>
+            On a PC, every game can be played with the keyboard (arrow keys or WASD, space, and P to pause); some also work with the mouse.
+            On a phone, swipe across the play area or use the on-screen buttons below the game. Got a controller? Connect it over USB or Bluetooth, then pick a
+            game with the D-pad just like a console menu. Every game also has a fullscreen button for a roomier view.
+          </p>
+          <h2 id="faq">Frequently asked questions</h2>
+        </div>
+      ) : (
+        <div class="prose">
+          <h2>Main game online gratis tanpa download</h2>
+          <p>
+            Semua game di halaman ini dibuat sendiri oleh tim {siteName} dan berjalan langsung di browser memakai HTML5 Canvas. Ukurannya hanya beberapa kilobyte,
+            jadi halaman terbuka cepat walau sinyal lemah, dan tetap lancar di HP entry-level. Tidak ada aplikasi yang perlu diinstal, tidak ada izin yang diminta,
+            dan tidak ada pembelian dalam game.
+          </p>
+          <h2>Pilih game sesuai suasana hati</h2>
+          <ul>
+            {games.map((g) => (
+              <li><strong><a href={gameUrl(g)}>{g.name}</a></strong> ({g.genre.toLowerCase()}, {g.minutes}): {g.tagline.charAt(0).toLowerCase() + g.tagline.slice(1)}.</li>
+            ))}
+          </ul>
+          <h2>Cara main di HP, PC, dan stik</h2>
+          <p>
+            Di PC, setiap game bisa dimainkan dengan keyboard (tombol panah atau WASD, spasi, dan P untuk jeda); sebagian juga bisa dengan mouse.
+            Di HP, geser jari di area permainan atau pakai tombol virtual di bawah layar. Punya stik? Sambungkan lewat USB atau Bluetooth, lalu pilih
+            game dengan D-pad seperti di menu konsol. Tombol layar penuh tersedia di setiap game agar tampilan lebih lega.
+          </p>
+          <h2 id="faq">Pertanyaan yang sering ditanyakan</h2>
+        </div>
+      )}
+      <div class="gx-faq">
+        {faq.map((f, i) => (
+          <details class="gx-faq__item" open={i === 0}>
+            <summary><h3>{f.q}</h3></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="gx-note" data-pagefind-ignore>
+        {en ? (
+          <>By {redaksi ? <a href={redaksi.url}>the {siteName} editors</a> : <>the {siteName} editors</>} · Updated <time datetime={GAMES_UPDATED}>{date(GAMES_UPDATED)}</time>.
+          Every game, name, and image on this page is the work of {siteName}.</>
+        ) : (
+          <>Oleh {redaksi ? <a href={redaksi.url}>Redaksi {siteName}</a> : <>Redaksi {siteName}</>} · Diperbarui <time datetime={GAMES_UPDATED}>{date(GAMES_UPDATED)}</time>.
+          Semua game, nama, dan gambar di halaman ini adalah karya {siteName}.</>
+        )}
+      </p>
+    </div>
+
+    {articles.length > 0 && (
+      <section class="gx-related" data-pagefind-ignore>
+        <h2 class="rule rule--small">{L('Berita gaming terbaru', 'Latest gaming news')}</h2>
+        <div class="gx-related__grid">{articles.map((p) => <PostCard post={p} variant="card" />)}</div>
+      </section>
+    )}
+  </div>
+  <script defer src="/scripts/game-hub.js" is:inline></script>
+</Layout>

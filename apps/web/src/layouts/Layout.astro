@@ -4,7 +4,7 @@ import { getData, isPreviewHost, langOf, organizationLd, type PageAds } from '..
 import Ad from '../components/Ad.astro';
 import { CALC_BASE } from '../lib/calculators';
 import { HERO_BASE } from '../lib/heroes';
-import { GAME_BASE } from '../lib/games';
+import { GAME_BASE, GAME_BASE_EN } from '../lib/games';
 
 interface Props {
   title: string;
@@ -53,8 +53,12 @@ const description = (p.description || s.site.description).slice(0, 300);
 const ogImage = p.ogImage ?? `${siteUrl}/og/default.png`;
 const ads = p.ads;
 const colorFor = (url: string) => d.categories.find((c) => c.url === url)?.color ?? 'var(--volt)';
-// Header menu = "Menu header" in CMS Settings. Empty there = the channels, plus Game, Hero ML and Kalkulator in the Indonesian edition.
-const defaultMenu = [...d.categories.map((c) => ({ label: c.name, url: c.url })), ...(lang === 'id' ? [{ label: 'Game', url: GAME_BASE }, { label: 'Hero ML', url: HERO_BASE }, { label: 'Kalkulator', url: CALC_BASE }] : [])];
+// Header menu = "Menu header" in CMS Settings. Empty there = the channels, plus Game, Hero ML and Kalkulator in the
+// Indonesian edition and Games in the English one.
+const defaultMenu = [
+  ...d.categories.map((c) => ({ label: c.name, url: c.url })),
+  ...(lang === 'id' ? [{ label: 'Game', url: GAME_BASE }, { label: 'Hero ML', url: HERO_BASE }, { label: 'Kalkulator', url: CALC_BASE }] : [{ label: 'Games', url: GAME_BASE_EN }]),
+];
 const headerMenu = (d.menus.header.length ? d.menus.header : defaultMenu).map((m) => ({ ...m, color: colorFor(m.url) }));
 const footerPages = d.pages.filter((pg) => pg.inFooter);
 const channelLinks = d.categories.map((c) => ({ label: c.name, url: c.url }));

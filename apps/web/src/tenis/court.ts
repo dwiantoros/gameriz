@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import * as X from '../kart/tex';
 import { DW, HL, NET_C, NET_P, POST, SL, SW, netH } from './sim';
+import { L } from '../lib/ui-lang';
 
 export interface Look {
   id: string;
@@ -200,9 +201,9 @@ export class Arena {
     const texts: [string, string, string][] = [
       ['CENTER COURT', '#14366e', '#ffffff'],
       ['GAMERIZ.COM', '#0c0e16', '#d6ff3c'],
-      ['MAIN DI BROWSER', '#1f6b3a', '#ffffff'],
-      ['HP JADI RAKET', '#c2410c', '#ffffff'],
-      ['GAME ONLINE', '#5b21b6', '#ffffff'],
+      [L('MAIN DI BROWSER', 'PLAY IN YOUR BROWSER'), '#1f6b3a', '#ffffff'],
+      [L('HP JADI RAKET', 'YOUR PHONE IS THE RACKET'), '#c2410c', '#ffffff'],
+      [L('GAME ONLINE', 'ONLINE GAMES'), '#5b21b6', '#ffffff'],
     ];
     const H = 0.95;
     const mk = (len: number, x: number, z: number, ry: number, i0: number) => {

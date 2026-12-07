@@ -6,6 +6,7 @@
 // Satuan meter dan detik. Lapangan: x = panjang (gawang di x = ±L/2), z = lebar (z+ = sisi dekat kamera), y = atas.
 // Arah hadap pemain "face": arah = (sin face, cos face).
 import { NAMES, NUMBERS, type Format, type Kit, type Slot, type TeamDef } from './teams';
+import { L } from '../lib/ui-lang';
 
 export interface Ctl {
   /** arah stik, -1..1; mz+ = ke bawah layar (ke arah kamera) */
@@ -1665,7 +1666,7 @@ export class Match {
     const pl = t.pilots[0];
     if (pl && kind !== 'goalkick') this.switchTo(pl, taker);
     this.ev.whistle('short');
-    this.ev.msg(kind === 'throw' ? 'Lemparan ke dalam' : kind === 'corner' ? 'Tendangan sudut' : 'Tendangan gawang', t.def.name);
+    this.ev.msg(kind === 'throw' ? L('Lemparan ke dalam', 'Throw-in') : kind === 'corner' ? L('Tendangan sudut', 'Corner kick') : L('Tendangan gawang', 'Goal kick'), t.def.name);
   }
 
   private restartStep(dt: number) {
@@ -1737,7 +1738,7 @@ export class Match {
     this.phaseT = 0;
     this.ball.owner = null;
     this.ev.whistle('long');
-    this.ev.msg('Babak pertama selesai', `${this.teams[0].def.abbr} ${this.teams[0].score} - ${this.teams[1].score} ${this.teams[1].def.abbr}`);
+    this.ev.msg(L('Babak pertama selesai', 'End of the first half'), `${this.teams[0].def.abbr} ${this.teams[0].score} - ${this.teams[1].score} ${this.teams[1].def.abbr}`);
     this.ev.half();
   }
   private secondHalf() {
@@ -1745,7 +1746,7 @@ export class Match {
     this.clock = 2700;
     for (const t of this.teams) t.dir = t.dir === 1 ? -1 : 1;
     this.kickoff(this.teams[this.firstKick === 0 ? 1 : 0]);
-    this.ev.msg('Babak kedua', 'Tim bertukar sisi lapangan');
+    this.ev.msg(L('Babak kedua', 'Second half'), L('Tim bertukar sisi lapangan', 'The teams switch ends'));
   }
   private toEnd() {
     this.phase = 'end';

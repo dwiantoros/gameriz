@@ -31,6 +31,9 @@
   }
 
   var ds = root.dataset;
+  // Bahasa halaman: /game-online (id) atau /en/games (en). Teks UI di skrip ini dan di game memakai L(id, en).
+  var EN = document.documentElement.lang === 'en';
+  function L(id, en) { return EN ? en : id; }
   var slug = ds.slug;
   var W = +ds.w;
   var H = +ds.h;
@@ -59,7 +62,7 @@
   var game = null;
   var held = {};
 
-  function fmt(n) { return n === null || n === undefined ? '-' : Number(n).toLocaleString('id-ID'); }
+  function fmt(n) { return n === null || n === undefined ? '-' : Number(n).toLocaleString(EN ? 'en-US' : 'id-ID'); }
   hudBest.textContent = fmt(best);
 
   // ---------- kanvas HiDPI: ukuran logis W x H tetap, piksel nyata mengikuti lebar tampilan
@@ -144,6 +147,8 @@
     sfx: sfx,
     over: function (finalScore, opts) { finish(finalScore === undefined ? score : finalScore, opts || {}); },
     running: function () { return state === 'run'; },
+    /** Teks sesuai bahasa halaman: api.L('Nyawa', 'Lives'). */
+    L: L,
   };
 
   // ---------- alur permainan
@@ -191,7 +196,7 @@
     var btn = adOv.querySelector('[data-act="ad-skip"]');
     var left = AD_SKIP;
     btn.disabled = true;
-    btn.innerHTML = 'Lewati dalam <b data-ad-count>' + left + '</b>';
+    btn.innerHTML = L('Lewati dalam', 'Skip in') + ' <b data-ad-count>' + left + '</b>';
     clearInterval(adTimer);
     adTimer = setInterval(function () {
       if (document.hidden) return; // hitungan berhenti saat tab disembunyikan
@@ -202,7 +207,7 @@
       }
       clearInterval(adTimer);
       btn.disabled = false;
-      btn.textContent = 'Lanjut main ›';
+      btn.textContent = L('Lanjut main ›', 'Keep playing ›');
       if (state === 'ad') btn.focus({ preventScroll: true });
     }, 1000);
   }
@@ -260,11 +265,13 @@
     }
     sfx(opts.win ? 'win' : 'over');
     queueAd();
-    $('[data-ov="over"] .gp-ov__kicker').textContent = opts.win ? 'Selesai!' : 'Game over';
+    $('[data-ov="over"] .gp-ov__kicker').textContent = opts.win ? L('Selesai!', 'Done!') : 'Game over';
     $('[data-over-score]').textContent = fmt(final);
-    $('[data-over-best]').textContent = better ? 'Rekor baru! 🎉' : best === null ? 'Coba lagi, kamu pasti bisa!' : 'Rekor kamu: ' + fmt(best);
+    $('[data-over-best]').textContent = better ? L('Rekor baru! 🎉', 'New record! 🎉') : best === null ? L('Coba lagi, kamu pasti bisa!', 'Try again, you’ve got this!') : L('Rekor kamu: ', 'Your best: ') + fmt(best);
     var share = $('[data-act="share"]');
-    var text = ds.scoreLabel + ' ' + fmt(final) + ' di ' + ds.name + '! Bisa kalahkan? Main gratis: ' + ds.url + '?utm_source=whatsapp&utm_medium=share';
+    var text = EN
+      ? ds.scoreLabel + ' ' + fmt(final) + ' in ' + ds.name + '! Can you beat it? Play free: ' + ds.url + '?utm_source=whatsapp&utm_medium=share'
+      : ds.scoreLabel + ' ' + fmt(final) + ' di ' + ds.name + '! Bisa kalahkan? Main gratis: ' + ds.url + '?utm_source=whatsapp&utm_medium=share';
     share.href = 'https://wa.me/?text=' + encodeURIComponent(text);
     share.setAttribute('data-text', text);
     show('over');
@@ -300,17 +307,17 @@
     var email = gateForm.email.value.trim();
     gateMsg.textContent = '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
-      gateMsg.textContent = 'Tulis alamat email yang valid, misalnya nama@gmail.com.';
+      gateMsg.textContent = L('Tulis alamat email yang valid, misalnya nama@gmail.com.', 'Enter a valid email address, for example name@gmail.com.');
       gateForm.email.focus();
       return;
     }
     if (!gateForm.consent.checked) {
-      gateMsg.textContent = 'Centang persetujuan dulu untuk lanjut main.';
+      gateMsg.textContent = L('Centang persetujuan dulu untuk lanjut main.', 'Tick the consent box to keep playing.');
       return;
     }
     var btn = gateForm.querySelector('button[type="submit"]');
     btn.disabled = true;
-    btn.textContent = 'Menyimpan…';
+    btn.textContent = L('Menyimpan…', 'Saving…');
     fetch('/api/game-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -324,7 +331,8 @@
           save('gz-email', true);
           passGate();
         } else if (r.status >= 400 && r.status < 500) {
-          gateMsg.textContent = (r.body && r.body.error) || 'Email belum bisa disimpan. Coba lagi.';
+          // Pesan error dari server berbahasa Indonesia: edisi Inggris memakai pesan umum.
+          gateMsg.textContent = EN ? 'Your email could not be saved. Please try again.' : (r.body && r.body.error) || 'Email belum bisa disimpan. Coba lagi.';
         } else {
           // Server bermasalah: jangan hukum pemain. Lanjut main di sesi ini, minta lagi lain kali.
           passGate();
@@ -333,7 +341,7 @@
       .catch(function () { passGate(); })
       .then(function () {
         btn.disabled = false;
-        btn.textContent = 'Lanjut main';
+        btn.textContent = L('Lanjut main', 'Keep playing');
       });
   });
 

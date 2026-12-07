@@ -1,13 +1,18 @@
-// Game online gratis di /game-online (edisi Indonesia saja). Semua game buatan Gameriz sendiri: mekanik genre klasik
+// Game online gratis di /game-online (edisi Inggris di /en/games, teksnya di games-en.ts). Semua game buatan Gameriz sendiri: mekanik genre klasik
 // (ular, pecah bata, gabung angka, runner, kartu memori, penembak luar angkasa, balap kart, sepak bola, tenis) dengan
 // nama, aturan, dan tampilan sendiri. Hub, halaman game, sitemap, llms.txt, dan gambar OG membaca daftar ini; kode tiap
 // game 2D ada di public/scripts/games/{slug}.js. Game "party" punya pemutar 3D sendiri dengan HP sebagai kontroler:
 // party 'kart' = Turbo Kart (src/components/game/KartPlayer.astro + src/kart/, HP lewat /pad), party 'bola' =
 // Matchday Football (BolaPlayer.astro + src/bola/, HP lewat /pad-bola), party 'tenis' = Center Court Tennis
 // (TenisPlayer.astro + src/tenis/, HP lewat /pad-tenis). Slug lama (balap-kart, sepak-bola) dipertahankan demi SEO.
+import type { Lang } from '@gameriz/shared';
 import type { Post, SiteData } from './data';
+import { GAMES_EN } from './games-en';
 
 export const GAME_BASE = '/game-online';
+/** English edition of the hub; game text for it lives in games-en.ts. */
+export const GAME_BASE_EN = '/en/games';
+export const gameBase = (lang: Lang) => (lang === 'en' ? GAME_BASE_EN : GAME_BASE);
 /** Tanggal halaman game terakhir diperiksa redaksi (YYYY-MM-DD). Naikkan setiap kali game atau teksnya diubah. */
 export const GAMES_UPDATED = '2026-12-06';
 export const GAMES_PUBLISHED = '2026-12-05';
@@ -473,18 +478,46 @@ export const GAMES: Game[] = [
 
 {
   const seen = new Set<string>();
+  const seenEn = new Set<string>();
   for (const g of GAMES) {
     if (seen.has(g.slug)) throw new Error(`Slug game ganda: ${g.slug}`);
     if (g.description.length > 160) throw new Error(`Deskripsi game ${g.slug} lebih dari 160 karakter`);
     seen.add(g.slug);
+    const en = GAMES_EN[g.slug];
+    if (!en) throw new Error(`Game ${g.slug} belum punya teks bahasa Inggris di games-en.ts`);
+    if (seenEn.has(en.slug)) throw new Error(`English game slug used twice: ${en.slug}`);
+    if (en.description.length > 160) throw new Error(`English description of ${g.slug} is longer than 160 characters`);
+    seenEn.add(en.slug);
   }
 }
 
+/**
+ * The game with its text in the given edition. `slug` stays the Indonesian id in both editions: it names the game's
+ * script, its saved best score, and its party room, so a record set on /game-online also shows on /en/games.
+ */
+export function gameIn(g: Game, lang: Lang): Game {
+  if (lang === 'id') return g;
+  const { slug: _slug, ...en } = GAMES_EN[g.slug];
+  return { ...g, ...en };
+}
+
+const TAG_EN: Record<GameTag, string> = {
+  Retro: 'Retro', Arcade: 'Arcade', Puzzle: 'Puzzle', Santai: 'Casual', Aksi: 'Action', Balap: 'Racing', Olahraga: 'Sports', Multiplayer: 'Multiplayer',
+};
+export const tagLabel = (t: string, lang: Lang = 'id') => (lang === 'en' ? TAG_EN[t as GameTag] ?? t : t);
+
 /** Label tag + era tanpa duplikat, mis. "Retro · Arcade" (bukan "Retro · Arcade · Retro"). */
-export const gameLabels = (g: Game) => [...new Set<string>([...g.tags, g.era])].join(' · ');
-export const gameUrl = (g: Game) => `${GAME_BASE}/${g.slug}`;
-export const gameOgPath = (g: Game | null) => (g ? `/og/game-${g.slug}.png` : '/og/game-online.png');
+export const gameLabels = (g: Game, lang: Lang = 'id') => [...new Set<string>([...g.tags, g.era].map((t) => tagLabel(t, lang)))].join(' · ');
+export const gameUrl = (g: Game, lang: Lang = 'id') => (lang === 'en' ? `${GAME_BASE_EN}/${GAMES_EN[g.slug].slug}` : `${GAME_BASE}/${g.slug}`);
+/** /og/game-{slug}.png, and /og/en-game-{slug}.png for the English edition (hub: game-online / en-game-online). */
+export const gameOgPath = (g: Game | null, lang: Lang = 'id') => `/og/${lang === 'en' ? 'en-' : ''}${g ? `game-${g.slug}` : 'game-online'}.png`;
 export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai', 'Balap', 'Olahraga', 'Multiplayer'];
+
+/** Phone controller page of a party game: /pad, /pad-bola, /pad-tenis (English: /en/pad, /en/pad-football, /en/pad-tennis). */
+export function padPath(party: NonNullable<Game['party']>, lang: Lang = 'id'): string {
+  if (lang === 'en') return party === 'kart' ? '/en/pad' : party === 'bola' ? '/en/pad-football' : '/en/pad-tennis';
+  return party === 'kart' ? '/pad' : `/pad-${party}`;
+}
 
 /** Game lain untuk rail "Main juga": yang berbagi tag lebih dulu. */
 export function otherGames(g: Game, limit = 5): Game[] {

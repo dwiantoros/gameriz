@@ -3,22 +3,27 @@
 // penanda pemain) + lobi (QR untuk HP, pemain dan timnya, tunggal/ganda, format, level CPU, lapangan) + hasil + jeda +
 // kontrol sentuh. Logika di src/tenis/host.ts. HP pemain membuka /pad-tenis?r={KODE} (src/pages/pad-tenis.astro) dan
 // tersambung lewat /api/party/{KODE} (worker/party.ts). Gaya: public/styles/kart.css (bagian umum + bagian tenis).
-import type { Game } from '../../lib/games';
+import type { Lang } from '@gameriz/shared';
+import { padPath, type Game } from '../../lib/games';
 
 interface Props {
   game: Game;
+  lang: Lang;
 }
-const { game: g } = Astro.props;
+const { game: g, lang } = Astro.props;
+const en = lang === 'en';
+const L = (id: string, english: string) => (en ? english : id);
+const pad = padPath('tenis', lang);
 const courts: [string, string][] = [
   ['hard', 'Hard court'],
-  ['grass', 'Rumput'],
-  ['clay', 'Tanah liat'],
-  ['night', 'Indoor malam'],
+  ['grass', L('Rumput', 'Grass')],
+  ['clay', L('Tanah liat', 'Clay')],
+  ['night', L('Indoor malam', 'Indoor night')],
 ];
 ---
-<section class="kp tp" data-tenis data-state="loading" style={`--gc:${g.color};--gc2:${g.color2}`} aria-label={`Permainan ${g.name}`} data-pagefind-ignore>
+<section class="kp tp" data-tenis data-state="loading" style={`--gc:${g.color};--gc2:${g.color2}`} aria-label={L(`Permainan ${g.name}`, `${g.name} game`)} data-pagefind-ignore>
   <div class="kp-screen" data-screen>
-    <canvas class="kp-canvas" data-canvas aria-label={`Arena ${g.name}`}></canvas>
+    <canvas class="kp-canvas" data-canvas aria-label={L(`Arena ${g.name}`, `${g.name} arena`)}></canvas>
     <div class="bp-hud" data-hud hidden>
       <div class="ts" data-scoreboard>
         <p class="ts-info" data-sbinfo></p>
@@ -34,53 +39,53 @@ const courts: [string, string][] = [
     <div class="kp-touch" data-touch hidden></div>
 
     <div class="kp-tools">
-      <button type="button" class="kp-icon" data-act="sound" aria-label="Suara" aria-pressed="true" title="Suara (M)">
+      <button type="button" class="kp-icon" data-act="sound" aria-label={L('Suara', 'Sound')} aria-pressed="true" title={L('Suara (M)', 'Sound (M)')}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="kp-wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
       </button>
-      <button type="button" class="kp-icon" data-act="fullscreen" aria-label="Layar penuh" title="Layar penuh (F)">
+      <button type="button" class="kp-icon" data-act="fullscreen" aria-label={L('Layar penuh', 'Fullscreen')} title={L('Layar penuh (F)', 'Fullscreen (F)')}>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
       </button>
     </div>
 
     <div class="kp-lobby" data-lobby>
       <div class="kl-head">
-        <p class="kl-kicker">Tenis 3D · tunggal atau ganda · sampai 4 pemain</p>
+        <p class="kl-kicker">{L('Tenis 3D · tunggal atau ganda · sampai 4 pemain', '3D tennis · singles or doubles · up to 4 players')}</p>
         <p class="kl-title">{g.name}</p>
       </div>
       <div class="kl-grid">
         <div class="kl-card kl-join">
-          <p class="kl-h">HP jadi raket</p>
-          <canvas class="kl-qr" data-qr width="200" height="200" aria-label="Kode QR untuk menyambungkan HP sebagai raket"></canvas>
-          <p class="kl-small">Scan dengan kamera HP atau buka <a data-pad-link href="/pad-tenis" target="_blank" rel="noopener">gameriz.com/pad-tenis</a></p>
-          <p class="kl-code">Kode <b data-code>····</b></p>
-          <p class="kl-net" data-net data-s="connecting">Menyambung…</p>
-          <button type="button" class="kl-link" data-act="copy">Salin tautan raket</button>
+          <p class="kl-h">{L('HP jadi raket', 'Your phone is the racket')}</p>
+          <canvas class="kl-qr" data-qr width="200" height="200" aria-label={L('Kode QR untuk menyambungkan HP sebagai raket', 'QR code to connect a phone as a racket')}></canvas>
+          <p class="kl-small">{L('Scan dengan kamera HP atau buka', 'Scan with your phone camera or open')} <a data-pad-link href={pad} target="_blank" rel="noopener">gameriz.com{pad}</a></p>
+          <p class="kl-code">{L('Kode', 'Code')} <b data-code>····</b></p>
+          <p class="kl-net" data-net data-s="connecting">{L('Menyambung…', 'Connecting…')}</p>
+          <button type="button" class="kl-link" data-act="copy">{L('Salin tautan raket', 'Copy racket link')}</button>
         </div>
         <div class="kl-card kl-players">
-          <p class="kl-h">Pemain <span data-count>0/4</span></p>
+          <p class="kl-h">{L('Pemain', 'Players')} <span data-count>0/4</span></p>
           <ul class="kl-slots" data-slots></ul>
           <div class="kl-add">
             <button type="button" class="kl-chip" data-act="kb"><kbd>Enter</kbd> Keyboard</button>
-            <span class="kl-chip kl-chip--static"><kbd>A</kbd> Stik</span>
-            <button type="button" class="kl-chip kl-chip--touch" data-act="touch">Main di layar ini</button>
+            <span class="kl-chip kl-chip--static"><kbd>A</kbd> {L('Stik', 'Controller')}</span>
+            <button type="button" class="kl-chip kl-chip--touch" data-act="touch">{L('Main di layar ini', 'Play on this screen')}</button>
           </div>
-          <p class="kl-small bl-tip">Pemain di sisi yang sama bermain sebagai satu tim melawan CPU; pemain di sisi berbeda saling berhadapan. Ketuk label tim (⇄) untuk berpindah.</p>
+          <p class="kl-small bl-tip">{L('Pemain di sisi yang sama bermain sebagai satu tim melawan CPU; pemain di sisi berbeda saling berhadapan. Ketuk label tim (⇄) untuk berpindah.', 'Players on the same side play as one team against the CPU; players on different sides face each other. Tap the team label (⇄) to switch.')}</p>
         </div>
         <div class="kl-card kl-set">
-          <p class="kl-h">Pertandingan</p>
+          <p class="kl-h">{L('Pertandingan', 'Match')}</p>
           <div class="kl-opts">
-            <div class="kl-opt"><span>Mode</span><button type="button" data-dbl="1" aria-pressed="false">Ganda</button><button type="button" data-dbl="0" aria-pressed="false">Tunggal</button></div>
+            <div class="kl-opt"><span>Mode</span><button type="button" data-dbl="1" aria-pressed="false">{L('Ganda', 'Doubles')}</button><button type="button" data-dbl="0" aria-pressed="false">{L('Tunggal', 'Singles')}</button></div>
             <div class="kl-opt"><span>Format</span>{['1 game', 'Best of 3', '1 set'].map((n, i) => <button type="button" data-format={i} aria-pressed="false">{n}</button>)}</div>
-            <div class="kl-opt"><span>CPU</span>{['Santai', 'Normal', 'Pro'].map((n, i) => <button type="button" data-level={i} aria-pressed="false">{n}</button>)}</div>
-            <div class="kl-opt"><span>Lapangan</span>{courts.map(([k, n]) => <button type="button" data-court={k} aria-pressed="false">{n}</button>)}</div>
+            <div class="kl-opt"><span>CPU</span>{(en ? ['Easy', 'Normal', 'Pro'] : ['Santai', 'Normal', 'Pro']).map((n, i) => <button type="button" data-level={i} aria-pressed="false">{n}</button>)}</div>
+            <div class="kl-opt"><span>{L('Lapangan', 'Court')}</span>{courts.map(([k, n]) => <button type="button" data-court={k} aria-pressed="false">{n}</button>)}</div>
           </div>
-          <p class="kl-small tl-note">Di nomor ganda, pemain yang bermain sendiri di satu sisi mengendalikan kedua atlet; atlet yang paling dekat dengan bola otomatis memukul.</p>
+          <p class="kl-small tl-note">{L('Di nomor ganda, pemain yang bermain sendiri di satu sisi mengendalikan kedua atlet; atlet yang paling dekat dengan bola otomatis memukul.', 'In doubles, a player alone on one side controls both athletes; whoever is closest to the ball hits it automatically.')}</p>
         </div>
       </div>
       <div class="kl-foot">
         <button type="button" class="gx-btn gx-btn--play kl-start" data-act="start" disabled>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
-          Mulai pertandingan
+          {L('Mulai pertandingan', 'Start match')}
         </button>
         <p class="kl-flash" data-flash role="status" hidden></p>
       </div>
@@ -97,26 +102,33 @@ const courts: [string, string][] = [
       </div>
       <p class="kr-sub" data-res-note></p>
       <div class="kr-btns">
-        <button type="button" class="gx-btn gx-btn--play" data-act="again">Main lagi</button>
-        <button type="button" class="gx-btn gx-btn--ghost" data-act="lobby">Ke lobi</button>
+        <button type="button" class="gx-btn gx-btn--play" data-act="again">{L('Main lagi', 'Play again')}</button>
+        <button type="button" class="gx-btn gx-btn--ghost" data-act="lobby">{L('Ke lobi', 'Back to lobby')}</button>
       </div>
     </div>
 
     <div class="kp-ov kp-pause" data-pause hidden>
-      <p class="kr-title">Jeda</p>
+      <p class="kr-title">{L('Jeda', 'Paused')}</p>
       <div class="kr-btns">
-        <button type="button" class="gx-btn gx-btn--play" data-act="resume">Lanjut</button>
-        <button type="button" class="gx-btn gx-btn--ghost" data-act="quit">Keluar ke lobi</button>
+        <button type="button" class="gx-btn gx-btn--play" data-act="resume">{L('Lanjut', 'Resume')}</button>
+        <button type="button" class="gx-btn gx-btn--ghost" data-act="quit">{L('Keluar ke lobi', 'Quit to lobby')}</button>
       </div>
     </div>
 
-    <div class="kp-loading" data-loading>Menyiapkan arena…</div>
-    <noscript><div class="kp-ov"><p class="kr-title">Aktifkan JavaScript untuk bermain {g.name}.</p></div></noscript>
+    <div class="kp-loading" data-loading>{L('Menyiapkan arena…', 'Preparing the arena…')}</div>
+    <noscript><div class="kp-ov"><p class="kr-title">{L(`Aktifkan JavaScript untuk bermain ${g.name}.`, `Turn on JavaScript to play ${g.name}.`)}</p></div></noscript>
   </div>
-  <p class="kp-help">
-    <b>HP:</b> ayun seperti raket, atau usap layar. <b>Keyboard:</b> J/Spasi pukul (Shift = keras) · K slice · L lob · panah kiri/kanan arahkan bola · Esc jeda.
-    <b>Stik:</b> A pukul · B/X slice · Y lob · analog arahkan · RT tenaga.
-  </p>
+  {en ? (
+    <p class="kp-help">
+      <b>Phone:</b> swing like a racket, or swipe the screen. <b>Keyboard:</b> J/Space hit (Shift = harder) · K slice · L lob · left/right arrows aim · Esc pause.
+      <b>Controller:</b> A hit · B/X slice · Y lob · stick aim · RT power.
+    </p>
+  ) : (
+    <p class="kp-help">
+      <b>HP:</b> ayun seperti raket, atau usap layar. <b>Keyboard:</b> J/Spasi pukul (Shift = keras) · K slice · L lob · panah kiri/kanan arahkan bola · Esc jeda.
+      <b>Stik:</b> A pukul · B/X slice · Y lob · analog arahkan · RT tenaga.
+    </p>
+  )}
 </section>
 
 <script>

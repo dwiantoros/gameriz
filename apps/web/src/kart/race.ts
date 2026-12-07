@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { COL, FX } from './fx';
 import { KartView, bombMesh, oilMesh, rocketMesh } from './kart';
 import type { Proj, Track } from './track';
+import { L } from '../lib/ui-lang';
 
 export type ItemId = 'nitro' | 'nitro3' | 'roket' | 'bom' | 'oli' | 'perisai';
 export const ITEM_LIST: ItemId[] = ['nitro', 'nitro3', 'roket', 'bom', 'oli', 'perisai'];
 export const ITEM_NAME: Record<ItemId, string> = {
-  nitro: 'Nitro', nitro3: 'Nitro x3', roket: 'Roket', bom: 'Bom', oli: 'Oli', perisai: 'Perisai',
+  nitro: 'Nitro', nitro3: 'Nitro x3', roket: L('Roket', 'Rocket'), bom: L('Bom', 'Bomb'), oli: L('Oli', 'Oil'), perisai: L('Perisai', 'Shield'),
 };
 
 export interface Ctrl {
@@ -191,7 +192,7 @@ export class Race {
             k.boost = 1.1;
             k.boostPow = 1;
             this.ev.sfx('boost', k);
-            if (k.human) this.ev.msg(k, 'START TURBO!', 'good');
+            if (k.human) this.ev.msg(k, L('START TURBO!', 'TURBO START!'), 'good');
           }
           k.lapStart = 0;
         }
@@ -351,7 +352,7 @@ export class Race {
             // mendarat setelah lompatan tinggi = turbo kecil
             k.boost = Math.max(k.boost, 0.6);
             k.boostPow = 1;
-            if (k.human) this.ev.msg(k, 'TURBO LOMPAT!', 'good');
+            if (k.human) this.ev.msg(k, L('TURBO LOMPAT!', 'JUMP BOOST!'), 'good');
           }
         }
         if (k.wantDrift && Math.abs(k.steerS) > 0.25 && k.ctrl.drift && k.speed > 10 && k.spin <= 0) {
@@ -438,10 +439,10 @@ export class Race {
         if (this.karts.every((q) => !q.human || q.finished)) this.endTimer = Math.min(this.endTimer < 0 ? 3 : this.endTimer, 3);
       } else if (k.human) {
         if (lapsDone === this.laps - 1) {
-          this.ev.msg(k, 'PUTARAN TERAKHIR!', 'final');
+          this.ev.msg(k, L('PUTARAN TERAKHIR!', 'FINAL LAP!'), 'final');
           this.ev.sfx('final', k);
         } else {
-          this.ev.msg(k, `PUTARAN ${lapsDone + 1}/${this.laps}`, 'lap');
+          this.ev.msg(k, `${L('PUTARAN', 'LAP')} ${lapsDone + 1}/${this.laps}`, 'lap');
           this.ev.sfx('lap', k);
         }
       }
@@ -581,9 +582,9 @@ export class Race {
     this.ev.shake(k, 0.8);
     if (k.human) {
       this.ev.buzz(k, 200);
-      this.ev.msg(k, kind === 'oli' ? 'KEPLESET OLI!' : 'KENA!', 'bad');
+      this.ev.msg(k, kind === 'oli' ? L('KEPLESET OLI!', 'OIL SLICK!') : L('KENA!', 'HIT!'), 'bad');
     }
-    if (by && by !== k && by.human) this.ev.msg(by, `KENA ${k.spec.name.toUpperCase()}!`, 'good');
+    if (by && by !== k && by.human) this.ev.msg(by, `${L('KENA', 'HIT')} ${k.spec.name.toUpperCase()}!`, 'good');
   }
 
   private posAt(s: number, lat: number, out: THREE.Vector3) {

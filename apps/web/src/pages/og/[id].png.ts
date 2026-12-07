@@ -3,9 +3,9 @@ import { getData, type Post } from '../../lib/data';
 import { CALCULATORS, type Calculator } from '../../lib/calculators';
 import { ogPng } from '../../lib/og';
 import { HEROES, ROLE_COLOR, type Hero } from '../../lib/heroes';
-import { GAMES, type Game } from '../../lib/games';
+import { GAMES, gameIn, type Game } from '../../lib/games';
 
-type Props = { post: Post | null; calc?: Calculator | 'hub'; hero?: Hero | 'hub'; game?: Game | 'hub' };
+type Props = { post: Post | null; calc?: Calculator | 'hub'; hero?: Hero | 'hub'; game?: Game | 'hub'; en?: boolean };
 
 export function getStaticPaths() {
   return [
@@ -22,21 +22,28 @@ export function getStaticPaths() {
     // Game online: /og/game-online.png and /og/game-{slug}.png (see gameOgPath).
     { params: { id: 'game-online' }, props: { post: null, game: 'hub' } },
     ...GAMES.map((game) => ({ params: { id: `game-${game.slug}` }, props: { post: null, game } })),
+    // English game cards: /og/en-game-online.png and /og/en-game-{slug}.png.
+    { params: { id: 'en-game-online' }, props: { post: null, game: 'hub', en: true } },
+    ...GAMES.map((game) => ({ params: { id: `en-game-${game.slug}` }, props: { post: null, game: gameIn(game, 'en'), en: true } })),
   ];
 }
 
 const CALC_COLOR = '#4d7300';
 
 export const GET: APIRoute = async ({ props }) => {
-  const { post, calc, hero, game } = props as Props;
-  const d = getData(post?.lang ?? 'id');
+  const { post, calc, hero, game, en } = props as Props;
+  const d = getData(post?.lang ?? (en ? 'en' : 'id'));
   const host = new URL(d.settings.site.url).host;
   const brand = d.settings.site.name;
   const png = await ogPng(
     game === 'hub'
-      ? { title: `${GAMES.length} game online gratis tanpa download: langsung main di HP dan PC`, kicker: 'Game Online', site: host, brand, color: '#7c3aed' }
+      ? en
+        ? { title: `${GAMES.length} free online games, no download: play now on phone or PC`, kicker: 'Games', site: host, brand, color: '#7c3aed' }
+        : { title: `${GAMES.length} game online gratis tanpa download: langsung main di HP dan PC`, kicker: 'Game Online', site: host, brand, color: '#7c3aed' }
       : game
-        ? { title: `Main ${game.name} online gratis: ${game.tagline.toLowerCase()}`, kicker: `Game · ${game.genre}`, site: host, brand, color: game.color2 }
+        ? en
+          ? { title: `Play ${game.name} online free: ${game.tagline.charAt(0).toLowerCase() + game.tagline.slice(1)}`, kicker: `Game · ${game.genre}`, site: host, brand, color: game.color2 }
+          : { title: `Main ${game.name} online gratis: ${game.tagline.toLowerCase()}`, kicker: `Game · ${game.genre}`, site: host, brand, color: game.color2 }
         : hero === 'hub'
       ? { title: `Daftar ${HEROES.length} hero Mobile Legends: role, lane, dan semua skill`, kicker: 'Hero ML', site: host, brand, color: '#b7791f' }
       : hero

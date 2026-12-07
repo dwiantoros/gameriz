@@ -1,6 +1,7 @@
 ---
 // Sampul game sebagai SVG (ilustrasi Gameriz, tanpa file gambar): dipakai di tile konsol, kartu daftar, dan rail "Main juga".
 import type { Game } from '../../lib/games';
+import { langOf } from '../../lib/data';
 
 interface Props {
   game: Game;
@@ -11,7 +12,7 @@ interface Props {
 const { game: g, size = 160, uid = 'a' } = Astro.props;
 const id = `gc-${g.slug}-${uid}`;
 ---
-<svg class="gcover" width={size} height={size} viewBox="0 0 160 160" role="img" aria-label={`Sampul game ${g.name}`}>
+<svg class="gcover" width={size} height={size} viewBox="0 0 160 160" role="img" aria-label={langOf(Astro.url) === 'en' ? `${g.name} game cover` : `Sampul game ${g.name}`}>
   <defs>
     <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color={g.color2} />

@@ -3,6 +3,7 @@
 // memiringkan HP (sensor gerak), kiri = ITEM, kanan = DRIFT + REM. Gas otomatis; tahan REM untuk mengerem/mundur.
 import { ITEM_ICON, ROULETTE } from './icons';
 import type { ItemId } from './race';
+import { L } from '../lib/ui-lang';
 
 export interface PadState {
   steer: number;
@@ -47,20 +48,20 @@ export class PadUI {
         <div class="pu-stick" data-stick><div class="pu-knob" data-knob></div></div>
         <div class="pu-wheel" data-wheel><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="6" fill="currentColor"/><path d="M8 30h18M38 30h18M32 38v20" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></div>
         <button type="button" class="pu-btn pu-btn--item pu-btn--big" data-b="item" data-tilt-only>ITEM</button>
-        <span class="pu-hint" data-hint>Geser kiri / kanan untuk belok</span>
+        <span class="pu-hint" data-hint>${L('Geser kiri / kanan untuk belok', 'Slide left / right to steer')}</span>
       </div>
       <div class="pu-mid">
         <p class="pu-info"><b data-place>–</b><span data-lap></span></p>
         <div class="pu-item" data-item></div>
         <div class="pu-opts">
-          <button type="button" class="pu-opt" data-opt="mode">Stir: Sentuh</button>
-          ${o.pause ? '<button type="button" class="pu-opt" data-opt="pause" aria-label="Jeda">❚❚</button>' : ''}
+          <button type="button" class="pu-opt" data-opt="mode">${L('Stir: Sentuh', 'Steer: Touch')}</button>
+          ${o.pause ? `<button type="button" class="pu-opt" data-opt="pause" aria-label="${L('Jeda', 'Pause')}">❚❚</button>` : ''}
         </div>
       </div>
       <div class="pu-right">
         <button type="button" class="pu-btn pu-btn--item" data-b="item" data-touch-only>ITEM</button>
         <button type="button" class="pu-btn pu-btn--drift" data-b="drift">DRIFT</button>
-        <button type="button" class="pu-btn pu-btn--brake" data-b="brake">REM</button>
+        <button type="button" class="pu-btn pu-btn--brake" data-b="brake">${L('REM', 'BRAKE')}</button>
       </div>`;
     o.root.appendChild(el);
     const q = (s: string) => el.querySelector(s) as HTMLElement;
@@ -148,7 +149,7 @@ export class PadUI {
     if (m === 'tilt') {
       const DM = (window as any).DeviceMotionEvent;
       if (!DM) {
-        if (user) alert('HP ini tidak punya sensor gerak. Pakai stir sentuh.');
+        if (user) alert(L('HP ini tidak punya sensor gerak. Pakai stir sentuh.', 'This phone has no motion sensor. Use touch steering.'));
         return;
       }
       if (typeof DM.requestPermission === 'function') {
@@ -167,8 +168,8 @@ export class PadUI {
     }
     this.mode = m;
     this.el.dataset.mode = m;
-    (this.el.querySelector('[data-opt="mode"]') as HTMLElement).textContent = m === 'tilt' ? 'Stir: Miring' : 'Stir: Sentuh';
-    (this.el.querySelector('[data-hint]') as HTMLElement).textContent = m === 'tilt' ? 'Miringkan HP seperti setir' : 'Geser kiri / kanan untuk belok';
+    (this.el.querySelector('[data-opt="mode"]') as HTMLElement).textContent = m === 'tilt' ? L('Stir: Miring', 'Steer: Tilt') : L('Stir: Sentuh', 'Steer: Touch');
+    (this.el.querySelector('[data-hint]') as HTMLElement).textContent = m === 'tilt' ? L('Miringkan HP seperti setir', 'Tilt the phone like a steering wheel') : L('Geser kiri / kanan untuk belok', 'Slide left / right to steer');
     try { localStorage.setItem(MODE_KEY, m); } catch {}
   }
 
@@ -200,7 +201,7 @@ export class PadUI {
   setInfo(place: number, total: number, lap: number, laps: number) {
     this.placeEl.textContent = place ? String(place) : '–';
     this.placeEl.dataset.total = total ? `/${total}` : '';
-    this.lapEl.textContent = laps ? `Putaran ${Math.min(lap, laps)}/${laps}` : '';
+    this.lapEl.textContent = laps ? `${L('Putaran', 'Lap')} ${Math.min(lap, laps)}/${laps}` : '';
   }
 
   setItem(id: ItemId | null, rolling: boolean) {

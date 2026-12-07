@@ -3,6 +3,7 @@
 //    ayunan = tenaga pukulan. Tahan tombol LOB atau SLICE di layar sambil mengayun untuk mengganti jenis pukulan.
 //  - Mode "geser": usap layar untuk memukul. Usap ke atas = topspin, ke bawah = slice, miring = arah bola,
 //    makin cepat makin keras. Ketuk = pukulan biasa. Tombol LOB = lob.
+import { L } from '../lib/ui-lang';
 
 export type PadMode = 'motion' | 'touch';
 
@@ -41,17 +42,17 @@ export class TenisPadUI {
     el.innerHTML = `
       <div class="tu-top">
         <p class="tu-score" data-sc>–</p>
-        ${o.onPause ? '<button type="button" class="bu-opt tu-pause" data-opt="pause" aria-label="Jeda">❚❚</button>' : ''}
+        ${o.onPause ? `<button type="button" class="bu-opt tu-pause" data-opt="pause" aria-label="${L('Jeda', 'Pause')}">❚❚</button>` : ''}
       </div>
       <div class="tu-zone" data-zone>
         <div class="tu-racket" aria-hidden="true"><i></i></div>
-        <p class="tu-cue" data-cue>Siap</p>
+        <p class="tu-cue" data-cue>${L('Siap', 'Ready')}</p>
         <div class="tu-meter" aria-hidden="true"><i></i></div>
-        <p class="tu-how">${o.mode === 'motion' ? 'Pegang HP seperti raket, lalu ayunkan' : 'Usap layar untuk memukul · ke atas = topspin · ke bawah = slice · miring = arah'}</p>
+        <p class="tu-how">${o.mode === 'motion' ? L('Pegang HP seperti raket, lalu ayunkan', 'Hold the phone like a racket, then swing') : L('Usap layar untuk memukul · ke atas = topspin · ke bawah = slice · miring = arah', 'Swipe to hit · up = topspin · down = slice · angle = direction')}</p>
       </div>
       <div class="tu-mods">
-        <button type="button" class="tu-mod tu-mod--lob" data-k="lob"><b>LOB</b><small>${o.mode === 'motion' ? 'tahan + ayun' : 'ketuk'}</small></button>
-        ${o.mode === 'motion' ? '<button type="button" class="tu-mod tu-mod--slice" data-k="slice"><b>SLICE</b><small>tahan + ayun</small></button>' : ''}
+        <button type="button" class="tu-mod tu-mod--lob" data-k="lob"><b>LOB</b><small>${o.mode === 'motion' ? L('tahan + ayun', 'hold + swing') : L('ketuk', 'tap')}</small></button>
+        ${o.mode === 'motion' ? `<button type="button" class="tu-mod tu-mod--slice" data-k="slice"><b>SLICE</b><small>${L('tahan + ayun', 'hold + swing')}</small></button>` : ''}
       </div>`;
     o.root.appendChild(el);
     this.zone = el.querySelector('[data-zone]')!;

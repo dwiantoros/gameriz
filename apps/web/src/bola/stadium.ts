@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import * as X from '../kart/tex';
 import type { Format } from './teams';
+import { L } from '../lib/ui-lang';
 
 export interface Quality {
   shadows: boolean;
@@ -24,11 +25,11 @@ function ledTex(night: boolean) {
   const [c, g] = canvas(2048, 64);
   const ads: [string, string, string][] = [
     ['GAMERIZ', '#ff5a1f', '#ffffff'],
-    ['MAIN GRATIS DI BROWSER', '#0b0d17', '#ffd166'],
+    [L('MAIN GRATIS DI BROWSER', 'PLAY FREE IN YOUR BROWSER'), '#0b0d17', '#ffd166'],
     ['GAMERIZ.COM', '#1f5fd6', '#ffffff'],
-    ['SEPAK BOLA GASPOL', '#11a05a', '#ffffff'],
-    ['HP JADI STIK', '#ffd166', '#1b1b1f'],
-    ['GAME ONLINE', '#6a2bc4', '#ffffff'],
+    [L('SEPAK BOLA GASPOL', 'MATCHDAY FOOTBALL'), '#11a05a', '#ffffff'],
+    [L('HP JADI STIK', 'YOUR PHONE IS THE PAD'), '#ffd166', '#1b1b1f'],
+    [L('GAME ONLINE', 'ONLINE GAMES'), '#6a2bc4', '#ffffff'],
   ];
   const w = 2048 / ads.length;
   ads.forEach(([t, bg, fg], i) => {

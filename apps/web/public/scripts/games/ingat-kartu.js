@@ -29,7 +29,7 @@ GZ.register(function (api) {
     done = false;
     endT = 0;
     api.score(0);
-    api.extra('Waktu', '0 dtk');
+    api.extra(api.L('Waktu', 'Time'), api.L('0 dtk', '0 s'));
   }
 
   function flip(i) {
@@ -83,7 +83,7 @@ GZ.register(function (api) {
     if (endT > 0 && (endT -= dt) <= 0) return api.over(moves, { win: true });
     if (!done) {
       time += dt;
-      api.extra('Waktu', Math.floor(time) + ' dtk');
+      api.extra(api.L('Waktu', 'Time'), Math.floor(time) + api.L(' dtk', ' s'));
     }
     if (wait > 0 && (wait -= dt) <= 0) {
       picked.forEach(function (i) { cards[i].open = false; });

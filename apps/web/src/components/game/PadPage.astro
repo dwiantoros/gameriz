@@ -1,0 +1,190 @@
+---
+// Phone controller page of a party game: /pad (Turbo Kart), /pad-bola (Matchday Football), /pad-tenis (Center Court
+// Tennis), and their English twins /en/pad, /en/pad-football, /en/pad-tennis. Full-screen app page without the site
+// header/footer, noindex. Each route file imports its own script (src/kart/pad.ts, src/bola/pad.ts, src/tenis/pad.ts):
+// a <script> here would be bundled into all six pages. Connection through /api/party/{CODE} (worker/party.ts).
+import type { Lang } from '@gameriz/shared';
+import { getData } from '../../lib/data';
+import { GAMES, gameIn, gameUrl, padPath } from '../../lib/games';
+
+interface Props {
+  kind: 'kart' | 'bola' | 'tenis';
+  lang: Lang;
+}
+const { kind, lang } = Astro.props;
+const en = lang === 'en';
+const L = (id: string, english: string) => (en ? english : id);
+const d = getData(lang);
+const siteUrl = d.settings.site.url.replace(/\/$/, '');
+const game = gameIn(GAMES.find((g) => g.party === kind)!, lang);
+const path = padPath(kind, lang);
+const alt = { id: padPath(kind, 'id'), en: padPath(kind, 'en') };
+const copy = {
+  kart: {
+    title: L(`Gamepad HP ${game.name}`, `${game.name} Phone Gamepad`),
+    description: L(
+      'Jadikan HP gamepad untuk Turbo Kart: scan QR di layar laptop atau ketik kode ruang, isi nama, dan balapan bersama hingga 4 pemain.',
+      'Turn your phone into a gamepad for Turbo Kart: scan the QR code on the laptop screen or type the room code, enter your name, and race with up to 4 players.',
+    ),
+    h1: L('HP jadi gamepad', 'Your phone is the gamepad'),
+    lead: L('Sambungkan HP ini ke game yang terbuka di layar laptop atau TV.', 'Connect this phone to the game open on a laptop or TV screen.'),
+  },
+  bola: {
+    title: L(`Stik HP ${game.name}`, `${game.name} Phone Controller`),
+    description: L(
+      'Jadikan HP stik untuk Matchday Football: scan QR di layar laptop atau ketik kode ruang, pilih tim, dan bertanding bersama hingga 4 pemain.',
+      'Turn your phone into a controller for Matchday Football: scan the QR code on the laptop screen or type the room code, pick a team, and play with up to 4 players.',
+    ),
+    h1: L('HP jadi stik', 'Your phone is the controller'),
+    lead: L('Sambungkan HP ini ke pertandingan yang terbuka di layar laptop atau TV.', 'Connect this phone to the match open on a laptop or TV screen.'),
+  },
+  tenis: {
+    title: L(`Raket HP ${game.name}`, `${game.name} Phone Racket`),
+    description: L(
+      'Jadikan HP raket untuk Center Court Tennis: scan QR di layar laptop, ayunkan HP untuk memukul, dan bertanding tunggal atau ganda hingga 4 pemain.',
+      'Turn your phone into a racket for Center Court Tennis: scan the QR code on the laptop screen, swing the phone to hit, and play singles or doubles with up to 4 players.',
+    ),
+    h1: L('HP jadi raket', 'Your phone is the racket'),
+    lead: L('Hubungkan HP ini ke pertandingan yang sedang terbuka di laptop atau TV.', 'Connect this phone to the match open on a laptop or TV.'),
+  },
+}[kind];
+const title = `${copy.title} | ${d.settings.site.name}`;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={copy.description} />
+    <link rel="canonical" href={siteUrl + path} />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="alternate" hreflang="id" href={siteUrl + alt.id} />
+    <link rel="alternate" hreflang="en" href={siteUrl + alt.en} />
+    <meta name="theme-color" content="#0b0d17" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={copy.description} />
+    <meta property="og:image" content={`${siteUrl}/og/${en ? 'en-' : ''}game-${game.slug}.png`} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/styles/kart.css" />
+  </head>
+  <body class={kind === 'kart' ? 'pad-body' : `pad-body pad-body--${kind}`}>
+    <main class="pad" data-padapp data-view="join">
+      <section class="pad-card" data-v="join">
+        <p class="pad-kicker">{game.name}</p>
+        <h1 class="pad-title">{copy.h1}</h1>
+        <p class="pad-text">{copy.lead}</p>
+        <form class="pad-form" data-join novalidate>
+          <p class="pad-known" data-code-known hidden>{L('Kode ruang', 'Room code')} <b data-code-show></b></p>
+          <label class="pad-field" data-code-row>
+            <span>{L('Kode di layar game', 'Code on the game screen')}</span>
+            <input name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="ABCD" />
+          </label>
+          <label class="pad-field">
+            <span>{L('Nama kamu', 'Your name')}</span>
+            <input name="name" type="text" maxlength="14" placeholder={L('Pemain', 'Player')} autocomplete="nickname" enterkeyhint="go" />
+          </label>
+          <button type="submit" class="pad-btn">{kind === 'tenis' ? L('Masuk lapangan', 'Step on court') : L('Gabung', 'Join')}</button>
+          <p class="pad-msg" data-join-msg role="alert"></p>
+        </form>
+        <p class="pad-tip">
+          {en
+            ? <>No screen yet? Open <a href={gameUrl(game, lang)}>{game.name}</a> on a laptop, PC, or TV, then scan its QR code.</>
+            : <>Belum ada layar? Buka <a href={gameUrl(game, lang)}>{game.name}</a> di laptop, PC, atau TV, lalu scan QR-nya.</>}
+        </p>
+      </section>
+
+      <section class="pad-card" data-v="wait" hidden>
+        <p class="pad-me"><span data-me>P?</span><b data-me-name></b></p>
+        <p class="pad-text" data-wait-text>{L('Menyambung…', 'Connecting…')}</p>
+        {kind === 'kart' && <p class="pad-track">{L('Sirkuit', 'Circuit')}: <b data-track>–</b></p>}
+        {kind === 'bola' && (
+          <>
+            <p class="pad-small">{L('Pilih tim kamu', 'Pick your team')}</p>
+            <div class="pad-teams">
+              <button type="button" class="pad-team" data-pick="0" aria-pressed="false"><i></i><b>–</b><small>{L('Kiri', 'Left')}</small></button>
+              <button type="button" class="pad-team" data-pick="1" aria-pressed="false"><i></i><b>–</b><small>{L('Kanan', 'Right')}</small></button>
+            </div>
+            <p class="pad-track">Format: <b data-fmt>–</b></p>
+          </>
+        )}
+        {kind === 'tenis' && (
+          <>
+            <p class="pad-small">{L('Tim', 'Team')}</p>
+            <div class="pad-teams">
+              <button type="button" class="pad-team" data-pick="0" aria-pressed="false"><i></i><b>–</b><small>{L('Sisi dekat', 'Near side')}</small></button>
+              <button type="button" class="pad-team" data-pick="1" aria-pressed="false"><i></i><b>–</b><small>{L('Sisi jauh', 'Far side')}</small></button>
+            </div>
+            <p class="pad-small">{L('Cara memukul', 'How to hit')}</p>
+            <div class="pad-modes">
+              <button type="button" class="pad-mode" data-mode="motion" aria-pressed="false"><b>{L('Ayun HP', 'Swing phone')}</b><small>{L('Pegang HP seperti raket', 'Hold it like a racket')}</small></button>
+              <button type="button" class="pad-mode" data-mode="touch" aria-pressed="false"><b>{L('Usap layar', 'Swipe screen')}</b><small>{L('Usap untuk memukul', 'Swipe to hit')}</small></button>
+            </div>
+            <div class="pad-sens" data-sens-row>
+              <span>{L('Kepekaan ayunan', 'Swing sensitivity')}</span>
+              <button type="button" data-sens="0" aria-pressed="false">Normal</button>
+              <button type="button" data-sens="1" aria-pressed="false">{L('Tinggi', 'High')}</button>
+            </div>
+            <p class="pad-note" data-motion-note hidden>{L('Sensor gerak tidak tersedia di browser ini (biasanya karena halaman tidak dibuka lewat HTTPS). Pakai mode Usap layar.', 'Motion sensors are not available in this browser (usually because the page was not opened over HTTPS). Use Swipe screen mode.')}</p>
+            <p class="pad-track">Format: <b data-fmt>–</b></p>
+          </>
+        )}
+        <div data-lead hidden>
+          <button type="button" class="pad-btn" data-act="start">{kind === 'kart' ? L('Mulai balapan', 'Start race') : L('Mulai pertandingan', 'Start match')}</button>
+          <p class="pad-small">{
+            kind === 'kart' ? L('Kamu pemain 1, jadi bisa memulai balapan dari HP.', 'You are player 1, so you can start the race from your phone.')
+            : kind === 'bola' ? L('Kamu pemain 1, jadi bisa memulai dari HP.', 'You are player 1, so you can start from your phone.')
+            : L('Kamu pemain 1, jadi kamu yang memulai.', 'You are player 1, so you start the match.')
+          }</p>
+        </div>
+        <p class="pad-small" data-notlead>{
+          kind === 'kart' ? L('Pemain 1 atau layar game akan memulai balapan.', 'Player 1 or the game screen will start the race.')
+          : kind === 'bola' ? L('Pemain 1 atau layar game akan memulai pertandingan.', 'Player 1 or the game screen will start the match.')
+          : L('Pertandingan dimulai oleh pemain 1 atau dari layar game.', 'The match is started by player 1 or from the game screen.')
+        }</p>
+        <p class="pad-tip">{
+          kind === 'kart'
+            ? L('Putar HP mendatar saat balapan. Jempol kiri: geser untuk belok. Jempol kanan: DRIFT, ITEM, REM. Gas otomatis.', 'Turn your phone sideways to race. Left thumb: slide to steer. Right thumb: DRIFT, ITEM, BRAKE. The throttle is automatic.')
+            : kind === 'bola'
+              ? L('Putar HP mendatar saat main. Jempol kiri: geser untuk lari (dorong sampai ujung = sprint). Jempol kanan: tombol yang berganti otomatis, UMPAN/TEMBAK/TEROBOSAN saat menyerang dan GANTI/TEKEL/KEJAR saat bertahan.', 'Turn your phone sideways to play. Left thumb: slide to run (push to the edge = sprint). Right thumb: buttons that change automatically, PASS/SHOOT/THROUGH when attacking and SWITCH/TACKLE/PRESS when defending.')
+              : L('Pegang HP dengan genggaman kuat, beri jarak dari orang dan barang di sekitar. Ayun saat bola mendekati pemainmu: lebih awal = bola menyilang, lebih telat = bola lurus.', 'Grip the phone firmly and keep clear of people and things around you. Swing as the ball reaches your player: earlier = cross-court, later = down the line.')
+        }</p>
+        <p class="pad-status" data-status></p>
+        <button type="button" class="pad-link" data-act="leave">{L('Keluar', 'Leave')}</button>
+      </section>
+
+      <section class="pad-play" data-v="play" hidden></section>
+
+      <section class="pad-card" data-v="results" hidden>
+        {kind === 'kart' ? (
+          <>
+            <p class="pad-kicker">{L('Posisi kamu', 'Your position')}</p>
+            <p class="pad-place" data-res-place>–</p>
+            <p class="pad-text" data-res-total></p>
+            <p class="pad-text" data-res-time></p>
+          </>
+        ) : (
+          <>
+            <p class="pad-kicker">{kind === 'bola' ? L('Peluit akhir', 'Full time') : 'Game, set & match'}</p>
+            <p class="pad-place pad-place--res" data-res-title>–</p>
+            <p class="pad-score" data-res-score></p>
+            <p class="pad-text" data-res-goals></p>
+          </>
+        )}
+        <div data-lead-only hidden>
+          <button type="button" class="pad-btn" data-act="again">{kind === 'kart' ? L('Balapan lagi', 'Race again') : L('Main lagi', 'Play again')}</button>
+          <button type="button" class="pad-link" data-act="lobby">{L('Ke lobi', 'Back to lobby')}</button>
+        </div>
+      </section>
+
+      <section class="pad-card" data-v="error" hidden>
+        <p class="pad-title" data-err-title>{L('Gagal tersambung', 'Could not connect')}</p>
+        <p class="pad-text" data-err-text></p>
+        <button type="button" class="pad-btn" data-act="retry">{L('Coba lagi', 'Try again')}</button>
+      </section>
+    </main>
+    <slot />
+  </body>
+</html>

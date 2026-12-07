@@ -4,7 +4,7 @@ import { absolute, getData } from '../lib/data';
 import { CALC_BASE, CALCULATORS, calcUrl } from '../lib/calculators';
 import { HERO_BASE, HEROES } from '../lib/heroes';
 import { ADVERTISE_PATH } from '../lib/advertise';
-import { GAME_BASE, GAMES, gameUrl } from '../lib/games';
+import { GAME_BASE, GAME_BASE_EN, GAMES, gameUrl } from '../lib/games';
 
 // /llms.txt (llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
 // It points them at the editorial policy pages (trust signals) and the latest articles with summaries.
@@ -43,6 +43,8 @@ export const GET: APIRoute = () => {
     `Game buatan ${d.settings.site.name} yang bisa dimainkan langsung di browser, tanpa download: ${absolute(d, GAME_BASE)}.`,
     '',
     ...GAMES.map((g) => `- [${g.name}](${absolute(d, gameUrl(g))}): ${g.description}`),
+    '',
+    `English edition of every game: ${absolute(d, GAME_BASE_EN)}.`,
     '',
     '## Pasang iklan',
     '',

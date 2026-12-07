@@ -9,6 +9,8 @@ export interface TrackDef {
   id: string;
   name: string;
   blurb: string;
+  /** Name and blurb on the English pages (/en/games/kart-racing). */
+  en: { name: string; blurb: string };
   theme: Theme;
   /** Titik kontrol [x, z, y]. Titik pertama = garis start; arah balap ke titik kedua. */
   pts: [number, number, number][];
@@ -30,6 +32,7 @@ export const TRACKS: TrackDef[] = [
     id: 'pantai',
     name: 'Pantai Senja',
     blurb: 'Pasir, pohon kelapa, dan matahari terbenam. Sirkuit lebar untuk pemanasan.',
+    en: { name: 'Sunset Beach', blurb: 'Sand, palm trees, and a setting sun. A wide circuit to warm up on.' },
     theme: 'pantai',
     pts: [
       [0, 100, 0], [0, 20, 0], [0, -60, 0], [15, -120, 1], [60, -158, 2.5], [125, -155, 4], [168, -115, 5], [170, -62, 5],
@@ -47,6 +50,7 @@ export const TRACKS: TrackDef[] = [
     id: 'hutan',
     name: 'Bukit Pinus',
     blurb: 'Tanjakan, turunan, dan lompatan di antara hutan pinus. Penuh tikungan teknis.',
+    en: { name: 'Pine Hills', blurb: 'Climbs, drops, and jumps through a pine forest. Full of technical corners.' },
     theme: 'hutan',
     pts: [
       [0, 20, 0], [0, -70, 0], [-14, -135, 2], [-70, -175, 6], [-145, -162, 10], [-188, -105, 13], [-178, -40, 13],
@@ -63,6 +67,7 @@ export const TRACKS: TrackDef[] = [
     id: 'kota',
     name: 'Kota Neon',
     blurb: 'Balapan malam di jalanan kota bercahaya neon. Tikungan siku dan banyak pad turbo.',
+    en: { name: 'Neon City', blurb: 'A night race through neon-lit city streets. Right-angle corners and plenty of boost pads.' },
     theme: 'kota',
     pts: [
       [0, 60, 0], [0, -30, 0], [0, -108, 0], [10, -142, 0], [38, -162, 0], [72, -166, 0], [146, -166, 0], [178, -152, 0],
@@ -79,3 +84,6 @@ export const TRACKS: TrackDef[] = [
 ];
 
 export const SHOULDER = 4;
+
+/** Track name and blurb in the page's language. */
+export const trackText = (t: TrackDef, en: boolean) => (en ? t.en : { name: t.name, blurb: t.blurb });

@@ -3,6 +3,7 @@
 // satu pesan kecil {t:'sw'}; layar membalas petunjuk giliran (servis/pukul) dan skor saat berubah.
 import { CODE_RE, Party, randomId } from '../kart/net';
 import { TenisPadUI, askMotion, type PadMode } from './padui';
+import { EN, L, PAD_PATH } from '../lib/ui-lang';
 
 const root = document.querySelector<HTMLElement>('[data-padapp]');
 if (root) boot(root);
@@ -74,7 +75,7 @@ function boot(root: HTMLElement) {
     }
   });
 
-  const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || 'Pemain' });
+  const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || L('Pemain', 'Player') });
   function err(title: string, text: string) {
     $('[data-err-title]').textContent = title;
     $('[data-err-text]').textContent = text;
@@ -102,7 +103,7 @@ function boot(root: HTMLElement) {
     if (mode === 'motion') {
       // tidak ada data sensor setelah 2 detik: beri tahu, ketuk layar tetap bisa dipakai
       setTimeout(() => {
-        if (pad && mode === 'motion' && !pad.hasMotion) pad.setCue('Sensor gerak tidak terbaca. Ketuk layar untuk memukul, atau pilih mode Usap.', false);
+        if (pad && mode === 'motion' && !pad.hasMotion) pad.setCue(L('Sensor gerak tidak terbaca. Ketuk layar untuk memukul, atau pilih mode Usap.', 'Motion sensor not detected. Tap the screen to hit, or choose Swipe mode.'), false);
       }, 2000);
     }
   }
@@ -126,19 +127,19 @@ function boot(root: HTMLElement) {
   }
 
   const CUE: Record<string, string> = {
-    serve: 'Servis kamu. Lambungkan bola',
-    toss: 'Pukul!',
-    hit: 'Bola datang. Bersiap',
-    idle: 'Siap',
+    serve: L('Servis kamu. Lambungkan bola', 'Your serve. Toss the ball'),
+    toss: L('Pukul!', 'Hit!'),
+    hit: L('Bola datang. Bersiap', 'Ball incoming. Get ready'),
+    idle: L('Siap', 'Ready'),
   };
 
   function onMsg(m: any) {
     if (m.t === 'host') {
       if (m.on) {
-        status.textContent = 'Tersambung ke layar';
+        status.textContent = L('Tersambung ke layar', 'Connected to the screen');
         hello();
       } else {
-        status.textContent = 'Layar game terputus. Menunggu layar kembali…';
+        status.textContent = L('Layar game terputus. Menunggu layar kembali…', 'Game screen disconnected. Waiting for it to come back…');
         if (root.dataset.view === 'play') show('wait');
       }
       return;
@@ -146,7 +147,7 @@ function boot(root: HTMLElement) {
     if (m.t === 'welcome') {
       if (m.g !== 'tenis') {
         // kode ini milik game lain: pindah ke kontrol yang sesuai
-        location.replace(`${m.g === 'bola' ? '/pad-bola' : '/pad'}?r=${code}`);
+        location.replace(`${m.g === 'bola' ? PAD_PATH.bola : PAD_PATH.kart}?r=${code}`);
         return;
       }
       joined = true;
@@ -162,13 +163,13 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'full') {
       party?.stop();
-      err('Slot pemain penuh', 'Layar ini sudah berisi 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.');
+      err(L('Slot pemain penuh', 'Lobby is full'), L('Layar ini sudah berisi 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.', 'This screen already has 4 players. Wait until someone leaves, then try again.'));
       return;
     }
     if (m.t === 'kicked') {
       party?.stop();
       joined = false;
-      err('Kamu dikeluarkan dari lobi', 'Slotmu dihapus dari layar game. Kamu bisa bergabung lagi kapan saja.');
+      err(L('Kamu dikeluarkan dari lobi', 'You were removed from the lobby'), L('Slotmu dihapus dari layar game. Kamu bisa bergabung lagi kapan saja.', 'Your slot was removed at the game screen. You can join again at any time.'));
       return;
     }
     if (m.t === 'phase') {
@@ -180,25 +181,25 @@ function boot(root: HTMLElement) {
       } else if (m.p === 'results') {
         show('results');
         keepAwake(false);
-        $('[data-res-title]').textContent = m.win > 0 ? 'Kemenangan untukmu' : 'Lawan unggul kali ini';
+        $('[data-res-title]').textContent = m.win > 0 ? L('Kemenangan untukmu', 'The win is yours') : L('Lawan unggul kali ini', 'Your opponent wins this time');
         $('[data-res-score]').textContent = m.score || '';
-        $('[data-res-goals]').textContent = m.aces ? `${m.aces} ace dari servismu` : '';
+        $('[data-res-goals]').textContent = m.aces ? L(`${m.aces} ace dari servismu`, `${m.aces} ace${m.aces === 1 ? '' : 's'} from your serve`) : '';
         for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
         if (navigator.vibrate) navigator.vibrate(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
       } else if (m.p === 'lobby') {
         show('wait');
         keepAwake(false);
-        $('[data-wait-text]').textContent = 'Pilih tim dan cara main, lalu tunggu pertandingan dimulai.';
+        $('[data-wait-text]').textContent = L('Pilih tim dan cara main, lalu tunggu pertandingan dimulai.', 'Pick a team and how to play, then wait for the match to start.');
         if (!joined) hello();
       } else if (m.p === 'closed') {
-        status.textContent = 'Layar game ditutup.';
+        status.textContent = L('Layar game ditutup.', 'The game screen was closed.');
         show('wait');
       }
       return;
     }
     if (m.t === 'ctx' && pad) {
       const c = String(m.c || 'idle');
-      pad.setCue(c === 'serve' && m.n === 2 ? 'Servis kedua. Lambungkan bola' : CUE[c] || CUE.idle, c !== 'idle');
+      pad.setCue(c === 'serve' && m.n === 2 ? L('Servis kedua. Lambungkan bola', 'Second serve. Toss the ball') : CUE[c] || CUE.idle, c !== 'idle');
       if ((c === 'serve' || c === 'toss') && navigator.vibrate) navigator.vibrate(c === 'toss' ? 18 : [10, 40, 10]);
       return;
     }
@@ -213,7 +214,7 @@ function boot(root: HTMLElement) {
     e.preventDefault();
     code = codeIn.value.toUpperCase();
     if (!CODE_RE.test(code)) {
-      $('[data-join-msg]').textContent = 'Kode terdiri dari 4 huruf/angka, sama seperti yang tampil di layar game.';
+      $('[data-join-msg]').textContent = L('Kode terdiri dari 4 huruf/angka, sama seperti yang tampil di layar game.', 'The code is the 4 letters/numbers shown on the game screen.');
       codeIn.focus();
       return;
     }
@@ -222,21 +223,21 @@ function boot(root: HTMLElement) {
     joined = false;
     show('wait');
     renderMode();
-    $('[data-wait-text]').textContent = 'Menyambung ke layar…';
-    status.textContent = 'Menyambung…';
-    history.replaceState(null, '', `/pad-tenis?r=${code}`);
+    $('[data-wait-text]').textContent = L('Menyambung ke layar…', 'Connecting to the screen…');
+    status.textContent = L('Menyambung…', 'Connecting…');
+    history.replaceState(null, '', `${PAD_PATH.tenis}?r=${code}`);
     party = new Party({
       role: 'pad',
       code,
       id,
       onMessage: onMsg,
       onStatus: (s) => {
-        if (s === 'connecting') status.textContent = 'Menyambung…';
-        if (s === 'closed' && root.dataset.view !== 'error') status.textContent = 'Koneksi terputus, menyambung lagi…';
+        if (s === 'connecting') status.textContent = L('Menyambung…', 'Connecting…');
+        if (s === 'closed' && root.dataset.view !== 'error') status.textContent = L('Koneksi terputus, menyambung lagi…', 'Connection lost, reconnecting…');
       },
       onReject: (why) => {
-        if (why === 'nohost') err('Layar tidak ditemukan', `Tidak ada layar game dengan kode ${code}. Pastikan halaman Center Court Tennis masih terbuka di laptop dan kodenya sama.`);
-        else if (why === 'full') err('Ruang penuh', 'Terlalu banyak HP tersambung ke layar ini.');
+        if (why === 'nohost') err(L('Layar tidak ditemukan', 'Screen not found'), EN ? `There is no game screen with code ${code}. Make sure the Center Court Tennis page is still open on the laptop and the code matches.` : `Tidak ada layar game dengan kode ${code}. Pastikan halaman Center Court Tennis masih terbuka di laptop dan kodenya sama.`);
+        else if (why === 'full') err(L('Ruang penuh', 'Room full'), L('Terlalu banyak HP tersambung ke layar ini.', 'Too many phones are connected to this screen.'));
       },
     });
     // izin sensor gerak (iOS) harus diminta langsung dari ketukan ini

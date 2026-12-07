@@ -1,0 +1,12 @@
+---
+// /en/games/{english-slug}: English edition of a game page (components/views/GameView.astro, copy in lib/games-en.ts).
+import GameView from '../../../components/views/GameView.astro';
+import { GAMES, type Game } from '../../../lib/games';
+import { GAMES_EN } from '../../../lib/games-en';
+
+export function getStaticPaths() {
+  return GAMES.map((game) => ({ params: { slug: GAMES_EN[game.slug].slug }, props: { game } }));
+}
+const { game } = Astro.props as { game: Game };
+---
+<GameView game={game} lang="en" />

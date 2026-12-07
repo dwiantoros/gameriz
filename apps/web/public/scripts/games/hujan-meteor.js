@@ -30,7 +30,7 @@ GZ.register(function (api) {
   }
   function hud() {
     api.score(score);
-    api.extra('Nyawa', new Array(lives + 1).join('♥') + (shield ? ' 🛡' : ''));
+    api.extra(api.L('Nyawa', 'Lives'), new Array(lives + 1).join('♥') + (shield ? ' 🛡' : ''));
   }
 
   function rock(size, x, y, vx) {

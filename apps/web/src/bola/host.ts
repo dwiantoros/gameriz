@@ -12,6 +12,7 @@ import { ACT, Match, emptyCtl, type Ctl, type MatchEvents, type Pilot } from './
 import { BolaPadUI } from './padui';
 import { Stadium, type Quality } from './stadium';
 import { FORMATS, TEAMS, kitsFor, type Format, type TeamDef } from './teams';
+import { L, PAD_PATH } from '../lib/ui-lang';
 
 type Src = { t: 'kb' } | { t: 'gp'; i: number } | { t: 'pad'; id: string } | { t: 'touch' };
 interface Player {
@@ -80,7 +81,7 @@ function boot(root: HTMLElement) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: !weak, powerPreference: 'high-performance' });
   } catch {
-    loadingEl.textContent = 'Browser ini tidak mendukung WebGL. Coba Chrome atau Edge versi terbaru.';
+    loadingEl.textContent = L('Browser ini tidak mendukung WebGL. Coba Chrome atau Edge versi terbaru.', 'This browser does not support WebGL. Try the latest Chrome or Edge.');
     return;
   }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -126,7 +127,7 @@ function boot(root: HTMLElement) {
       onMessage: onNet,
       onStatus: (s) => {
         netDot.dataset.s = s;
-        netDot.textContent = s === 'open' ? 'Siap disambungkan' : s === 'connecting' ? 'Menyambung…' : 'Terputus, mencoba lagi…';
+        netDot.textContent = s === 'open' ? L('Siap disambungkan', 'Ready to connect') : s === 'connecting' ? L('Menyambung…', 'Connecting…') : L('Terputus, mencoba lagi…', 'Disconnected, retrying…');
       },
       onReject: (why) => {
         if (why === 'taken') {
@@ -140,7 +141,7 @@ function boot(root: HTMLElement) {
   }
   const sendTo = (id: string, m: Record<string, unknown>) => party?.send({ ...m, to: id });
   const sendAll = (m: Record<string, unknown>) => party?.send({ ...m, to: '*' });
-  const padUrl = () => `${location.origin}/pad-bola?r=${code}`;
+  const padUrl = () => `${location.origin}${PAD_PATH.bola}?r=${code}`;
   function drawQR() {
     const qr = qrcode(0, 'M');
     qr.addData(padUrl());
@@ -157,7 +158,7 @@ function boot(root: HTMLElement) {
     for (const el of root.querySelectorAll('[data-code]')) el.textContent = code;
     for (const el of root.querySelectorAll<HTMLAnchorElement>('[data-pad-link]')) {
       el.href = padUrl();
-      el.textContent = `${location.host.replace(/^www\./, '')}/pad-bola`;
+      el.textContent = `${location.host.replace(/^www\./, '')}${PAD_PATH.bola}`;
     }
   }
 
@@ -202,7 +203,7 @@ function boot(root: HTMLElement) {
     const msg = m.m || {};
     const p = padPlayer(id);
     if (msg.t === 'hello') {
-      const name = cleanName(msg.name, 'Pemain');
+      const name = cleanName(msg.name, L('Pemain', 'Player'));
       if (p) {
         p.on = true;
         p.name = name;
@@ -313,7 +314,7 @@ function boot(root: HTMLElement) {
       const press = (n: number) => b[n] && !prev[n];
       let p = players.find((q) => q.src.t === 'gp' && q.src.i === gp.index);
       if (!p && state !== 'match' && press(0)) {
-        addPlayer({ t: 'gp', i: gp.index }, `Stik ${gp.index + 1}`);
+        addPlayer({ t: 'gp', i: gp.index }, `${L('Stik', 'Pad')} ${gp.index + 1}`);
         continue;
       }
       if (!p) continue;
@@ -435,20 +436,20 @@ function boot(root: HTMLElement) {
         audio.goal();
         const min = match!.minute;
         const pl = scorer?.pilot ? players.find((q) => q.key === scorer.pilot!.key) : null;
-        const who = own ? `Bunuh diri ${scorer?.name ?? ''}` : `${scorer?.name ?? ''}${pl ? ` (${pl.name})` : ''}`;
-        centerEl.innerHTML = `<div class="bg-goal" style="--tc:${t.kit.shirt}"><b>GOL!</b><span>${esc(who)} ${min}'</span><small>${esc(t.def.name)}</small></div>`;
+        const who = own ? `${L('Bunuh diri', 'Own goal')} ${scorer?.name ?? ''}` : `${scorer?.name ?? ''}${pl ? ` (${pl.name})` : ''}`;
+        centerEl.innerHTML = `<div class="bg-goal" style="--tc:${t.kit.shirt}"><b>${L('GOL!', 'GOAL!')}</b><span>${esc(who)} ${min}'</span><small>${esc(t.def.name)}</small></div>`;
         flashScore();
       },
       msg: (text, sub) => !demo && banner(text, sub),
       save: () => {
         if (demo) return;
         audio.save();
-        banner('Diselamatkan kiper!');
+        banner(L('Diselamatkan kiper!', 'Saved by the keeper!'));
       },
       post: () => {
         if (demo) return;
         audio.post();
-        banner('Kena tiang!');
+        banner(L('Kena tiang!', 'Off the post!'));
       },
       net: () => !demo && audio.net(),
       miss: () => !demo && audio.oh(),
@@ -518,7 +519,7 @@ function boot(root: HTMLElement) {
   let introT = 0;
   function startMatch() {
     if (!players.length) {
-      flashLobby('Tambah pemain dulu: scan QR pakai HP, tekan Enter (keyboard), atau tombol A di stik.');
+      flashLobby(L('Tambah pemain dulu: scan QR pakai HP, tekan Enter (keyboard), atau tombol A di stik.', 'Add a player first: scan the QR code with a phone, press Enter (keyboard), or press A on a controller.'));
       return;
     }
     audio.init();
@@ -550,7 +551,7 @@ function boot(root: HTMLElement) {
     centerEl.innerHTML = '';
     introT = 3.2;
     const [k0, k1] = kits();
-    centerEl.innerHTML = `<div class="bi"><p><i style="background:${k0.shirt}"></i>${esc(team(0).name)}</p><span>vs</span><p><i style="background:${k1.shirt}"></i>${esc(team(1).name)}</p><small>${esc(fmtOf().label)} · ${settings.minutes} menit</small></div>`;
+    centerEl.innerHTML = `<div class="bi"><p><i style="background:${k0.shirt}"></i>${esc(team(0).name)}</p><span>vs</span><p><i style="background:${k1.shirt}"></i>${esc(team(1).name)}</p><small>${esc(fmtOf().label)} · ${settings.minutes} ${L('menit', 'min')}</small></div>`;
     drawRadarBase();
     renderScore(true);
     sendAll(phaseMsg());
@@ -598,7 +599,7 @@ function boot(root: HTMLElement) {
   function renderScore(force = false) {
     const m = match!;
     const [a, b] = m.teams;
-    const clock = m.phase === 'half' ? 'TURUN MINUM' : m.phase === 'end' ? 'SELESAI' : `${m.minute}'`;
+    const clock = m.phase === 'half' ? L('TURUN MINUM', 'HALF TIME') : m.phase === 'end' ? L('SELESAI', 'FULL TIME') : `${m.minute}'`;
     const key = `${a.score}|${b.score}|${clock}`;
     if (!force && key === scoreCache) return;
     scoreCache = key;
@@ -711,7 +712,7 @@ function boot(root: HTMLElement) {
       if (!pl) continue;
       const ctx = pl.attack ? 1 : 0;
       const me = pl.man ? `#${pl.man.num} ${pl.man.name}` : '';
-      const clock = m.phase === 'half' ? 'Turun minum' : `${m.minute}'`;
+      const clock = m.phase === 'half' ? L('Turun minum', 'Half time') : `${m.minute}'`;
       const hud = `${a.score}|${b.score}|${clock}|${me}`;
       if (p.src.t === 'pad') {
         if (ctx !== p.ctx) {
@@ -742,22 +743,22 @@ function boot(root: HTMLElement) {
     centerEl.innerHTML = '';
     const [a, b] = m.teams;
     const win = a.score === b.score ? null : a.score > b.score ? a : b;
-    $('[data-res-title]').textContent = win ? `${win.def.name} menang!` : 'Seri!';
+    $('[data-res-title]').textContent = win ? L(`${win.def.name} menang!`, `${win.def.name} win!`) : L('Seri!', 'Draw!');
     $('[data-res-score]').innerHTML = `<span style="--tc:${a.kit.shirt}">${esc(a.def.abbr)}</span><b>${a.score} - ${b.score}</b><span style="--tc:${b.kit.shirt}">${esc(b.def.abbr)}</span>`;
     const goals = (s: 0 | 1) => m.goals.filter((g) => g.side === s).map((g) => {
       const pl = g.pilot ? players.find((q) => q.key === g.pilot) : null;
-      return `<li>${esc(g.own ? `${g.name} (bunuh diri)` : g.name)}${pl ? ` <i style="--pc:${pl.color}">${esc(pl.name)}</i>` : ''} ${g.min}'</li>`;
+      return `<li>${esc(g.own ? `${g.name} (${L('bunuh diri', 'own goal')})` : g.name)}${pl ? ` <i style="--pc:${pl.color}">${esc(pl.name)}</i>` : ''} ${g.min}'</li>`;
     }).join('') || '<li class="is-none">–</li>';
     $('[data-res-goals]').innerHTML = `<ul>${goals(0)}</ul><ul>${goals(1)}</ul>`;
     const poss = a.st.poss + b.st.poss || 1;
     const pct = (x: number, y: number) => (y ? `${Math.round((x / y) * 100)}%` : '–');
     const row = (label: string, x: string, y: string) => `<tr><td>${x}</td><th scope="row">${label}</th><td>${y}</td></tr>`;
     $('[data-res-rows]').innerHTML =
-      row('Penguasaan bola', pct(a.st.poss, poss), pct(b.st.poss, poss)) +
-      row('Tembakan', String(a.st.shots), String(b.st.shots)) +
-      row('Tepat sasaran', String(a.st.onTarget), String(b.st.onTarget)) +
-      row('Umpan sukses', pct(a.st.passOk, a.st.passes), pct(b.st.passOk, b.st.passes)) +
-      row('Tekel berhasil', String(a.st.tackles), String(b.st.tackles));
+      row(L('Penguasaan bola', 'Possession'), pct(a.st.poss, poss), pct(b.st.poss, poss)) +
+      row(L('Tembakan', 'Shots'), String(a.st.shots), String(b.st.shots)) +
+      row(L('Tepat sasaran', 'On target'), String(a.st.onTarget), String(b.st.onTarget)) +
+      row(L('Umpan sukses', 'Pass accuracy'), pct(a.st.passOk, a.st.passes), pct(b.st.passOk, b.st.passes)) +
+      row(L('Tekel berhasil', 'Tackles won'), String(a.st.tackles), String(b.st.tackles));
     resultsEl.hidden = false;
     for (const p of players) {
       if (p.src.t !== 'pad') continue;
@@ -775,9 +776,9 @@ function boot(root: HTMLElement) {
     for (let i = 0; i < MAX_HUMANS; i++) {
       const p = players[i];
       if (p) {
-        const dev = p.src.t === 'pad' ? 'HP' : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? 'Stik' : 'Layar sentuh';
-        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : ' · terputus'}</span><button type="button" class="bl-side" data-side="${p.key}" style="--tc:${ti[p.side].color}" title="Ganti tim">${esc(ti[p.side].abbr)} ⇄</button><button type="button" class="kl-x" data-rm="${p.key}" aria-label="Keluarkan ${esc(p.name)}">✕</button></li>`;
-      } else html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">Kosong</span></li>`;
+        const dev = p.src.t === 'pad' ? L('HP', 'Phone') : p.src.t === 'kb' ? 'Keyboard' : p.src.t === 'gp' ? L('Stik', 'Controller') : L('Layar sentuh', 'Touch screen');
+        html += `<li class="kl-slot is-on${p.on ? '' : ' is-away'}" style="--pc:${p.color}"><span class="kl-n">P${i + 1}</span><b>${esc(p.name)}</b><span class="kl-dev">${dev}${p.on ? '' : L(' · terputus', ' · disconnected')}</span><button type="button" class="bl-side" data-side="${p.key}" style="--tc:${ti[p.side].color}" title="${L('Ganti tim', 'Switch team')}">${esc(ti[p.side].abbr)} ⇄</button><button type="button" class="kl-x" data-rm="${p.key}" aria-label="${L('Keluarkan', 'Remove')} ${esc(p.name)}">✕</button></li>`;
+      } else html += `<li class="kl-slot"><span class="kl-n">P${i + 1}</span><span class="kl-empty">${L('Kosong', 'Empty')}</span></li>`;
     }
     list.innerHTML = html;
     $('[data-count]').textContent = `${players.length}/${MAX_HUMANS}`;
@@ -861,11 +862,11 @@ function boot(root: HTMLElement) {
       } else if (act === 'kb') {
         if (!players.some((p) => p.src.t === 'kb')) addPlayer({ t: 'kb' }, 'Keyboard');
       } else if (act === 'touch') {
-        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, 'Kamu');
+        if (!players.some((p) => p.src.t === 'touch')) addPlayer({ t: 'touch' }, L('Kamu', 'You'));
         fullscreen(true);
       } else if (act === 'fullscreen') fullscreen();
       else if (act === 'sound') toggleMute();
-      else if (act === 'copy') navigator.clipboard?.writeText(padUrl()).then(() => flashLobby('Tautan gamepad disalin. Kirim ke teman yang ada di ruangan ini.'));
+      else if (act === 'copy') navigator.clipboard?.writeText(padUrl()).then(() => flashLobby(L('Tautan gamepad disalin. Kirim ke teman yang ada di ruangan ini.', 'Gamepad link copied. Send it to friends in the same room.')));
     }
     renderLobby();
   });
