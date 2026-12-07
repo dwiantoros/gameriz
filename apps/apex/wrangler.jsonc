@@ -1,4 +1,5 @@
-// Redirects the bare domain to the canonical host: gameriz.com/* -> https://www.gameriz.com/* (301).
+// Redirects the bare domain to the canonical host: gameriz.com/* -> https://www.gameriz.com/* (301),
+// and the root of the media host: media.gameriz.com/ -> https://www.gameriz.com/ (301).
 // A tiny Worker instead of a dashboard Redirect Rule, so the whole go-live can be done from the CLI.
 // Almost all links point to www, so this uses very few of the free Worker requests.
 {
@@ -7,6 +8,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
   "workers_dev": false,
-  "routes": [{ "pattern": "gameriz.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "gameriz.com", "custom_domain": true },
+    // Only the bare root of the media host (an R2 custom domain, which 404s there). No wildcard, so image URLs
+    // like media.gameriz.com/2026/12/x.webp never reach this Worker and keep being served by R2.
+    { "pattern": "media.gameriz.com/", "zone_name": "gameriz.com" }
+  ],
   "vars": { "CANONICAL_ORIGIN": "https://www.gameriz.com" }
 }

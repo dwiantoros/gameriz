@@ -5,6 +5,10 @@
   "name": "gameriz-web",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
+  // Since compatibility date 2025-04-01, a browser navigation (Sec-Fetch-Mode: navigate) to a path with no static
+  // file gets the static 404 page straight away and never reaches the Worker, so live D1 redirects and articles
+  // published after the last build were 404 in browsers (curl still worked). This flag turns that off.
+  "compatibility_flags": ["assets_navigation_has_no_effect"],
   // Live on the real domain. Canonical host is www.gameriz.com; the bare domain gameriz.com is redirected
   // (301) by the small apps/apex Worker. workers.dev stays off so there is only one public address.
   "routes": [{ "pattern": "www.gameriz.com", "custom_domain": true }],
