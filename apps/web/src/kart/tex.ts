@@ -298,3 +298,122 @@ export function water() {
   }
   return toTex(c);
 }
+
+// ------------------------------------------------------------------ kart realistis: dekal, nomor, wearpack, helm, ban
+const cache = new Map<string, THREE.CanvasTexture>();
+function cached(key: string, make: () => THREE.CanvasTexture) {
+  let t = cache.get(key);
+  if (!t) cache.set(key, (t = make()));
+  return t;
+}
+
+/** Side pod: warna dasar, garis diagonal kontras, lingkaran nomor (UV planar dari samping). */
+export function kartDecal(color: string, num: number) {
+  return cached(`decal|${color}|${num}`, () => {
+    const [c, g] = canvas(512, 128);
+    g.fillStyle = color;
+    g.fillRect(0, 0, 512, 128);
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,0.18)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 512, 128);
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(40, 128); g.lineTo(150, 0); g.lineTo(190, 0); g.lineTo(80, 128); g.fill();
+    g.fillStyle = shade(color, 0.55);
+    g.beginPath();
+    g.moveTo(92, 128); g.lineTo(202, 0); g.lineTo(222, 0); g.lineTo(112, 128); g.fill();
+    g.fillStyle = '#f7f7f5';
+    g.beginPath();
+    g.arc(330, 64, 44, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#111';
+    g.font = '900 64px "Barlow Condensed", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(num), 330, 68);
+    return toTex(c, false);
+  });
+}
+
+/** Pelat nomor depan: kuning dengan angka hitam (gaya balap kart). */
+export function numberPlate(num: number) {
+  return cached(`plate|${num}`, () => {
+    const [c, g] = canvas(256, 192);
+    g.fillStyle = '#f5d21f';
+    g.fillRect(0, 0, 256, 192);
+    g.strokeStyle = '#111';
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, 244, 180);
+    g.fillStyle = '#111';
+    g.font = '900 150px "Barlow Condensed", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(num), 128, 104);
+    return toTex(c, false);
+  });
+}
+
+/** Wearpack: warna tim dengan panel bahu gelap, garis samping putih, jahitan. */
+export function suitTex(color: string) {
+  return cached(`suit|${color}`, () => {
+    const [c, g] = canvas(256, 256);
+    g.fillStyle = color;
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = 'rgba(0,0,0,0.38)';
+    g.fillRect(0, 0, 256, 70);
+    g.fillStyle = '#f4f4f2';
+    g.fillRect(56, 0, 14, 256);
+    g.fillRect(186, 0, 14, 256);
+    g.strokeStyle = 'rgba(0,0,0,0.25)';
+    g.setLineDash([3, 3]);
+    for (const x of [40, 90, 166, 216]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
+    g.setLineDash([]);
+    for (let i = 0; i < 1600; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)';
+      g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    return toTex(c, true);
+  });
+}
+
+/** Helm (SphereGeometry: depan +z di u = 0.25): warna tim, garis tengah, aksen gelap. */
+export function helmetTex(color: string) {
+  return cached(`helmet|${color}`, () => {
+    const [c, g] = canvas(512, 256);
+    g.fillStyle = '#f4f4f2';
+    g.fillRect(0, 0, 512, 256);
+    g.fillStyle = color;
+    g.fillRect(0, 120, 512, 136);
+    g.beginPath();
+    g.moveTo(0, 120);
+    for (let x = 0; x <= 512; x += 16) g.lineTo(x, 120 - 26 * Math.max(0, Math.cos(((x / 512) * 2 - 0.5) * Math.PI)));
+    g.lineTo(512, 256); g.lineTo(0, 256); g.fill();
+    // garis tengah dari depan ke belakang (u = 0.25 dan 0.75)
+    g.fillStyle = color;
+    g.fillRect(118, 0, 20, 130);
+    g.fillRect(374, 0, 20, 130);
+    g.fillStyle = shade(color, 0.5);
+    g.fillRect(0, 200, 512, 10);
+    return toTex(c, false);
+  });
+}
+
+/** Ban slick: karet hitam dengan dinding samping abu-abu dan alur halus (UV silinder). */
+export function tireTex() {
+  return cached('tire', () => {
+    const [c, g] = canvas(256, 64);
+    g.fillStyle = '#18181b';
+    g.fillRect(0, 0, 256, 64);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.25)';
+      g.fillRect(Math.random() * 256, Math.random() * 64, 2, 1);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.fillRect(0, 8, 256, 2);
+    g.fillRect(0, 54, 256, 2);
+    return toTex(c, true);
+  });
+}

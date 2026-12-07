@@ -2,6 +2,8 @@
 // masing-masing, pilihan tim, format 5/7/11 pemain, durasi, level lawan, siang/malam), input (keyboard, stik Gamepad
 // API, HP lewat ruang party, layar sentuh), pertandingan dengan kamera siaran TV, tayangan ulang gol, HUD papan skor,
 // radar, penanda pemain, jeda, dan hasil + statistik. Di lobi dua tim AI bertanding di latar sebagai "mode pamer".
+import { skyEnvironment } from '../lib/human';
+import { soundUnlock } from '../lib/sound-unlock';
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import * as X from '../kart/tex';
@@ -34,7 +36,7 @@ const MAX_HUMANS = 4;
 const PCOL = ['#38a8ff', '#ff4d6d', '#ffd166', '#2fe08a'];
 const SETTINGS_KEY = 'gz-bola-settings';
 /** Bit tombol pesan input pad: A (umpan/ganti), B (tembak/tekel), C (terobosan/kejar), lari cepat. */
-const BIT = { a: 1, b: 2, c: 4, s: 8 } as const;
+const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64 } as const;
 
 function load<T>(k: string, d: T): T {
   try {
@@ -95,6 +97,7 @@ function boot(root: HTMLElement) {
   const scene = new THREE.Scene();
   const blob = X.blob();
   const audio = new BolaAudio();
+  soundUnlock($('[data-screen]'), audio);
   audio.muted = load('gz-mute', false as boolean);
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 2000);
 
@@ -220,12 +223,15 @@ function boot(root: HTMLElement) {
       const b = +msg.b || 0;
       p.ctl.mx = Math.max(-1, Math.min(1, (+msg.x || 0) / 100));
       p.ctl.mz = Math.max(-1, Math.min(1, (+msg.y || 0) / 100));
-      const was = p.ctl.a || p.ctl.b || p.ctl.c;
+      const was = p.ctl.a || p.ctl.b || p.ctl.c || p.ctl.d;
       p.ctl.a = !!(b & BIT.a);
       p.ctl.b = !!(b & BIT.b);
       p.ctl.c = !!(b & BIT.c);
+      p.ctl.d = !!(b & BIT.d);
+      p.ctl.lt = !!(b & BIT.j);
+      p.ctl.rb = !!(b & BIT.r);
       p.ctl.sprint = !!(b & BIT.s);
-      if (!was && (p.ctl.a || p.ctl.b || p.ctl.c)) anyButton();
+      if (!was && (p.ctl.a || p.ctl.b || p.ctl.c || p.ctl.d)) anyButton();
     } else if (msg.t === 'team' && state !== 'match') {
       p.side = msg.v === 1 ? 1 : 0;
       welcome(p);
@@ -272,7 +278,7 @@ function boot(root: HTMLElement) {
 
   // ------------------------------------------------------------------------------------------------------- input
   const keys = new Set<string>();
-  const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'ShiftLeft', 'ShiftRight']);
+  const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyU', 'KeyQ', 'KeyE', 'KeyC', 'ControlLeft', 'ShiftLeft', 'ShiftRight']);
   const inView = () => {
     const r = screenEl.getBoundingClientRect();
     return r.bottom > 80 && r.top < innerHeight - 80;
@@ -284,7 +290,7 @@ function boot(root: HTMLElement) {
     if (state === 'match' && GAME_KEYS.has(e.code)) e.preventDefault();
     keys.add(e.code);
     if (e.repeat) return;
-    if (state === 'match' && ['Space', 'KeyJ', 'KeyK', 'KeyL'].includes(e.code)) anyButton();
+    if (state === 'match' && ['Space', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyU'].includes(e.code)) anyButton();
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (state === 'match') setPause(!paused);
     } else if (e.code === 'KeyM') toggleMute();
@@ -326,10 +332,16 @@ function boot(root: HTMLElement) {
       if (b[13]) y = 1;
       p.ctl.mx = x;
       p.ctl.mz = y;
-      p.ctl.a = b[0] || b[4];
-      p.ctl.b = b[2] || b[1];
+      // tata letak standar stik game bola: bawah = umpan/tekan, kanan = tembak/tekel, kiri = lambung/sliding,
+      // atas = terobosan/ganti, LB = ganti, RB = finesse/rekan menekan, LT = kontrol rapat/jockey, RT = sprint
+      p.ctl.a = b[0];
+      p.ctl.b = b[1];
+      p.ctl.d = b[2];
       p.ctl.c = b[3];
-      p.ctl.sprint = b[5] || (gp.buttons[7]?.value ?? 0) > 0.3;
+      p.ctl.lb = b[4];
+      p.ctl.rb = b[5];
+      p.ctl.lt = b[6] || (gp.buttons[6]?.value ?? 0) > 0.3;
+      p.ctl.sprint = b[7] || (gp.buttons[7]?.value ?? 0) > 0.3;
       if (state === 'match' && (press(0) || press(1) || press(2) || press(3))) anyButton();
       if (state !== 'match' && (press(14) || press(15))) {
         p.side = press(14) ? 0 : 1;
@@ -355,6 +367,10 @@ function boot(root: HTMLElement) {
     p.ctl.a = k('Space') || k('KeyJ');
     p.ctl.b = k('KeyK');
     p.ctl.c = k('KeyL');
+    p.ctl.d = k('KeyI') || k('KeyU');
+    p.ctl.lb = k('KeyQ');
+    p.ctl.rb = k('KeyE');
+    p.ctl.lt = k('KeyC') || k('ControlLeft');
     p.ctl.sprint = k('ShiftLeft') || k('ShiftRight');
   }
 
@@ -367,14 +383,17 @@ function boot(root: HTMLElement) {
         onChange: (s) => {
           const p = players.find((q) => q.src.t === 'touch');
           if (!p) return;
-          const was = p.ctl.a || p.ctl.b || p.ctl.c;
+          const was = p.ctl.a || p.ctl.b || p.ctl.c || p.ctl.d;
           p.ctl.mx = s.x;
           p.ctl.mz = s.y;
           p.ctl.a = s.a;
           p.ctl.b = s.b;
           p.ctl.c = s.c;
+          p.ctl.d = s.d;
+          p.ctl.lt = s.j;
+          p.ctl.rb = s.r;
           p.ctl.sprint = s.sprint;
-          if (!was && (s.a || s.b || s.c)) anyButton();
+          if (!was && (s.a || s.b || s.c || s.d)) anyButton();
         },
       });
     } else if (!on && touchPad) {
@@ -420,6 +439,9 @@ function boot(root: HTMLElement) {
     scene.add(stadium.group);
     scene.fog = new THREE.Fog(settings.night ? '#0b1022' : '#c9dff2', 260, 900);
     scene.background = new THREE.Color(settings.night ? '#0b1022' : '#c9dff2');
+    (scene.environment as THREE.Texture | null)?.dispose();
+    scene.environment = settings.night ? skyEnvironment(renderer, '#05070f', '#2a3550', '#1c2a18') : skyEnvironment(renderer, '#5d8fd8', '#d7e8f6', '#3f6a30');
+    scene.environmentIntensity = settings.night ? 0.45 : 0.6;
     crowdKey = '';
     return stadium;
   }

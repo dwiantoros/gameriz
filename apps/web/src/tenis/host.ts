@@ -2,6 +2,8 @@
 // tunggal/ganda, format, level CPU, jenis lapangan), input (HP sebagai raket lewat ruang party, keyboard, stik Gamepad
 // API, layar sentuh), pertandingan dengan kamera di belakang baseline, papan skor ala siaran, panggilan wasit,
 // dan hasil + statistik. Di lobi dua tim CPU bermain di latar.
+import { skyEnvironment } from '../lib/human';
+import { soundUnlock } from '../lib/sound-unlock';
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import * as X from '../kart/tex';
@@ -99,6 +101,7 @@ function boot(root: HTMLElement) {
   const scene = new THREE.Scene();
   const blob = X.blob();
   const audio = new TenisAudio();
+  soundUnlock($('[data-screen]'), audio);
   audio.muted = load('gz-mute', false as boolean);
   const cam = new THREE.PerspectiveCamera(37, 16 / 9, 0.3, 600);
 
@@ -387,6 +390,9 @@ function boot(root: HTMLElement) {
     scene.background = new THREE.Color(look.sky);
     scene.fog = new THREE.Fog(look.sky, 90, 300);
     renderer.toneMappingExposure = look.night ? 1.05 : 1.0;
+    (scene.environment as THREE.Texture | null)?.dispose();
+    scene.environment = skyEnvironment(renderer, look.night ? '#0a0d18' : '#6f9fe0', look.sky, look.night ? '#1a1c28' : '#4c5a43');
+    scene.environmentIntensity = look.night ? 0.4 : 0.6;
     return arena;
   }
 

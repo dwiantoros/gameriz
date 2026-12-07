@@ -2,6 +2,7 @@
 // keadaan simulasi (lari, siaga, forehand, backhand, lempar bola servis, servis/smash, selebrasi, kecewa), serta bola
 // berbulu dengan bayangan dan jejak cahaya saat melaju kencang.
 import * as THREE from 'three';
+import { buildHuman } from '../lib/human';
 import { ACT, BR, TC, type Player } from './sim';
 
 const SKINS = ['#f2c9a6', '#e0ac85', '#c48a63', '#9a6646', '#6e4730'];
@@ -96,12 +97,39 @@ export class PlayerView {
 
   constructor(o: Outfit, seed: number, shadows: boolean, blob: THREE.Texture) {
     const g = geos();
-    const skin = mat(SKINS[seed % SKINS.length], 0.6);
-    const hair = mat(HAIRS[(seed * 7) % HAIRS.length], 0.9);
-    const shirt = mat(o.shirt, 0.7);
-    const shorts = mat(o.shorts, 0.7);
-    const white = mat('#f4f4f2', 0.7);
-    const shoeM = mat(seed % 2 ? '#f6f6f6' : '#1a1a1f', 0.45);
+    this.root.add(this.body);
+    this.body.position.y = 0.92;
+    this.torso.position.y = 0.1;
+    this.body.add(this.torso);
+    this.head.position.y = 0.59;
+    this.torso.add(this.head);
+    for (let s = 0; s < 2; s++) {
+      const sx = s === 0 ? 1 : -1; // 0 = kiri (sumbu +x lokal), 1 = kanan
+      this.sh[s].position.set(0.205 * sx, 0.43, 0);
+      this.torso.add(this.sh[s]);
+      this.el[s].position.y = -0.27;
+      this.sh[s].add(this.el[s]);
+      this.hip[s].position.set(0.09 * sx, -0.02, 0);
+      this.body.add(this.hip[s]);
+      this.knee[s].position.y = -0.42;
+      this.hip[s].add(this.knee[s]);
+    }
+    buildHuman(
+      { body: this.body, torso: this.torso, head: this.head, sh: this.sh, el: this.el, hip: this.hip, knee: this.knee },
+      {
+        seed,
+        skin: SKINS[seed % SKINS.length],
+        hair: HAIRS[(seed * 7) % HAIRS.length],
+        shirt: o.shirt,
+        trim: o.trim,
+        shorts: o.shorts,
+        socks: null,
+        shoe: seed % 2 ? '#f6f6f6' : '#1a1a1f',
+        shoeSole: seed % 2 ? '#d9dde3' : '#f2f2f2',
+        band: o.band,
+        shadows,
+      },
+    );
     const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);
@@ -109,42 +137,6 @@ export class PlayerView {
       parent.add(mesh);
       return mesh;
     };
-    this.root.add(this.body);
-    this.body.position.y = 0.92;
-    add(this.body, g.shorts, shorts, 0, 0.03);
-    this.torso.position.y = 0.1;
-    this.body.add(this.torso);
-    add(this.torso, g.torso, shirt, 0, 0.25);
-    this.head.position.y = 0.59;
-    this.torso.add(this.head);
-    add(this.head, g.head, skin, 0, 0);
-    const hm = add(this.head, g.hair, hair, 0, 0.014, -0.01);
-    hm.rotation.x = -0.25;
-    if (o.band) {
-      const b = add(this.head, g.band, mat(o.band, 0.5), 0, 0.045);
-      b.rotation.x = -0.12;
-    }
-    for (let s = 0; s < 2; s++) {
-      const sx = s === 0 ? 1 : -1; // 0 = kiri (sumbu +x lokal), 1 = kanan
-      const sh = this.sh[s];
-      sh.position.set(0.205 * sx, 0.43, 0);
-      this.torso.add(sh);
-      add(sh, g.upper, shirt, 0, -0.12);
-      const el = this.el[s];
-      el.position.y = -0.27;
-      sh.add(el);
-      add(el, g.fore, skin, 0, -0.12);
-      const hp = this.hip[s];
-      hp.position.set(0.09 * sx, -0.02, 0);
-      this.body.add(hp);
-      add(hp, g.thigh, skin, 0, -0.2);
-      const kn = this.knee[s];
-      kn.position.y = -0.42;
-      hp.add(kn);
-      add(kn, g.shin, skin, 0, -0.2);
-      add(kn, g.sock, white, 0, -0.36);
-      add(kn, g.shoe, shoeM, 0, -0.45);
-    }
     // raket di tangan kanan: gagang searah lengan bawah, bidang senar = bidang x-y lokal
     const rk = new THREE.Group();
     rk.position.y = -0.27;

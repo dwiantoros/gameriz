@@ -5,7 +5,7 @@ import { CODE_RE, Party, randomId } from '../kart/net';
 import { BolaPadUI, type BolaPadState } from './padui';
 import { EN, L, PAD_PATH } from '../lib/ui-lang';
 
-const BIT = { a: 1, b: 2, c: 4, s: 8 } as const;
+const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64 } as const;
 const root = document.querySelector<HTMLElement>('[data-padapp]');
 if (root) boot(root);
 
@@ -46,7 +46,7 @@ function boot(root: HTMLElement) {
 
   let party: Party | null = null;
   let pad: BolaPadUI | null = null;
-  let state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, sprint: false };
+  let state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, d: false, j: false, r: false, sprint: false };
   let code = '';
   let lastSent = '';
   let lastStickAt = 0;
@@ -56,7 +56,8 @@ function boot(root: HTMLElement) {
   let wake: any = null;
   const status = $('[data-status]');
 
-  const bits = (s: BolaPadState) => (s.a ? BIT.a : 0) | (s.b ? BIT.b : 0) | (s.c ? BIT.c : 0) | (s.sprint ? BIT.s : 0);
+  const bits = (s: BolaPadState) =>
+    (s.a ? BIT.a : 0) | (s.b ? BIT.b : 0) | (s.c ? BIT.c : 0) | (s.sprint ? BIT.s : 0) | (s.d ? BIT.d : 0) | (s.j ? BIT.j : 0) | (s.r ? BIT.r : 0);
   function sendInput(force = false) {
     // stik dibulatkan ke kelipatan 5 (cukup halus untuk lari) supaya gerakan jempol kecil tidak memicu pesan baru
     const m = { t: 'i', x: Math.round(state.x * 20) * 5, y: Math.round(state.y * 20) * 5, b: bits(state) };

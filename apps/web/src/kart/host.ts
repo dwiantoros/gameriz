@@ -1,6 +1,8 @@
 // Halaman /game-online/balap-kart: layar utama (laptop/TV). Mengurus lobi (QR untuk HP, pemain, pilihan sirkuit),
 // input (keyboard, stik Gamepad API, HP lewat ruang party, layar sentuh), balapan dengan layar terbagi 1-4 pemain,
 // kamera, HUD, minimap, suara, jeda, dan hasil. Saat di lobi, para bot balapan di latar sebagai "mode pamer".
+import { skyEnvironment } from '../lib/human';
+import { soundUnlock } from '../lib/sound-unlock';
 import * as THREE from 'three';
 import qrcode from 'qrcode-generator';
 import { Audio } from './audio';
@@ -116,6 +118,7 @@ function boot(root: HTMLElement) {
   const fx = new FX(soft);
   scene.add(fx.group);
   const audio = new Audio();
+  soundUnlock($('[data-screen]'), audio);
   audio.muted = load('gz-mute', false);
 
   // --------------------------------------------------------------------------------------------- pengaturan & pemain
@@ -412,6 +415,10 @@ function boot(root: HTMLElement) {
     scene.add(track.group);
     scene.fog = new THREE.Fog(def.sky.fog, def.sky.night ? 90 : 160, def.sky.night ? 520 : 950);
     scene.background = new THREE.Color(def.sky.fog);
+    // pantulan langit untuk cat clearcoat, visor, krom
+    (scene.environment as THREE.Texture | null)?.dispose();
+    scene.environment = skyEnvironment(renderer, def.sky.top, def.sky.horizon, def.ground.a);
+    scene.environmentIntensity = def.sky.night ? 0.35 : 0.75;
     renderer.shadowMap.needsUpdate = true;
     buildMap();
     return track;

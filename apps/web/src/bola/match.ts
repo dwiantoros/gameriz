@@ -12,12 +12,34 @@ export interface Ctl {
   /** arah stik, -1..1; mz+ = ke bawah layar (ke arah kamera) */
   mx: number;
   mz: number;
+  /** serang: umpan datar · bertahan: tahan = menekan (contain) */
   a: boolean;
+  /** serang: tembak · bertahan: tekel berdiri */
   b: boolean;
+  /** serang: umpan terobosan · bertahan: ganti pemain */
   c: boolean;
+  /** serang: umpan lambung / umpan silang · bertahan: sliding */
+  d: boolean;
+  /** ganti pemain (bahu kiri) */
+  lb: boolean;
+  /** serang: tembakan melengkung (finesse) · bertahan: rekan ikut menekan */
+  rb: boolean;
+  /** serang: kontrol rapat (close control) · bertahan: jockey (menjaga sambil menghadap lawan) */
+  lt: boolean;
   sprint: boolean;
 }
-export const emptyCtl = (): Ctl => ({ mx: 0, mz: 0, a: false, b: false, c: false, sprint: false });
+export const emptyCtl = (): Ctl => ({ mx: 0, mz: 0, a: false, b: false, c: false, d: false, lb: false, rb: false, lt: false, sprint: false });
+type Btn = 'a' | 'b' | 'c' | 'd';
+/** Aksi yang ditekan sebelum bola tiba: dijalankan langsung saat bola diterima (first-time). */
+interface Queued {
+  k: Btn;
+  pw: number;
+  dx: number;
+  dz: number;
+  aim: number;
+  fin: boolean;
+  t: number;
+}
 
 export const ACT = { run: 0, kick: 1, slide: 2, fall: 3, dive: 4, cheer: 5, throw: 6, hold: 7, tackle: 8, sad: 9 } as const;
 
@@ -88,6 +110,10 @@ export class Man {
   /** titik tujuan sementara (lari ke kotak penalti saat sepak pojok, dll.) */
   spotX = NaN;
   spotZ = 0;
+  /** kontrol rapat: lambat, bola menempel, belok tajam */
+  close = false;
+  /** jockey: menghadap pembawa bola, langkah samping */
+  jockey = false;
   constructor(public team: Team, public i: number, public slot: Slot, public num: number, public name: string) {}
   get gk() {
     return this.slot.role === 'GK';
@@ -121,15 +147,19 @@ export class Pilot {
   ctl = emptyCtl();
   prev = emptyCtl();
   man: Man | null = null;
-  holdA = -1;
-  holdB = -1;
+  /** waktu mulai menahan tiap tombol aksi (bar tenaga), -1 = tidak ditahan */
+  hold: Record<Btn, number> = { a: -1, b: -1, c: -1, d: -1 };
+  queue: Queued | null = null;
   idle = 0;
   attack = true;
   power = 0;
   lob = false;
-  autoCool = 0;
   goals = 0;
   constructor(public key: string, public name: string, public color: string, public team: Team) {}
+  release() {
+    this.hold = { a: -1, b: -1, c: -1, d: -1 };
+    this.queue = null;
+  }
 }
 
 export interface Goal {
@@ -218,6 +248,8 @@ export class Match {
   scorer: Man | null = null;
   private chaser: [Man | null, Man | null] = [null, null];
   private cover: [Man | null, Man | null] = [null, null];
+  /** rekan AI yang diminta pemain ikut menekan pembawa bola (tombol RB saat bertahan) */
+  private helper: [Man | null, Man | null] = [null, null];
   // rekaman tayangan ulang
   stride: number;
   private rec: Float32Array;
@@ -375,6 +407,7 @@ export class Match {
     if (p.man) {
       p.man.pilot = null;
       p.man.wx = p.man.wz = 0;
+      p.man.close = p.man.jockey = false;
     }
     p.man = m;
     m.pilot = p;
@@ -384,6 +417,7 @@ export class Match {
 
   private pilotsStep(dt: number) {
     const b = this.ball;
+    this.helper[0] = this.helper[1] = null;
     for (const p of this.pilots) {
       const t = p.team;
       if (!p.man) this.switchTo(p, this.closestTo(t, b.x, b.z, p));
@@ -404,7 +438,7 @@ export class Match {
       const nearLoose = !b.owner && Math.hypot(b.x - m.x, b.z - m.z) < 2.4 && b.y < 2.4;
       const attack = b.owner ? b.owner.team === t : rs ? rs.team === t : nearLoose || b.last?.team === t;
       p.attack = attack;
-      const aDown = c.a && !pr.a, aUp = !c.a && pr.a, bDown = c.b && !pr.b, bUp = !c.b && pr.b, cDown = c.c && !pr.c;
+      const dn = (k: keyof Ctl) => !!c[k] && !pr[k], up = (k: Btn) => !c[k] && pr[k];
       let mx = c.mx, mz = c.mz;
       const ml = Math.hypot(mx, mz);
       if (ml > 1) { mx /= ml; mz /= ml; }
@@ -413,43 +447,74 @@ export class Match {
       const dirx = stick ? mx / Math.max(ml, 1e-6) : Math.sin(m.face);
       const dirz = stick ? mz / Math.max(ml, 1e-6) : Math.cos(m.face);
       const canAct = this.phase === 'play' || (rs && rs.taker === m && rs.t > 0.5);
+      m.close = m.jockey = false;
       if (attack) {
-        if (aDown) p.holdA = this.t;
-        if (bDown) p.holdB = this.t;
-        if (aUp && p.holdA >= 0) {
-          const held = this.t - p.holdA;
-          p.holdA = -1;
-          if (canAct && (own || nearLoose)) {
+        // Semua tombol aksi memakai bar tenaga: makin lama ditahan, makin keras/jauh (umpan 0,8 dtk, tembakan 0,9 dtk).
+        for (const k of ['a', 'b', 'c', 'd'] as const) if (dn(k)) p.hold[k] = this.t;
+        for (const k of ['a', 'b', 'c', 'd'] as const) {
+          if (!up(k) || p.hold[k] < 0) continue;
+          const held = this.t - p.hold[k];
+          p.hold[k] = -1;
+          if (!canAct || (k === 'b' && rs?.kind === 'throw')) continue;
+          const q: Queued = {
+            k,
+            pw: k === 'b' ? clamp(held / 0.9, 0.12, 1) : clamp(held / 0.8, 0.04, 1),
+            dx: dirx,
+            dz: dirz,
+            aim: stick ? mz : NaN,
+            fin: c.rb,
+            t: this.t,
+          };
+          if (own || nearLoose) {
             if (nearLoose && !own) this.firstTime(m);
-            if (b.owner === m) this.pass(m, held > 0.28 ? 'lob' : 'ground', dirx, dirz);
+            if (b.owner === m) this.doAct(m, q, !own);
+          } else if (this.phase === 'play' && this.incoming(m)) p.queue = q;
+        }
+        if (p.queue) {
+          if (this.t - p.queue.t > 1.3) p.queue = null;
+          else if (b.owner === m && canAct) {
+            const q = p.queue;
+            p.queue = null;
+            this.doAct(m, q, true);
           }
         }
-        if (bUp && p.holdB >= 0) {
-          const pw = clamp((this.t - p.holdB) / 0.9, 0.12, 1);
-          p.holdB = -1;
-          if (canAct && (own || nearLoose) && (!rs || rs.kind !== 'throw')) {
-            if (nearLoose && !own) this.firstTime(m);
-            if (b.owner === m) this.shoot(m, pw, stick ? mz : NaN, !own);
-          }
-        }
-        if (cDown && canAct && own) this.pass(m, 'through', dirx, dirz);
+        m.close = c.lt;
       } else {
-        p.holdA = p.holdB = -1;
-        if (aDown && this.phase === 'play') {
-          // ganti ke pemain terdekat bola (selain yang sekarang)
-          let best: Man | null = null, bd = 1e9;
-          for (const q of this.freeMen(t, p)) {
-            if (q === m) continue;
-            const d = Math.hypot(q.x - b.x, q.z - b.z);
-            if (d < bd) { bd = d; best = q; }
+        p.release();
+        if (this.phase === 'play') {
+          if (dn('lb') || dn('c')) {
+            // ganti ke pemain terdekat bola (selain yang sekarang), utamakan yang di sisi gawang sendiri
+            const gx = -t.dir * this.hl;
+            let best: Man | null = null, bd = 1e9;
+            for (const q of this.freeMen(t, p)) {
+              if (q === m) continue;
+              const goalSide = (q.x - b.x) * Math.sign(gx - b.x) > 0 ? -2 : 0;
+              const d = Math.hypot(q.x - b.x, q.z - b.z) + goalSide + (q.stun > 0 ? 6 : 0);
+              if (d < bd) { bd = d; best = q; }
+            }
+            this.switchTo(p, best);
           }
-          this.switchTo(p, best);
+          if (dn('b')) this.tackle(p.man!, 'stand');
+          if (dn('d')) this.tackle(p.man!, 'slide');
+          const o = b.owner;
+          if (c.rb && o && o.team !== t) {
+            // rekan AI terdekat ikut menekan pembawa bola
+            let best: Man | null = null, bd = 1e9;
+            for (const q of t.men) {
+              if (q.gk || q.pilot) continue;
+              const d = Math.hypot(q.x - o.x, q.z - o.z);
+              if (d < bd) { bd = d; best = q; }
+            }
+            this.helper[t.side] = best;
+          }
         }
-        if (bDown && this.phase === 'play') this.tackle(m, c.sprint || ml > 0.96 ? 'slide' : 'stand');
       }
-      p.power = p.holdB >= 0 ? Math.min(1, (this.t - p.holdB) / 0.9) : 0;
-      p.lob = p.holdA >= 0 && this.t - p.holdA > 0.28;
+      let pw = 0;
+      for (const k of ['a', 'b', 'c', 'd'] as const) if (p.hold[k] >= 0) pw = Math.max(pw, Math.min(1, (this.t - p.hold[k]) / (k === 'b' ? 0.9 : 0.8)));
+      p.power = pw;
+      p.lob = p.hold.d >= 0;
       const mm = p.man!;
+      const opp = b.owner && b.owner.team !== t ? b.owner : null;
       // gerak
       if (rs && rs.taker === mm) {
         mm.wx = mm.wz = 0;
@@ -457,15 +522,9 @@ export class Match {
           mm.lookX = mm.x + mx * 10;
           mm.lookZ = mm.z + mz * 10;
         }
-      } else if (!attack && c.c && this.phase === 'play') {
-        // KEJAR: lari otomatis ke bola / pembawa bola, tekel berdiri otomatis saat menempel
-        this.chase(mm, true);
-        p.autoCool -= dt;
-        const o = b.owner;
-        if (o && o.team !== t && p.autoCool <= 0 && Math.hypot(o.x - mm.x, o.z - mm.z) < 1.35) {
-          this.tackle(mm, 'stand');
-          p.autoCool = 0.9;
-        }
+      } else if (!attack && c.a && this.phase === 'play') {
+        // MENEKAN (contain): dekati pembawa bola dari sisi gawang sendiri, jaga jarak, tanpa tekel otomatis
+        this.contain(mm, c.sprint);
         p.idle = 0;
       } else if (stick) {
         mm.wx = mx;
@@ -481,13 +540,50 @@ export class Match {
         mm.lookX = b.x;
         mm.lookZ = b.z;
       }
+      if (!attack && c.lt) {
+        mm.jockey = true;
+        mm.lookX = opp ? opp.x : b.x;
+        mm.lookZ = opp ? opp.z : b.z;
+      }
       // bertahan: setelah stik dilepas sebentar, kendali pindah otomatis ke pemain yang lebih dekat bola
-      if (!attack && this.phase === 'play' && p.idle > 0.45 && !c.c) {
+      if (!attack && this.phase === 'play' && p.idle > 0.45 && !c.a && !c.lt && !c.rb) {
         const best = this.closestTo(t, b.x, b.z, p);
         if (best && best !== mm && Math.hypot(best.x - b.x, best.z - b.z) + 4 < Math.hypot(mm.x - b.x, mm.z - b.z)) this.switchTo(p, best);
       }
       p.prev = { ...c };
     }
+  }
+
+  private doAct(m: Man, q: Queued, first: boolean) {
+    if (q.k === 'b') this.shoot(m, q.pw, q.aim, first, q.fin);
+    else this.pass(m, q.k === 'a' ? 'ground' : q.k === 'c' ? 'through' : 'lob', q.dx, q.dz, undefined, q.pw);
+  }
+
+  /** Bola sedang menuju pemain ini (umpan untuknya, atau bola lepas yang bergerak ke arahnya). */
+  private incoming(m: Man) {
+    const b = this.ball;
+    if (b.owner) return false;
+    if (b.passTo === m) return true;
+    const dx = m.x - b.x, dz = m.z - b.z, d = Math.hypot(dx, dz);
+    return d < 9 && (dx * b.vx + dz * b.vz) / (d || 1) > 2;
+  }
+
+  /** Menekan tanpa menekel: berdiri di antara pembawa bola dan gawang sendiri, menghadap bola. */
+  private contain(m: Man, tight: boolean) {
+    const b = this.ball, o = b.owner;
+    if (!o || o.team === m.team || b.held || b.fixed) {
+      this.chase(m, tight);
+      return;
+    }
+    const gx = -m.team.dir * this.hl;
+    const ux = gx - o.x, uz = -o.z, ul = Math.hypot(ux, uz) || 1;
+    const gap = tight ? 0.95 : 1.5;
+    const tx = o.x + o.vx * 0.3 + (ux / ul) * gap, tz = o.z + o.vz * 0.3 + (uz / ul) * gap;
+    const d = Math.hypot(o.x - m.x, o.z - m.z);
+    this.goTo(m, tx, tz, tight || d > 4, 0.2);
+    m.jockey = d < 2.6 && o.speed < 6.5;
+    m.lookX = o.x;
+    m.lookZ = o.z;
   }
 
   /** Bola lepas di dekat kaki: langsung disambar (tendangan langsung / voli). */
@@ -501,12 +597,8 @@ export class Match {
   // ------------------------------------------------------------------------------------------------------- aksi bola
   private kick(m: Man, vx: number, vy: number, vz: number, power: number) {
     const b = this.ball;
-    if (b.owner === m && !b.fixed && !b.held) {
-      // bola di kaki: mulai dari depan kaki
-      b.x = m.x + Math.sin(m.face) * 0.5;
-      b.z = m.z + Math.cos(m.face) * 0.5;
-      b.y = R;
-    }
+    // bola di kaki ditendang dari posisinya sendiri (giringan tidak menempel, jadi bola bisa agak jauh dari kaki)
+    if (b.owner === m && !b.fixed && !b.held) b.y = R;
     b.owner = null;
     b.held = false;
     b.fixed = false;
@@ -530,7 +622,7 @@ export class Match {
   }
 
   /** Cari kawan terbaik searah (dx,dz). */
-  private pickMate(m: Man, dx: number, dz: number, minCos: number) {
+  private pickMate(m: Man, dx: number, dz: number, minCos: number, want = NaN) {
     let best: Man | null = null, bs = -1e9;
     const opp = this.other(m.team);
     for (const q of m.team.men) {
@@ -540,6 +632,8 @@ export class Match {
       const cos = (vx * dx + vz * dz) / d;
       if (cos < minCos) continue;
       let sc = cos * 2.2 - d / 40 - (q.gk ? 1.2 : 0);
+      // tenaga umpan ikut memilih penerima: tekan singkat = kawan dekat, bar penuh = kawan jauh
+      if (!Number.isNaN(want)) sc -= Math.abs(d - want) / 22;
       for (const o of opp.men) {
         const sd = segDist(o.x, o.z, m.x, m.z, q.x, q.z);
         if (sd < 1.6) sc -= (1.6 - sd) * 0.6;
@@ -549,12 +643,15 @@ export class Match {
     return best;
   }
 
-  pass(m: Man, kind: 'ground' | 'lob' | 'through', dx: number, dz: number, to?: Man | null) {
+  /** Umpan. `power` (0..1, bar tenaga pemain manusia) menentukan kecepatan bola; AI tidak mengisi = tenaga ideal. */
+  pass(m: Man, kind: 'ground' | 'lob' | 'through', dx: number, dz: number, to?: Man | null, power = NaN) {
     const b = this.ball;
     if (b.owner !== m) return;
     const rs = this.phase === 'restart' ? this.rs : null;
     const throwIn = rs?.kind === 'throw';
-    const target = to !== undefined ? to : this.pickMate(m, dx, dz, m.pilot ? 0.3 : 0.5);
+    const hasPw = !Number.isNaN(power);
+    const want = hasPw ? (kind === 'lob' ? 12 : 6) + power * 34 : NaN;
+    const target = to !== undefined ? to : this.pickMate(m, dx, dz, m.pilot ? 0.3 : 0.5, want);
     let tx: number, tz: number;
     if (target) {
       const d0 = Math.hypot(target.x - b.x, target.z - b.z);
@@ -566,13 +663,13 @@ export class Match {
         const ad = m.team.dir;
         const sp = Math.hypot(target.vx, target.vz);
         const fx = sp > 1 ? target.vx / sp : ad, fz = sp > 1 ? target.vz / sp : 0;
-        const lead = Math.min(9, this.L * 0.09);
+        const lead = hasPw ? Math.min(this.L * 0.12, 3 + power * 10) : Math.min(9, this.L * 0.09);
         tx = target.x + (fx * 0.5 + ad * 0.5) * lead;
         tz = target.z + fz * 0.5 * lead;
       }
       b.passTo = target;
     } else {
-      const d = kind === 'through' ? 16 : 12;
+      const d = hasPw ? (kind === 'ground' ? 6 : 10) + power * 30 : kind === 'through' ? 16 : 12;
       if (Math.hypot(dx, dz) < 0.1) {
         dx = Math.sin(m.face);
         dz = Math.cos(m.face);
@@ -586,15 +683,24 @@ export class Match {
     let d = Math.hypot(tx - b.x, tz - b.z);
     if (throwIn) d = Math.min(d, 18);
     const skill = m.pilot ? 0.9 : m.team.skill;
-    const err = (1 - skill) * 0.12 + (m.speed > 7 ? 0.03 : 0);
-    const ang = Math.atan2(tx - b.x, tz - b.z) + gauss() * err;
+    const ang0 = Math.atan2(tx - b.x, tz - b.z);
+    // akurasi: kemampuan, lari kencang, ditekan lawan, dan arah badan (umpan ke belakang badan lebih meleset)
+    const body = Math.cos(angDiff(m.face, ang0));
+    let pressed = false;
+    for (const o of this.other(m.team).men) if (Math.hypot(o.x - m.x, o.z - m.z) < 1.6) pressed = true;
+    const err = (1 - skill) * 0.12 + (m.speed > 7 ? 0.03 : 0) + (1 - body) * 0.035 + (pressed ? 0.015 : 0) + (Math.hypot(b.x - m.x, b.z - m.z) > 1.1 ? 0.03 : 0);
+    const ang = ang0 + gauss() * err;
+    // tenaga ideal untuk jarak ini; selisih dengan bar = umpan kurang/kelebihan tenaga
+    const ideal = kind === 'lob' ? clamp((d - 10) / 34, 0.08, 1) : clamp((d - 5) / 32, 0.05, 1);
+    const off = hasPw && !throwIn ? power - ideal : 0;
     let vh: number, vy: number;
     if (kind === 'lob' || throwIn) {
-      vh = throwIn ? clamp(6 + d * 0.45, 7, 13) : clamp(6 + d * 0.3, 8, 17);
-      const T = d / vh;
+      const dl = d * clamp(1 + off * 0.55, 0.6, 1.45);
+      vh = throwIn ? clamp(6 + dl * 0.45, 7, 13) : clamp(6 + dl * 0.3, 8, 18);
+      const T = dl / vh;
       vy = (G * T) / 2 - (throwIn ? 0.6 : 0);
     } else {
-      vh = groundSpeed(d, kind === 'through' ? 3.5 : 5) * (1 + gauss() * err * 0.5);
+      vh = groundSpeed(d, kind === 'through' ? 3.5 : 5) * clamp(1 + off * 0.8, 0.68, 1.5) * (1 + gauss() * err * 0.5);
       vy = 0.2;
     }
     if (throwIn) {
@@ -608,7 +714,8 @@ export class Match {
     if (target && m.pilot && !target.gk && (!target.pilot || target.pilot === m.pilot)) this.switchTo(m.pilot, target);
   }
 
-  shoot(m: Man, power: number, aimZ: number, volley = false) {
+  /** Tembakan. finesse = melengkung ke pojok (lebih pelan, lebih terarah). */
+  shoot(m: Man, power: number, aimZ: number, volley = false, finesse = false) {
     const b = this.ball;
     if (b.owner !== m) return;
     const t = m.team;
@@ -618,25 +725,43 @@ export class Match {
     let side: number;
     if (Number.isNaN(aimZ)) side = (gk.z > b.z * 0.3 ? -1 : 1) * (0.55 + Math.random() * 0.4);
     else side = clamp(aimZ * 1.2, -1, 1);
+    if (finesse && Number.isNaN(aimZ)) side = Math.sign(side) * 0.95;
     const tz = side * half;
-    const dx = gx - b.x, dz = tz - b.z;
+    let dx = gx - b.x, dz = tz - b.z;
     const d = Math.hypot(dx, dz);
     let pressure = 0;
     for (const o of this.other(t).men) if (Math.hypot(o.x - m.x, o.z - m.z) < 2) pressure++;
     const base = m.pilot ? 0.9 : 0.55 + 0.4 * t.skill;
-    const acc = base * (m.wSprint ? 0.88 : 1) * (1 - Math.min(0.4, d / 100)) * (pressure ? 0.88 : 1) * (volley ? 0.85 : 1);
+    // posisi badan: menembak ke arah yang tidak dihadapi, atau bola terlalu jauh dari kaki, mengurangi akurasi
+    const body = Math.cos(angDiff(m.face, Math.atan2(dx, dz)));
+    const stretch = Math.hypot(b.x - m.x, b.z - m.z) > 1.1;
+    const acc =
+      base * (m.wSprint && m.speed > 6 ? 0.86 : 1) * (1 - Math.min(0.4, d / 100)) * (pressure ? 0.88 : 1) * (volley ? 0.85 : 1) *
+      (0.82 + 0.18 * Math.max(0, body)) * (stretch ? 0.88 : 1) * (finesse ? 1.06 : 1);
     const err = 1 - acc;
-    const ang = Math.atan2(dx, dz) + gauss() * err * 0.2;
-    const vh = 15 + 15 * power;
+    const vh = finesse ? 13 + 9 * power : 15 + 15 * power;
     const T = d / vh;
-    const aimY = clamp(0.35 + power * power * 1.35 + gauss() * err * 0.9 + (power > 0.93 ? (power - 0.93) * 16 : 0), 0.25, 5);
+    let spin = gauss() * 1.2 * err;
+    if (finesse) {
+      // lengkungan: bidik di luar tiang, efek putar membawa bola kembali ke pojok
+      const X = 1.1 + d * 0.045;
+      const ux = dx / d, uz = dz / d;
+      const s = -Math.sign(side || 1) * Math.sign(ux || 1);
+      dx -= s * -uz * X;
+      dz -= s * ux * X;
+      spin = (s * 2.4 * X) / (T * T);
+    }
+    const ang = Math.atan2(dx, dz) + gauss() * err * (finesse ? 0.14 : 0.2);
+    const aimY = finesse
+      ? clamp(0.55 + power * 1.0 + gauss() * err * 0.7 + (power > 0.95 ? (power - 0.95) * 14 : 0), 0.3, 4)
+      : clamp(0.35 + power * power * 1.35 + gauss() * err * 0.9 + (power > 0.93 ? (power - 0.93) * 16 : 0), 0.25, 5);
     const vy = (aimY - b.y + 0.5 * G * T * T) / T;
-    b.spin = gauss() * 1.2 * err;
+    b.spin = spin;
     t.st.shots++;
     b.shotBy = m;
     b.passTo = null;
     b.passFrom = null;
-    this.kick(m, Math.sin(ang) * vh, vy, Math.cos(ang) * vh, 0.6 + power * 0.4);
+    this.kick(m, Math.sin(ang) * vh, vy, Math.cos(ang) * vh, (finesse ? 0.45 : 0.6) + power * 0.4);
   }
 
   tackle(m: Man, kind: 'stand' | 'slide') {
@@ -658,9 +783,16 @@ export class Match {
     const o = b.owner;
     if (o && o.team !== m.team && !b.held && !b.fixed) {
       const dx = o.x - m.x, dz = o.z - m.z, d = Math.hypot(dx, dz);
-      const front = (dx * Math.sin(m.face) + dz * Math.cos(m.face)) / (d || 1);
-      if (d < 1.75 && front > 0.2) {
-        const p = (m.pilot ? 0.6 : 0.3 + 0.35 * m.team.skill) + (d < 1 ? 0.1 : 0) - (o.pilot ? 0.05 : 0) - (o.speed > 7 ? 0.08 : 0);
+      const bx = b.x - m.x, bz = b.z - m.z, db = Math.hypot(bx, bz);
+      const fx = Math.sin(m.face), fz = Math.cos(m.face);
+      const front = Math.max((dx * fx + dz * fz) / (d || 1), (bx * fx + bz * fz) / (db || 1));
+      if ((d < 1.75 || db < 1.25) && front > 0.2) {
+        // bola jauh dari kaki pembawa = mudah direbut; kontrol rapat / dari belakang = sulit
+        const gap = Math.hypot(b.x - o.x, b.z - o.z);
+        const behind = (-dx * Math.sin(o.face) - dz * Math.cos(o.face)) / (d || 1) < -0.5;
+        const p =
+          (m.pilot ? 0.55 : 0.28 + 0.35 * m.team.skill) + (db < 0.9 ? 0.12 : 0) + (gap > 0.85 ? 0.15 : 0) + (m.jockey ? 0.08 : 0) -
+          (o.close ? 0.1 : 0) - (o.pilot ? 0.05 : 0) - (o.speed > 7 ? 0.05 : 0) - (behind ? 0.15 : 0);
         if (Math.random() < p) {
           b.owner = null;
           b.passTo = null;
@@ -699,8 +831,10 @@ export class Match {
       const gx = -m.team.dir * this.hl;
       const ux = gx - o.x, uz = -o.z, ul = Math.hypot(ux, uz) || 1;
       const lead = 0.25;
-      const tx = o.x + o.vx * lead + (ux / ul) * 0.7, tz = o.z + o.vz * lead + (uz / ul) * 0.7;
+      const tx = o.x + o.vx * lead + (ux / ul) * 0.9, tz = o.z + o.vz * lead + (uz / ul) * 0.9;
       this.goTo(m, tx, tz, sprint || Math.hypot(tx - m.x, tz - m.z) > 4, 0.4);
+      // AI yang sudah dekat menjaga sambil menghadap (jockey) bila pembawa bola tidak sedang berlari kencang
+      if (!m.pilot) m.jockey = Math.hypot(o.x - m.x, o.z - m.z) < 2.4 && o.speed < 5.5;
       m.lookX = o.x;
       m.lookZ = o.z;
       return;
@@ -785,10 +919,15 @@ export class Match {
     m.runT -= dt;
     m.lookX = b.x;
     m.lookZ = b.z;
+    m.close = m.jockey = false;
     if (m.gk) return this.keeper(m, dt);
     if (this.phase === 'restart') return this.restartAI(m);
     if (b.owner === m) return this.carrier(m, dt);
     const poss = b.owner ? b.owner.team : null;
+    if (this.helper[t.side] === m && poss && poss !== t) {
+      this.contain(m, true);
+      return;
+    }
     if (!b.owner) {
       if (b.passTo === m || this.chaser[t.side] === m) {
         this.chase(m, true);
@@ -1202,16 +1341,46 @@ export class Match {
     if (this.phase === 'goal' || this.phase === 'end') vmax *= 0.85;
     if (this.rs && this.phase === 'restart' && this.rs.taker === m) vmax = 0;
     if (m.act === ACT.cheer || m.act === ACT.sad) vmax = this.phase === 'goal' && m === this.scorer ? vmax : 0;
-    const tx = wx * vmax, tz = wz * vmax;
-    const acc = (wl > 0.1 ? 26 : 34) * dt;
-    let dvx = tx - m.vx, dvz = tz - m.vz;
-    const dl = Math.hypot(dvx, dvz);
-    if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
-    m.vx += dvx;
-    m.vz += dvz;
+    if (m.close) vmax = Math.min(vmax, sprint ? 6.3 : 4.2);
+    if (m.jockey) vmax = Math.min(vmax, sprint ? 5.8 : 4.0);
+    const sp0 = Math.hypot(m.vx, m.vz);
+    if (m.gk || m.jockey || vmax === 0) {
+      // kiper & jockey: langkah ke segala arah (geser samping/mundur) tanpa harus memutar badan
+      const tx = wx * vmax, tz = wz * vmax;
+      const acc = (wl > 0.1 ? (m.jockey ? 15 : 26) : 30) * dt;
+      let dvx = tx - m.vx, dvz = tz - m.vz;
+      const dl = Math.hypot(dvx, dvz);
+      if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
+      m.vx += dvx;
+      m.vz += dvz;
+    } else if (wl < 0.08) {
+      // berhenti: mengerem beberapa langkah, tidak langsung diam
+      const ns = Math.max(0, sp0 - 14 * dt);
+      if (sp0 > 0) {
+        m.vx *= ns / sp0;
+        m.vz *= ns / sp0;
+      }
+    } else {
+      // Lari dengan momentum: arah lari berputar dengan kecepatan terbatas (makin kencang makin lebar beloknya),
+      // belokan tajam memotong kecepatan, akselerasi melemah mendekati kecepatan puncak.
+      const want = Math.atan2(wx, wz);
+      let hd = sp0 > 0.35 ? Math.atan2(m.vx, m.vz) : want;
+      const da = angDiff(hd, want);
+      const agile = (has ? 7 : 8.5) * (m.close ? 1.8 : 1) * (m.pilot ? 1 : 0.9 + 0.15 * m.team.skill);
+      const w = agile / (1 + sp0 * (sprint ? 0.32 : 0.24));
+      hd += clamp(da, -w * dt, w * dt);
+      const sharp = clamp((Math.abs(da) - 0.35) / 1.3, 0, 1);
+      const target = Math.min(1, wl) * vmax * (1 - 0.55 * sharp);
+      let sp = sp0;
+      if (sp < target) sp = Math.min(target, sp + (11 - 5.5 * Math.min(1, sp / 8.6)) * (sprint ? 1.1 : 1) * dt);
+      else sp = Math.max(target, sp - (8 + 10 * sharp) * dt);
+      m.vx = Math.sin(hd) * sp;
+      m.vz = Math.cos(hd) * sp;
+    }
     const sp = Math.hypot(m.vx, m.vz);
     let want = NaN;
-    if (sp > 0.6) want = Math.atan2(m.vx, m.vz);
+    if (m.jockey && !Number.isNaN(m.lookX)) want = Math.atan2(m.lookX - m.x, m.lookZ - m.z);
+    else if (sp > 0.6) want = Math.atan2(m.vx, m.vz);
     else if (!Number.isNaN(m.lookX)) want = Math.atan2(m.lookX - m.x, m.lookZ - m.z);
     if (!Number.isNaN(want)) {
       const rate = (has ? 9 : 12) * dt;
@@ -1347,18 +1516,36 @@ export class Match {
         if (o.act === ACT.run) o.act = ACT.hold;
         return;
       }
-      // menggiring: bola sedikit di depan kaki, maju-mundur mengikuti langkah
+      // Menggiring dengan sentuhan: bola didorong ke arah lari dan "tertinggal" saat berbelok. Kontrol rapat = bola di
+      // kaki; jogging = sentuhan pendek; sprint = bola didorong jauh ke depan lalu dikejar (bisa diserobot lawan).
       const sp = o.speed;
-      const ahead = 0.5 + Math.min(0.45, sp * 0.05) + Math.sin(o.run * Math.PI) * Math.min(0.18, sp * 0.03);
-      const tx = o.x + Math.sin(o.face) * ahead, tz = o.z + Math.cos(o.face) * ahead;
-      const k = 1 - Math.exp(-dt * 22);
-      const nx = b.x + (tx - b.x) * k, nz = b.z + (tz - b.z) * k;
+      const hx = sp > 0.4 ? o.vx / sp : Math.sin(o.face), hz = sp > 0.4 ? o.vz / sp : Math.cos(o.face);
+      let ahead: number, k: number;
+      if (o.close) {
+        ahead = 0.42 + Math.min(0.14, sp * 0.025);
+        k = 24;
+      } else {
+        ahead = 0.5 + Math.min(0.3, sp * 0.045) + Math.sin(o.run * Math.PI) * Math.min(0.14, sp * 0.025);
+        k = 13;
+        const fast = clamp((sp - 6.2) / 1.8, 0, 1);
+        if (fast > 0) {
+          const ph = (o.run * 0.17) % 1;
+          ahead += fast * 1.15 * (ph < 0.12 ? ph / 0.12 : (1 - ph) / 0.88);
+          k = 9;
+        }
+      }
+      // + v/k: pegas di bawah tertinggal v/k di belakang titik tujuan saat berlari lurus; dikompensasi supaya jarak
+      // bola sesuai `ahead`, dan bola hanya "tertinggal" saat arah lari berubah
+      const tx = o.x + hx * ahead + o.vx / k, tz = o.z + hz * ahead + o.vz / k;
+      const kk = 1 - Math.exp(-dt * k);
+      const nx = b.x + (tx - b.x) * kk, nz = b.z + (tz - b.z) * kk;
       b.vx = (nx - b.x) / dt;
       b.vz = (nz - b.z) / dt;
       b.x = nx;
       b.z = nz;
       b.y = R;
       b.vy = 0;
+      if (this.phase === 'play') this.poke(o, dt);
       return;
     }
     if (b.fixed) return;
@@ -1455,6 +1642,31 @@ export class Match {
     }
   }
 
+  /** Bola yang lepas dari kaki pembawa (sentuhan jauh saat sprint, tertinggal saat berbelok) bisa dicolek lawan. */
+  private poke(o: Man, dt: number) {
+    const b = this.ball;
+    const gap = Math.hypot(b.x - o.x, b.z - o.z);
+    if (gap < 0.8) return;
+    for (const q of this.other(o.team).men) {
+      if (q.stun > 0 || q.kickCool > 0 || q.act === ACT.fall || q.act === ACT.dive || q.act === ACT.slide) continue;
+      if (Math.hypot(q.x - b.x, q.z - b.z) > 0.72) continue;
+      const rate = (2 + (gap - 0.8) * 9) * (q.pilot ? 1 : 0.5 + 0.5 * q.team.skill);
+      if (Math.random() > rate * dt) continue;
+      b.owner = null;
+      b.passTo = null;
+      b.vx = Math.sin(q.face) * 2.6 + o.vx * 0.4 + gauss() * 0.8;
+      b.vz = Math.cos(q.face) * 2.6 + o.vz * 0.4 + gauss() * 0.8;
+      b.vy = 0.3;
+      b.last = q;
+      o.kickCool = 0.45;
+      q.kickCool = 0.12;
+      q.team.st.tackles++;
+      this.ev.tackle();
+      if (o.pilot) this.ev.buzz(o.pilot, 60);
+      return;
+    }
+  }
+
   /** Bola lepas menyentuh pemain: dikuasai, ditangkap kiper, atau memantul. */
   private touches() {
     const b = this.ball;
@@ -1491,6 +1703,19 @@ export class Match {
       b.last = m;
       m.kickCool = 0.25;
       return;
+    }
+    // sentuhan pertama: bola kencang sulit dimatikan, kadang memantul beberapa meter dari kaki
+    const soft = m.pilot ? 13.5 : 11 + m.team.skill * 3.5;
+    if (rel > soft && b.y < 1.2) {
+      const pr = clamp((rel - soft) / 10, 0, 0.8) * (m.close ? 0.45 : 1);
+      if (Math.random() < pr) {
+        b.vx = b.vx * 0.3 + m.vx * 0.5 + gauss() * 0.9;
+        b.vz = b.vz * 0.3 + m.vz * 0.5 + gauss() * 0.9;
+        b.vy = Math.abs(b.vy) * 0.2 + 0.4;
+        b.last = m;
+        m.kickCool = 0.2;
+        return;
+      }
     }
     this.gain(m, false);
   }
@@ -1558,7 +1783,7 @@ export class Match {
     b.shotBy = null;
     b.passTo = null;
     for (const p of this.pilots) {
-      p.holdA = p.holdB = -1;
+      p.release();
       this.ev.buzz(p, p.team === t ? [60, 50, 60, 50, 180] : 160);
     }
     this.ev.goal(t, scorer, own);
@@ -1662,7 +1887,7 @@ export class Match {
     this.rs = { kind, team: t, x, z, t: 0, taker, wait: kind === 'corner' ? 2 : 1.1 + Math.random() * 0.6 };
     this.phase = 'restart';
     this.phaseT = 0;
-    for (const p of this.pilots) p.holdA = p.holdB = -1;
+    for (const p of this.pilots) p.release();
     const pl = t.pilots[0];
     if (pl && kind !== 'goalkick') this.switchTo(pl, taker);
     this.ev.whistle('short');

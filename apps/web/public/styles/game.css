@@ -4,13 +4,15 @@
    --gc / --gc2 = accent colors of the selected (or current) game. */
 
 body { overflow-x: clip; }
+/* The dark band starts right under the masthead: no light strip from main's top padding. */
+main.wrap:has(> .gx) { padding-top: 0; }
 .gx { --gc: var(--volt); --gc2: #1e293b; --radius: 14px; --sys: #07090f; padding: 0 0 8px; }
 
 /* Dark "system" band, full-bleed out of .wrap. Site theme variables are switched to dark inside it, so components
    (ads, buttons, breadcrumb) read right in both themes. */
 .cx-system, .gh {
   --surface: #151821; --text: #eef0f4; --muted: #a2a8b5; --line: #2a2f3b; --soft: #1d212c; --volt-deep: var(--volt);
-  position: relative; isolation: isolate; margin: -8px calc(50% - 50vw) 0; color: var(--text); background: var(--sys);
+  position: relative; isolation: isolate; margin: 0 calc(50% - 50vw); color: var(--text); background: var(--sys);
 }
 .cx-system .breadcrumb ol, .gh .breadcrumb ol { margin: 0; color: rgb(255 255 255 / 0.62); }
 .cx-system .breadcrumb a:hover, .gh .breadcrumb a:hover { color: #fff; }

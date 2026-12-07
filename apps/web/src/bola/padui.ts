@@ -1,8 +1,9 @@
 // Gamepad sentuh Matchday Football (dipakai di HP lewat /pad-bola dan di layar sentuh "Main di HP ini").
-// Jempol kiri: stik mengambang (muncul di titik sentuh), dorong penuh = lari cepat. Jempol kanan: tiga tombol yang
-// berganti fungsi sesuai situasi. Menyerang: UMPAN (tahan = lambung), TEMBAK (tahan = isi tenaga, cincin di tombol),
-// TEROBOSAN. Bertahan: GANTI pemain, TEKEL (sambil lari cepat = sliding), KEJAR (tahan = lari otomatis ke bola).
-// Di halaman Inggris (/en/...) labelnya PASS/SHOOT/THROUGH dan SWITCH/TACKLE/PRESS.
+// Jempol kiri: stik mengambang (muncul di titik sentuh), dorong penuh = lari cepat. Jempol kanan: empat tombol aksi
+// dan dua tombol "bahu" yang berganti fungsi sesuai situasi, mengikuti tata letak stik game bola modern.
+// Menyerang: UMPAN, TEMBAK, TEROBOSAN, LAMBUNG (semua tahan = bar tenaga, cincin di tombol), KONTROL (bola rapat),
+// FINESSE (tahan sambil menembak = tembakan melengkung).
+// Bertahan: TEKAN (tahan = menjaga jarak), TEKEL, GANTI pemain, SLIDING, JOCKEY (menghadap lawan), BANTU (rekan menekan).
 import { EN } from '../lib/ui-lang';
 
 export interface BolaPadState {
@@ -11,8 +12,15 @@ export interface BolaPadState {
   a: boolean;
   b: boolean;
   c: boolean;
+  d: boolean;
+  /** tombol bahu kiri: kontrol rapat / jockey */
+  j: boolean;
+  /** tombol bahu kanan: finesse / rekan menekan */
+  r: boolean;
   sprint: boolean;
 }
+type Key = 'a' | 'b' | 'c' | 'd' | 'j' | 'r';
+const KEYS: Key[] = ['a', 'b', 'c', 'd', 'j', 'r'];
 
 export interface BolaPadOpts {
   root: HTMLElement;
@@ -22,18 +30,30 @@ export interface BolaPadOpts {
   haptics?: boolean;
 }
 
-const LABELS = EN
+const LABELS: Record<'att' | 'def', Record<Key, [string, string]>> = EN
   ? {
-      att: { a: ['PASS', 'hold = lofted'], b: ['SHOOT', 'hold = harder'], c: ['THROUGH', 'ball ahead'] },
-      def: { a: ['SWITCH', 'nearest player'], b: ['TACKLE', '+ sprint = slide'], c: ['PRESS', 'hold'] },
+      att: {
+        a: ['PASS', 'hold = harder'], b: ['SHOOT', 'hold = power'], c: ['THROUGH', 'into space'], d: ['LOB', 'cross'],
+        j: ['CLOSE', 'tight ball'], r: ['FINESSE', 'curl shot'],
+      },
+      def: {
+        a: ['CONTAIN', 'hold'], b: ['TACKLE', 'win ball'], c: ['SWITCH', 'player'], d: ['SLIDE', 'tackle'],
+        j: ['JOCKEY', 'face rival'], r: ['HELP', 'mate press'],
+      },
     }
   : {
-      att: { a: ['UMPAN', 'tahan = lambung'], b: ['TEMBAK', 'tahan = keras'], c: ['TEROBOSAN', 'umpan ke depan'] },
-      def: { a: ['GANTI', 'pemain terdekat'], b: ['TEKEL', '+ lari = sliding'], c: ['KEJAR', 'tahan'] },
+      att: {
+        a: ['UMPAN', 'tahan = kencang'], b: ['TEMBAK', 'tahan = keras'], c: ['TEROBOSAN', 'ke ruang'], d: ['LAMBUNG', 'umpan silang'],
+        j: ['KONTROL', 'bola rapat'], r: ['FINESSE', 'melengkung'],
+      },
+      def: {
+        a: ['TEKAN', 'tahan'], b: ['TEKEL', 'rebut bola'], c: ['GANTI', 'pemain'], d: ['SLIDING', 'tekel'],
+        j: ['JOCKEY', 'hadap lawan'], r: ['BANTU', 'rekan menekan'],
+      },
     };
 
 export class BolaPadUI {
-  state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, sprint: false };
+  state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, d: false, j: false, r: false, sprint: false };
   el: HTMLElement;
   private stick: HTMLElement;
   private knob: HTMLElement;
@@ -43,7 +63,7 @@ export class BolaPadUI {
   private mode: 'att' | 'def' = 'att';
   private held: Record<string, number> = {};
   private raf = 0;
-  private btn: Record<'a' | 'b' | 'c', HTMLElement>;
+  private btn: Record<Key, HTMLElement>;
 
   constructor(private o: BolaPadOpts) {
     const el = (this.el = document.createElement('div'));
@@ -59,7 +79,10 @@ export class BolaPadUI {
         <p class="bu-clock"><span data-clock>0'</span> <span class="bu-me" data-me></span></p>
       </div>
       <div class="bu-right">
+        <button type="button" class="bu-sh bu-sh--j" data-b="j"><b></b><small></small></button>
+        <button type="button" class="bu-sh bu-sh--r" data-b="r"><b></b><small></small></button>
         <button type="button" class="bu-btn bu-btn--c" data-b="c"><b></b><small></small></button>
+        <button type="button" class="bu-btn bu-btn--d" data-b="d"><b></b><small></small></button>
         <button type="button" class="bu-btn bu-btn--a" data-b="a"><b></b><small></small></button>
         <button type="button" class="bu-btn bu-btn--b" data-b="b"><b></b><small></small></button>
       </div>
@@ -67,7 +90,7 @@ export class BolaPadUI {
     o.root.appendChild(el);
     this.stick = el.querySelector('.bu-stick')!;
     this.knob = el.querySelector('.bu-knob')!;
-    this.btn = { a: el.querySelector('[data-b="a"]')!, b: el.querySelector('[data-b="b"]')!, c: el.querySelector('[data-b="c"]')! };
+    this.btn = Object.fromEntries(KEYS.map((k) => [k, el.querySelector<HTMLElement>(`[data-b="${k}"]`)!])) as Record<Key, HTMLElement>;
     this.labels();
 
     const zone = el.querySelector<HTMLElement>('[data-zone]')!;
@@ -97,7 +120,7 @@ export class BolaPadUI {
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
 
-    for (const k of ['a', 'b', 'c'] as const) {
+    for (const k of KEYS) {
       const b = this.btn[k];
       const down = (e: PointerEvent) => {
         e.preventDefault();
@@ -110,7 +133,7 @@ export class BolaPadUI {
       };
       const up = () => {
         if (!b.classList.contains('is-on')) return;
-        b.classList.remove('is-on', 'is-lob');
+        b.classList.remove('is-on');
         b.style.removeProperty('--pw');
         delete this.held[k];
         this.set({ [k]: false } as Partial<BolaPadState>);
@@ -124,23 +147,20 @@ export class BolaPadUI {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  /** Animasi isi tenaga tembakan & tanda umpan lambung selama tombol ditahan (tampilan saja). */
+  /** Animasi bar tenaga (cincin di tombol) selama tombol aksi ditahan saat menyerang (tampilan saja). */
   private tick() {
     cancelAnimationFrame(this.raf);
     const step = () => {
       const now = performance.now();
       let any = false;
-      if (this.held.b !== undefined && this.mode === 'att') {
-        this.btn.b.style.setProperty('--pw', String(Math.min(1, (now - this.held.b) / 900)));
-        any = true;
-      }
-      if (this.held.a !== undefined && this.mode === 'att') {
-        this.btn.a.classList.toggle('is-lob', now - this.held.a > 280);
-        this.btn.a.querySelector('b')!.textContent = now - this.held.a > 280 ? (EN ? 'LOFTED' : 'LAMBUNG') : LABELS.att.a[0];
-        any = true;
+      if (this.mode === 'att') {
+        for (const k of ['a', 'b', 'c', 'd'] as const) {
+          if (this.held[k] === undefined) continue;
+          this.btn[k].style.setProperty('--pw', String(Math.min(1, (now - this.held[k]) / (k === 'b' ? 900 : 800))));
+          any = true;
+        }
       }
       if (any) this.raf = requestAnimationFrame(step);
-      else this.labels();
     };
     this.raf = requestAnimationFrame(step);
   }
@@ -184,7 +204,7 @@ export class BolaPadUI {
 
   private labels() {
     const L = LABELS[this.mode];
-    for (const k of ['a', 'b', 'c'] as const) {
+    for (const k of KEYS) {
       this.btn[k].querySelector('b')!.textContent = L[k][0];
       this.btn[k].querySelector('small')!.textContent = L[k][1];
     }

@@ -1,10 +1,11 @@
-// Tampilan 3D pemain dan bola Matchday Football. Pemain dibuat dari bentuk dasar (kapsul, bola, kotak) dengan sendi
-// pinggul/lutut/bahu/siku, dianimasikan secara prosedural dari "pose" (posisi, arah, fase lari, aksi): lari, giring,
+// Tampilan 3D pemain dan bola Matchday Football. Model pemain (tubuh, wajah, rambut, kit, sepatu) dibuat di src/lib/human.ts, dengan sendi
+// pinggul/lutut/bahu/siku yang dianimasikan secara prosedural dari "pose" (posisi, arah, fase lari, aksi): lari, giring,
 // tendang, tekel, sliding, jatuh, kiper terbang, lempar ke dalam, selebrasi. Nomor punggung digambar di canvas.
 // Pose dibaca dari array (Match.snapshot / Match.replayFrame) supaya tayangan ulang memakai tampilan yang sama.
 import * as THREE from 'three';
 import { ACT, R } from './match';
 import type { Kit } from './teams';
+import { buildHuman } from '../lib/human';
 
 const SKINS = ['#f2c9a6', '#e0ac85', '#c48a63', '#9a6646', '#6e4730'];
 const HAIRS = ['#16110d', '#2b1d14', '#4a3222', '#111111', '#6b4a2b', '#c8a26a'];
@@ -12,38 +13,12 @@ const HAIRS = ['#16110d', '#2b1d14', '#4a3222', '#111111', '#6b4a2b', '#c8a26a']
 let G: Record<string, THREE.BufferGeometry> | null = null;
 function geos() {
   if (G) return G;
-  const torso = new THREE.CapsuleGeometry(0.16, 0.24, 4, 10);
-  torso.scale(1.18, 1, 0.72);
-  const shorts = new THREE.CapsuleGeometry(0.15, 0.06, 4, 10);
-  shorts.scale(1.16, 1, 0.8);
-  const boot = new THREE.BoxGeometry(0.1, 0.075, 0.25);
-  boot.translate(0, 0, 0.05);
   G = {
-    torso,
-    shorts,
-    head: new THREE.SphereGeometry(0.115, 14, 10),
-    hair: new THREE.SphereGeometry(0.123, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    upper: new THREE.CapsuleGeometry(0.052, 0.2, 3, 8),
-    fore: new THREE.CapsuleGeometry(0.045, 0.2, 3, 8),
-    thigh: new THREE.CapsuleGeometry(0.07, 0.28, 3, 8),
-    shin: new THREE.CapsuleGeometry(0.056, 0.3, 3, 8),
-    boot,
     num: new THREE.PlaneGeometry(0.2, 0.2),
     shadow: new THREE.PlaneGeometry(1.2, 1.2).rotateX(-Math.PI / 2),
     ring: new THREE.RingGeometry(0.52, 0.66, 40).rotateX(-Math.PI / 2),
   };
   return G;
-}
-
-const matCache = new Map<string, THREE.MeshStandardMaterial>();
-function mat(color: string, rough = 0.75) {
-  const k = color + rough;
-  let m = matCache.get(k);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
-    matCache.set(k, m);
-  }
-  return m;
 }
 
 function numberTex(n: number, color: string) {
@@ -97,56 +72,47 @@ export class ManView {
 
   constructor(kit: Kit, gkShirt: string | null, num: number, seed: number, shadows: boolean, blob: THREE.Texture) {
     const g = geos();
-    const skin = mat(SKINS[seed % SKINS.length], 0.6);
-    const hair = mat(HAIRS[(seed * 7) % HAIRS.length], 0.9);
-    const shirt = mat(gkShirt ?? kit.shirt, 0.7);
-    const shorts = mat(gkShirt ? '#1c1c22' : kit.shorts, 0.7);
-    const socks = mat(gkShirt ?? kit.socks, 0.8);
-    const boots = mat(seed % 3 === 0 ? '#f4f4f4' : seed % 3 === 1 ? '#111111' : '#ff5a1f', 0.4);
-    const gloves = gkShirt ? mat('#f5f5f5', 0.6) : skin;
-    const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = shadows;
-      parent.add(mesh);
-      return mesh;
-    };
     this.root.add(this.body);
     this.body.position.y = 0.93;
-    add(this.body, g.shorts, shorts, 0, 0.02);
     this.torso.position.y = 0.1;
     this.body.add(this.torso);
-    add(this.torso, g.torso, shirt, 0, 0.25);
-    this.numTex = numberTex(num, gkShirt ? '#ffffff' : kit.num);
-    const nm = new THREE.Mesh(g.num, new THREE.MeshStandardMaterial({ map: this.numTex, transparent: true, roughness: 0.8, depthWrite: false }));
-    nm.position.set(0, 0.3, -0.118);
-    nm.rotation.y = Math.PI;
-    this.torso.add(nm);
     this.head.position.y = 0.6;
     this.torso.add(this.head);
-    add(this.head, g.head, skin, 0, 0);
-    const hm = add(this.head, g.hair, hair, 0, 0.012, -0.008);
-    hm.rotation.x = -0.25;
     for (let s = 0; s < 2; s++) {
       const sx = s === 0 ? 1 : -1;
-      const sh = this.sh[s];
-      sh.position.set(0.215 * sx, 0.44, 0);
-      this.torso.add(sh);
-      add(sh, g.upper, shirt, 0, -0.12);
-      const el = this.el[s];
-      el.position.y = -0.27;
-      sh.add(el);
-      add(el, g.fore, gkShirt ? gloves : skin, 0, -0.12);
-      const hp = this.hip[s];
-      hp.position.set(0.092 * sx, -0.02, 0);
-      this.body.add(hp);
-      add(hp, g.thigh, skin, 0, -0.2);
-      const kn = this.knee[s];
-      kn.position.y = -0.42;
-      hp.add(kn);
-      add(kn, g.shin, socks, 0, -0.2);
-      add(kn, g.boot, boots, 0, -0.44);
+      this.sh[s].position.set(0.215 * sx, 0.44, 0);
+      this.torso.add(this.sh[s]);
+      this.el[s].position.y = -0.27;
+      this.sh[s].add(this.el[s]);
+      this.hip[s].position.set(0.092 * sx, -0.02, 0);
+      this.body.add(this.hip[s]);
+      this.knee[s].position.y = -0.42;
+      this.hip[s].add(this.knee[s]);
     }
+    const gk = !!gkShirt;
+    buildHuman(
+      { body: this.body, torso: this.torso, head: this.head, sh: this.sh, el: this.el, hip: this.hip, knee: this.knee },
+      {
+        seed,
+        skin: SKINS[seed % SKINS.length],
+        hair: HAIRS[(seed * 7) % HAIRS.length],
+        shirt: gkShirt ?? kit.shirt,
+        trim: gk ? '#1c1c22' : kit.num,
+        shorts: gk ? '#1c1c22' : kit.shorts,
+        socks: gkShirt ?? kit.socks,
+        sockTrim: gk ? '#1c1c22' : kit.num,
+        shoe: seed % 3 === 0 ? '#f4f4f4' : seed % 3 === 1 ? '#151518' : '#ff5a1f',
+        shoeSole: seed % 3 === 1 ? '#e8e8e8' : '#1a1a1e',
+        gloves: gk ? '#f2f2f2' : null,
+        longSleeves: gk,
+        shadows,
+      },
+    );
+    this.numTex = numberTex(num, gkShirt ? '#ffffff' : kit.num);
+    const nm = new THREE.Mesh(g.num, new THREE.MeshStandardMaterial({ map: this.numTex, transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    nm.position.set(0, 0.3, -0.119);
+    nm.rotation.y = Math.PI;
+    this.torso.add(nm);
     this.shadow = new THREE.Mesh(g.shadow, new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, opacity: shadows ? 0.45 : 0.75 }));
     this.shadow.renderOrder = 1;
     this.root.add(this.shadow);
