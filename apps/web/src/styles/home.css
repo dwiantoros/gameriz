@@ -101,3 +101,35 @@
 .launch-card__go { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.92rem; color: var(--ct, var(--c)); margin-top: 4px; }
 .launch__trust { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; margin-top: 28px; font-size: 0.92rem; color: var(--muted); }
 .launch__trust a { font-weight: 600; color: var(--text); text-decoration: underline; text-decoration-color: var(--volt); text-decoration-thickness: 3px; text-underline-offset: 3px; }
+
+/* ----- etalase game online (GameShelf.astro): pita gelap, game party besar + tile game kasual ----- */
+.gshelf { --c: var(--volt); position: relative; isolation: isolate; padding: 28px 0 32px; margin: 48px 0 56px; color: #fff; }
+.gshelf::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+  background: radial-gradient(700px 300px at 85% 0%, rgb(198 241 53 / 0.16), transparent 70%), #0d0e11; border-top: 3px solid var(--volt); border-bottom: 3px solid var(--volt);
+}
+.gshelf .rule a, .gshelf .rule { color: #fff; }
+.gshelf .rule::after { background: #fff; opacity: 0.35; }
+.gshelf .btn-more { background: #0d0e11; color: #fff; border-color: #fff; }
+.gshelf .btn-more:hover { background: var(--volt); color: var(--ink); }
+.gshelf__lead { margin: -4px 0 18px; max-width: 70ch; color: rgb(255 255 255 / 0.75); }
+.gshelf__party { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 80%); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 6px; }
+.gshelf__party::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .gshelf__party { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } }
+.gshelf__big { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r); overflow: hidden; scroll-snap-align: start; border: 2px solid rgb(255 255 255 / 0.15); transition: transform 0.15s, border-color 0.15s; }
+.gshelf__big:hover { transform: translateY(-3px); border-color: var(--volt); }
+.gshelf__big .gcover { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s; }
+.gshelf__big:hover .gcover { transform: scale(1.04); }
+.gshelf__badge { position: absolute; left: 10px; top: 10px; padding: 4px 9px; border-radius: 999px; background: var(--volt); color: var(--ink); font-size: 0.75rem; font-weight: 700; }
+.gshelf__info { position: absolute; inset: auto 0 0; display: grid; gap: 2px; padding: 40px 14px 14px; background: linear-gradient(transparent, rgb(0 0 0 / 0.85)); }
+.gshelf__info b { font-family: var(--display); font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
+.gshelf__info small { font-size: 0.85rem; color: rgb(255 255 255 / 0.8); }
+.gshelf__casual { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 38%); gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 16px -16px 0; padding: 0 16px 4px; }
+.gshelf__casual::-webkit-scrollbar { display: none; }
+@media (min-width: 700px) { .gshelf__casual { grid-auto-columns: minmax(120px, 22%); } }
+@media (min-width: 900px) { .gshelf__casual { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; margin: 18px 0 0; padding: 0; } }
+.gshelf__tile { display: grid; gap: 4px; padding: 8px; border-radius: var(--r); background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.1); transition: background 0.15s, border-color 0.15s; }
+.gshelf__tile:hover { background: rgb(255 255 255 / 0.12); border-color: var(--volt); }
+.gshelf__tile .gcover { width: 100%; height: auto; aspect-ratio: 1; border-radius: calc(var(--r) - 2px); display: block; }
+.gshelf__tile b { font-family: var(--display); font-size: 1.05rem; line-height: 1.05; text-transform: uppercase; margin-top: 4px; }
+.gshelf__tile small { font-size: 0.75rem; color: rgb(255 255 255 / 0.6); }

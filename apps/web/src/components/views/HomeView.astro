@@ -5,10 +5,11 @@ import Sidebar from '../Sidebar.astro';
 import Ad from '../Ad.astro';
 import ChannelBlock from '../ChannelBlock.astro';
 import EmptyHome from '../EmptyHome.astro';
+import GameShelf from '../GameShelf.astro';
 import homeCssRaw from '../../styles/home.css?raw';
 import { adsFor, getData, langOf, listAdAfter, type Module, type Post } from '../../lib/data';
 
-// Home (PRD B): lead story + 4 picks, a "Terkini" river, then 5 latest per channel, plus "Terpopuler".
+// Home (PRD B): lead story + 4 picks, the online games shelf, a "Terkini" river, then 5 latest per channel, plus "Terpopuler".
 // Same template for "/" (Indonesian) and "/en" (English articles only).
 const d = getData(langOf(Astro.url));
 const t = d.t;
@@ -72,6 +73,8 @@ const alternates = enLive ? { id: '/', en: '/en' } : undefined;
       </div>
     </section>
   )}
+
+  <GameShelf />
 
   {river.length > 0 && (
     <div class="with-sidebar">

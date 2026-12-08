@@ -52,6 +52,10 @@ function boot(root: HTMLElement) {
   let isLead = false;
   let joined = false;
   let wake: any = null;
+  /** getar HP (Android/Chrome; iPhone tidak mendukung getar dari browser) */
+  const vib = (p: number | number[]) => {
+    try { navigator.vibrate?.(p); } catch {}
+  };
   const status = $('[data-status]');
 
   function bits(s: PadState) {
@@ -120,9 +124,11 @@ function boot(root: HTMLElement) {
     if (m.t === 'host') {
       if (m.on) {
         status.textContent = L('Tersambung ke layar', 'Connected to the screen');
+        vib([40, 60, 40]);
         hello();
       } else {
         status.textContent = L('Layar game terputus. Menunggu layar kembali…', 'Game screen disconnected. Waiting for it to come back…');
+        vib(300);
         if (root.dataset.view === 'play') show('wait');
       }
       return;
@@ -133,6 +139,8 @@ function boot(root: HTMLElement) {
         location.replace(`${PAD_PATH[m.g as 'bola' | 'tenis']}?r=${codeIn.value.toUpperCase()}`);
         return;
       }
+      // getar "masuk": hanya saat pertama bergabung
+      if (!joined) vib([70, 60, 70, 60, 160]);
       joined = true;
       isLead = !!m.lead;
       root.style.setProperty('--pc', m.color);
@@ -145,11 +153,13 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'full') {
       party?.stop();
+      vib([200, 100, 200]);
       err(L('Pemain sudah penuh', 'Lobby is full'), L('Layar ini sudah punya 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.', 'This screen already has 4 players. Wait until someone leaves, then try again.'));
       return;
     }
     if (m.t === 'kicked') {
       party?.stop();
+      vib([200, 100, 200]);
       joined = false;
       err(L('Kamu dikeluarkan dari lobi', 'You were removed from the lobby'), L('Pemain di layar menghapus slotmu. Kamu bisa bergabung lagi.', 'A player at the screen removed your slot. You can join again.'));
       return;
@@ -157,6 +167,11 @@ function boot(root: HTMLElement) {
     if (m.t === 'phase') {
       if (m.track) $('[data-track]').textContent = m.track;
       if (m.p === 'race' || m.p === 'pause') {
+        const was = root.dataset.view === 'play' ? (root.classList.contains('is-paused') ? 'pause' : 'race') : '';
+        if (!m.spectator) {
+          if (!was && m.p === 'race') vib([100, 70, 200]);
+          else if (was && was !== m.p) vib(m.p === 'pause' ? [40, 40, 40] : 60);
+        }
         if (m.spectator) {
           show('wait');
           $('[data-wait-text]').textContent = L('Balapan sedang berjalan. Kamu bisa ikut di balapan berikutnya.', 'A race is under way. You can join the next one.');
@@ -171,7 +186,7 @@ function boot(root: HTMLElement) {
         $('[data-res-total]').textContent = m.total ? L(`dari ${m.total} pembalap`, `of ${m.total} racers`) : '';
         $('[data-res-time]').textContent = m.time ? `${L('Waktu', 'Time')} ${m.time}` : '';
         for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
-        if (navigator.vibrate) navigator.vibrate(m.place === 1 ? [80, 60, 80, 60, 200] : 120);
+        vib(m.place === 1 ? [80, 60, 80, 60, 200] : 120);
       } else if (m.p === 'lobby') {
         show('wait');
         keepAwake(false);
@@ -188,7 +203,7 @@ function boot(root: HTMLElement) {
       pad.setItem(m.item || null, !!m.roll);
       return;
     }
-    if (m.t === 'buzz' && navigator.vibrate) navigator.vibrate(Math.min(400, +m.ms || 30));
+    if (m.t === 'buzz') vib(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 30));
   }
 
   $('[data-join]').addEventListener('submit', (e) => {
@@ -220,6 +235,7 @@ function boot(root: HTMLElement) {
         if (s === 'closed' && root.dataset.view !== 'error') status.textContent = L('Koneksi putus, menyambung lagi…', 'Connection lost, reconnecting…');
       },
       onReject: (why) => {
+        vib([200, 100, 200]);
         if (why === 'nohost') err(L('Layar tidak ditemukan', 'Screen not found'), EN ? `There is no game screen with code ${code}. Make sure the Turbo Kart page is still open on the laptop and the code matches.` : `Tidak ada layar game dengan kode ${code}. Pastikan halaman Turbo Kart masih terbuka di laptop dan kodenya sama.`);
         else if (why === 'full') err(L('Ruang penuh', 'Room full'), L('Terlalu banyak HP tersambung ke layar ini.', 'Too many phones are connected to this screen.'));
       },

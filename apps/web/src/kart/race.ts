@@ -90,7 +90,7 @@ export class Kart {
 export interface RaceEvents {
   sfx(name: string, k?: Kart): void;
   msg(k: Kart, text: string, cls?: string): void;
-  buzz(k: Kart, ms: number): void;
+  buzz(k: Kart, ms: number | number[]): void;
   shake(k: Kart, amt: number): void;
   finish(k: Kart): void;
   item(k: Kart): void;
@@ -176,7 +176,10 @@ export class Race {
       const before = Math.ceil(this.count - 1);
       this.count -= dt;
       const now = Math.ceil(this.count - 1);
-      if (now !== before && now >= 1 && now <= 3) this.ev.sfx('count');
+      if (now !== before && now >= 1 && now <= 3) {
+        this.ev.sfx('count');
+        for (const k of this.karts) if (k.human) this.ev.buzz(k, 35);
+      }
       for (const k of this.karts) {
         // gas ditahan saat hitung mundur: lacak kapan mulai ditahan untuk start turbo
         if (k.ctrl.gas && k.gasSince < 0) k.gasSince = this.count;
@@ -186,6 +189,7 @@ export class Race {
       if (this.count <= 1) {
         this.phase = 'race';
         this.ev.sfx('go');
+        for (const k of this.karts) if (k.human) this.ev.buzz(k, 160);
         for (const k of this.karts) {
           // tekan gas sekitar "2" -> turbo saat start; terlalu awal = tidak dapat
           if (k.gasSince > 1 && k.gasSince < 2.3) {
@@ -431,6 +435,7 @@ export class Race {
         if (k.human) {
           k.auto = true;
           this.ev.sfx('finish', k);
+          this.ev.buzz(k, [80, 60, 80, 60, 160]);
           if (this.endTimer < 0) this.endTimer = 30;
         }
         this.ev.finish(k);
@@ -441,9 +446,11 @@ export class Race {
         if (lapsDone === this.laps - 1) {
           this.ev.msg(k, L('PUTARAN TERAKHIR!', 'FINAL LAP!'), 'final');
           this.ev.sfx('final', k);
+          this.ev.buzz(k, [60, 50, 60, 50, 60]);
         } else {
           this.ev.msg(k, `${L('PUTARAN', 'LAP')} ${lapsDone + 1}/${this.laps}`, 'lap');
           this.ev.sfx('lap', k);
+          this.ev.buzz(k, [50, 50, 50]);
         }
       }
     }
@@ -472,7 +479,10 @@ export class Race {
         this.fx.pickup(b.x, b.y, b.z);
         if (!k.item && k.roulette <= 0) {
           k.roulette = 1.3;
-          if (k.human) this.ev.sfx('item', k);
+          if (k.human) {
+            this.ev.sfx('item', k);
+            this.ev.buzz(k, 30);
+          }
         }
       }
     }

@@ -341,6 +341,7 @@ function boot(root: HTMLElement) {
   function showTouch(on: boolean) {
     if (on && !touchPad) {
       touchPad = new TenisPadUI({
+        haptics: true,
         root: touchEl,
         mode: 'touch',
         onPause: () => state === 'match' && setPause(!paused),

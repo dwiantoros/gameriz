@@ -482,7 +482,7 @@ export class Match {
       } else {
         p.release();
         if (this.phase === 'play') {
-          if (dn('lb') || dn('c')) {
+          if (dn('lb')) {
             // ganti ke pemain terdekat bola (selain yang sekarang), utamakan yang di sisi gawang sendiri
             const gx = -t.dir * this.hl;
             let best: Man | null = null, bd = 1e9;
@@ -494,8 +494,9 @@ export class Match {
             }
             this.switchTo(p, best);
           }
-          if (dn('b')) this.tackle(p.man!, 'stand');
-          if (dn('d')) this.tackle(p.man!, 'slide');
+          // ○ = sliding, □ = tekel berdiri (seperti stik PS)
+          if (dn('d')) this.tackle(p.man!, 'stand');
+          if (dn('b')) this.tackle(p.man!, 'slide');
           const o = b.owner;
           if (c.rb && o && o.team !== t) {
             // rekan AI terdekat ikut menekan pembawa bola
@@ -557,6 +558,8 @@ export class Match {
   private doAct(m: Man, q: Queued, first: boolean) {
     if (q.k === 'b') this.shoot(m, q.pw, q.aim, first, q.fin);
     else this.pass(m, q.k === 'a' ? 'ground' : q.k === 'c' ? 'through' : 'lob', q.dx, q.dz, undefined, q.pw);
+    // getar di HP: tendangan terasa (tembakan lebih kuat dari umpan)
+    if (m.pilot && this.ball.owner !== m) this.ev.buzz(m.pilot, q.k === 'b' ? [25, 30, 45] : 22);
   }
 
   /** Bola sedang menuju pemain ini (umpan untuknya, atau bola lepas yang bergerak ke arahnya). */
@@ -1903,7 +1906,10 @@ export class Match {
       this.toPlay();
       return;
     }
-    if (rs.kind === 'kickoff' && rs.t > 0 && rs.t - dt <= 0) this.ev.whistle('short');
+    if (rs.kind === 'kickoff' && rs.t > 0 && rs.t - dt <= 0) {
+      this.ev.whistle('short');
+      for (const p of this.pilots) this.ev.buzz(p, 50);
+    }
     if (rs.kind !== 'kickoff' && rs.kind !== 'throw') {
       // bola diam di titik; pengambil menghadap arah bidikan
       b.x = rs.kind === 'corner' ? rs.x - Math.sign(rs.x) * 0.4 : rs.x;
@@ -1963,6 +1969,7 @@ export class Match {
     this.phaseT = 0;
     this.ball.owner = null;
     this.ev.whistle('long');
+    for (const p of this.pilots) this.ev.buzz(p, [120, 80, 250]);
     this.ev.msg(L('Babak pertama selesai', 'End of the first half'), `${this.teams[0].def.abbr} ${this.teams[0].score} - ${this.teams[1].score} ${this.teams[1].def.abbr}`);
     this.ev.half();
   }

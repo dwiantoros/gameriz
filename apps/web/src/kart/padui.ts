@@ -79,7 +79,7 @@ export class PadUI {
         try { b.setPointerCapture(e.pointerId); } catch {}
         b.classList.add('is-on');
         this.set({ [key]: true } as Partial<PadState>);
-        if (navigator.vibrate) navigator.vibrate(8);
+        try { navigator.vibrate?.(14); } catch {}
       };
       const up = () => {
         b.classList.remove('is-on');

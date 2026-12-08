@@ -36,7 +36,7 @@ const MAX_HUMANS = 4;
 const PCOL = ['#38a8ff', '#ff4d6d', '#ffd166', '#2fe08a'];
 const SETTINGS_KEY = 'gz-bola-settings';
 /** Bit tombol pesan input pad: A (umpan/ganti), B (tembak/tekel), C (terobosan/kejar), lari cepat. */
-const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64 } as const;
+const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64, l: 128 } as const;
 
 function load<T>(k: string, d: T): T {
   try {
@@ -230,6 +230,7 @@ function boot(root: HTMLElement) {
       p.ctl.d = !!(b & BIT.d);
       p.ctl.lt = !!(b & BIT.j);
       p.ctl.rb = !!(b & BIT.r);
+      p.ctl.lb = !!(b & BIT.l);
       p.ctl.sprint = !!(b & BIT.s);
       if (!was && (p.ctl.a || p.ctl.b || p.ctl.c || p.ctl.d)) anyButton();
     } else if (msg.t === 'team' && state !== 'match') {
@@ -332,8 +333,8 @@ function boot(root: HTMLElement) {
       if (b[13]) y = 1;
       p.ctl.mx = x;
       p.ctl.mz = y;
-      // tata letak standar stik game bola: bawah = umpan/tekan, kanan = tembak/tekel, kiri = lambung/sliding,
-      // atas = terobosan/ganti, LB = ganti, RB = finesse/rekan menekan, LT = kontrol rapat/jockey, RT = sprint
+      // tata letak stik PS (sama dengan pad sentuh): ✕ umpan/tekan, ○ tembak/sliding, □ lambung/tekel, △ terobosan,
+      // L1 ganti pemain, R1 finesse/rekan menekan, L2 kontrol rapat/jockey, R2 sprint
       p.ctl.a = b[0];
       p.ctl.b = b[1];
       p.ctl.d = b[2];
@@ -379,6 +380,7 @@ function boot(root: HTMLElement) {
     if (on && !touchPad) {
       touchPad = new BolaPadUI({
         root: touchEl,
+        haptics: true,
         onPause: () => state === 'match' && setPause(!paused),
         onChange: (s) => {
           const p = players.find((q) => q.src.t === 'touch');
@@ -392,6 +394,7 @@ function boot(root: HTMLElement) {
           p.ctl.d = s.d;
           p.ctl.lt = s.j;
           p.ctl.rb = s.r;
+          p.ctl.lb = s.l;
           p.ctl.sprint = s.sprint;
           if (!was && (s.a || s.b || s.c || s.d)) anyButton();
         },

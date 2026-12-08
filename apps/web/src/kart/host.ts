@@ -554,13 +554,13 @@ function boot(root: HTMLElement) {
       el.className = `kh-msg is-on ${cls}`;
       v.msgT = 1.8;
     },
-    buzz(k: Kart, ms: number) {
+    buzz(k: Kart, ms: number | number[]) {
       const p = players.find((q) => q.kart === k);
       if (p?.src.t === 'pad') sendTo(p.src.id, { t: 'buzz', ms });
-      else if (p?.src.t === 'touch' && navigator.vibrate) navigator.vibrate(ms);
+      else if (p?.src.t === 'touch') try { navigator.vibrate?.(ms); } catch {}
       else if (p?.src.t === 'gp') {
         const gp = navigator.getGamepads?.()[p.src.i] as any;
-        gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.6, weakMagnitude: 0.4 });
+        gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: Array.isArray(ms) ? ms.reduce((a, b) => a + b, 0) : ms, strongMagnitude: 0.6, weakMagnitude: 0.4 });
       }
     },
     shake(k: Kart, amt: number) {

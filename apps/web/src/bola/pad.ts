@@ -1,11 +1,11 @@
 // Halaman /pad-bola: HP menjadi stik untuk Matchday Football yang tampil di layar laptop/TV. Scan QR di layar (atau
-// ketik kode 4 huruf), isi nama, pilih tim, lalu main. Tombol di HP berganti fungsi sesuai situasi (pesan "ctx" dari
-// layar). Input dikirim hanya saat berubah (stik dibatasi ~16 kali/detik, tombol langsung) plus detak tiap 1,5 detik.
+// ketik kode 4 huruf), isi nama, pilih tim, lalu main. Tombol ala stik PS dengan fungsi tetap; HP bergetar saat
+// tersambung, bergabung, kickoff, jeda, dan kejadian di lapangan (pesan "buzz" dari layar). Input dikirim hanya saat berubah (stik dibatasi ~16 kali/detik, tombol langsung) plus detak tiap 1,5 detik.
 import { CODE_RE, Party, randomId } from '../kart/net';
 import { BolaPadUI, type BolaPadState } from './padui';
 import { EN, L, PAD_PATH } from '../lib/ui-lang';
 
-const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64 } as const;
+const BIT = { a: 1, b: 2, c: 4, s: 8, d: 16, j: 32, r: 64, l: 128 } as const;
 const root = document.querySelector<HTMLElement>('[data-padapp]');
 if (root) boot(root);
 
@@ -46,7 +46,7 @@ function boot(root: HTMLElement) {
 
   let party: Party | null = null;
   let pad: BolaPadUI | null = null;
-  let state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, d: false, j: false, r: false, sprint: false };
+  let state: BolaPadState = { x: 0, y: 0, a: false, b: false, c: false, d: false, j: false, r: false, l: false, sprint: false };
   let code = '';
   let lastSent = '';
   let lastStickAt = 0;
@@ -57,7 +57,7 @@ function boot(root: HTMLElement) {
   const status = $('[data-status]');
 
   const bits = (s: BolaPadState) =>
-    (s.a ? BIT.a : 0) | (s.b ? BIT.b : 0) | (s.c ? BIT.c : 0) | (s.sprint ? BIT.s : 0) | (s.d ? BIT.d : 0) | (s.j ? BIT.j : 0) | (s.r ? BIT.r : 0);
+    (s.a ? BIT.a : 0) | (s.b ? BIT.b : 0) | (s.c ? BIT.c : 0) | (s.sprint ? BIT.s : 0) | (s.d ? BIT.d : 0) | (s.j ? BIT.j : 0) | (s.r ? BIT.r : 0) | (s.l ? BIT.l : 0);
   function sendInput(force = false) {
     // stik dibulatkan ke kelipatan 5 (cukup halus untuk lari) supaya gerakan jempol kecil tidak memicu pesan baru
     const m = { t: 'i', x: Math.round(state.x * 20) * 5, y: Math.round(state.y * 20) * 5, b: bits(state) };
@@ -94,6 +94,10 @@ function boot(root: HTMLElement) {
     }
   });
 
+  /** getar HP (Android/Chrome; iPhone tidak mendukung getar dari browser) */
+  const vib = (p: number | number[]) => {
+    try { navigator.vibrate?.(p); } catch {}
+  };
   const hello = () => party?.send({ t: 'hello', name: nameIn.value.trim().slice(0, 14) || L('Pemain', 'Player') });
   function err(title: string, text: string) {
     $('[data-err-title]').textContent = title;
@@ -128,9 +132,11 @@ function boot(root: HTMLElement) {
     if (m.t === 'host') {
       if (m.on) {
         status.textContent = L('Tersambung ke layar', 'Connected to the screen');
+        vib([40, 60, 40]);
         hello();
       } else {
         status.textContent = L('Layar game terputus. Menunggu layar kembali…', 'Game screen disconnected. Waiting for it to come back…');
+        vib(300);
         if (root.dataset.view === 'play') show('wait');
       }
       return;
@@ -141,6 +147,8 @@ function boot(root: HTMLElement) {
         location.replace(`${m.g === 'tenis' ? PAD_PATH.tenis : PAD_PATH.kart}?r=${code}`);
         return;
       }
+      // getar "masuk": hanya saat pertama bergabung, bukan saat info lobi diperbarui
+      if (!joined) vib([70, 60, 70, 60, 160]);
       joined = true;
       side = m.side === 1 ? 1 : 0;
       root.style.setProperty('--pc', m.color);
@@ -154,11 +162,13 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'full') {
       party?.stop();
+      vib([200, 100, 200]);
       err(L('Pemain sudah penuh', 'Lobby is full'), L('Layar ini sudah punya 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.', 'This screen already has 4 players. Wait until someone leaves, then try again.'));
       return;
     }
     if (m.t === 'kicked') {
       party?.stop();
+      vib([200, 100, 200]);
       joined = false;
       err(L('Kamu dikeluarkan dari lobi', 'You were removed from the lobby'), L('Pemain di layar menghapus slotmu. Kamu bisa bergabung lagi.', 'A player at the screen removed your slot. You can join again.'));
       return;
@@ -167,6 +177,9 @@ function boot(root: HTMLElement) {
       renderTeams(m.teams);
       if (m.fmt) $('[data-fmt]').textContent = m.fmt;
       if (m.p === 'match' || m.p === 'pause') {
+        const was = root.dataset.view === 'play' ? (root.classList.contains('is-paused') ? 'pause' : 'match') : '';
+        if (!was && m.p === 'match') vib([100, 70, 200]);
+        else if (was && was !== m.p) vib(m.p === 'pause' ? [40, 40, 40] : 60);
         setPlaying();
         root.classList.toggle('is-paused', m.p === 'pause');
       } else if (m.p === 'results') {
@@ -176,7 +189,7 @@ function boot(root: HTMLElement) {
         $('[data-res-score]').textContent = `${m.my ?? 0} - ${m.opp ?? 0}`;
         $('[data-res-goals]').textContent = m.goals ? L(`Kamu mencetak ${m.goals} gol`, `You scored ${m.goals} goal${m.goals === 1 ? '' : 's'}`) : '';
         for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
-        if (navigator.vibrate) navigator.vibrate(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
+        vib(m.win > 0 ? [80, 60, 80, 60, 220] : m.win < 0 ? [300] : [120, 80, 120]);
       } else if (m.p === 'lobby') {
         show('wait');
         keepAwake(false);
@@ -196,7 +209,7 @@ function boot(root: HTMLElement) {
       pad.setInfo(m);
       return;
     }
-    if (m.t === 'buzz' && navigator.vibrate) navigator.vibrate(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 20));
+    if (m.t === 'buzz') vib(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 20));
   }
 
   $('[data-join]').addEventListener('submit', (e) => {
@@ -227,6 +240,7 @@ function boot(root: HTMLElement) {
         if (s === 'closed' && root.dataset.view !== 'error') status.textContent = L('Koneksi putus, menyambung lagi…', 'Connection lost, reconnecting…');
       },
       onReject: (why) => {
+        vib([200, 100, 200]);
         if (why === 'nohost') err(L('Layar tidak ditemukan', 'Screen not found'), EN ? `There is no game screen with code ${code}. Make sure the Matchday Football page is still open on the laptop and the code matches.` : `Tidak ada layar game dengan kode ${code}. Pastikan halaman Matchday Football masih terbuka di laptop dan kodenya sama.`);
         else if (why === 'full') err(L('Ruang penuh', 'Room full'), L('Terlalu banyak HP tersambung ke layar ini.', 'Too many phones are connected to this screen.'));
       },
@@ -240,7 +254,7 @@ function boot(root: HTMLElement) {
       side = +pick.dataset.pick! === 1 ? 1 : 0;
       party?.send({ t: 'team', v: side });
       for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.setAttribute('aria-pressed', String(+b.dataset.pick! === side));
-      if (navigator.vibrate) navigator.vibrate(10);
+      vib(15);
       return;
     }
     const a = t.closest<HTMLElement>('[data-act]');

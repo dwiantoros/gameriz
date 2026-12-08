@@ -176,7 +176,7 @@ export class TenisPadUI {
 
   private fire(pow: number, kind: number, aim: number) {
     this.o.onSwing(pow, kind, aim);
-    if (this.o.haptics && navigator.vibrate) navigator.vibrate(12);
+    if (this.o.haptics) try { navigator.vibrate?.(14); } catch {}
     this.zone.classList.remove('is-hit');
     void this.zone.offsetWidth;
     this.zone.classList.add('is-hit');

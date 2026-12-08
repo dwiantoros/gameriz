@@ -55,6 +55,10 @@ function boot(root: HTMLElement) {
     mode = localStorage.getItem('gz-tenis-mode') === 'touch' ? 'touch' : 'motion';
     sens = localStorage.getItem('gz-tenis-sens') === '1' ? 1 : 0;
   } catch {}
+  /** getar HP (Android/Chrome; iPhone tidak mendukung getar dari browser) */
+  const vib = (p: number | number[]) => {
+    try { navigator.vibrate?.(p); } catch {}
+  };
   const status = $('[data-status]');
   const motionOk = typeof (window as any).DeviceMotionEvent !== 'undefined' && window.isSecureContext;
   if (!motionOk) mode = 'touch';
@@ -137,9 +141,11 @@ function boot(root: HTMLElement) {
     if (m.t === 'host') {
       if (m.on) {
         status.textContent = L('Tersambung ke layar', 'Connected to the screen');
+        vib([40, 60, 40]);
         hello();
       } else {
         status.textContent = L('Layar game terputus. Menunggu layar kembali…', 'Game screen disconnected. Waiting for it to come back…');
+        vib(300);
         if (root.dataset.view === 'play') show('wait');
       }
       return;
@@ -150,6 +156,8 @@ function boot(root: HTMLElement) {
         location.replace(`${m.g === 'bola' ? PAD_PATH.bola : PAD_PATH.kart}?r=${code}`);
         return;
       }
+      // getar "masuk": hanya saat pertama bergabung
+      if (!joined) vib([70, 60, 70, 60, 160]);
       joined = true;
       side = m.side === 1 ? 1 : 0;
       root.style.setProperty('--pc', m.color);
@@ -163,11 +171,13 @@ function boot(root: HTMLElement) {
     }
     if (m.t === 'full') {
       party?.stop();
+      vib([200, 100, 200]);
       err(L('Slot pemain penuh', 'Lobby is full'), L('Layar ini sudah berisi 4 pemain. Tunggu sampai ada yang keluar, lalu coba lagi.', 'This screen already has 4 players. Wait until someone leaves, then try again.'));
       return;
     }
     if (m.t === 'kicked') {
       party?.stop();
+      vib([200, 100, 200]);
       joined = false;
       err(L('Kamu dikeluarkan dari lobi', 'You were removed from the lobby'), L('Slotmu dihapus dari layar game. Kamu bisa bergabung lagi kapan saja.', 'Your slot was removed at the game screen. You can join again at any time.'));
       return;
@@ -176,6 +186,11 @@ function boot(root: HTMLElement) {
       renderTeams(m.teams);
       if (m.fmt) $('[data-fmt]').textContent = m.fmt;
       if (m.p === 'match' || m.p === 'pause') {
+        const was = root.dataset.view === 'play' ? (root.classList.contains('is-paused') ? 'pause' : 'match') : '';
+        if (!m.spectator) {
+          if (!was && m.p === 'match') vib([100, 70, 200]);
+          else if (was && was !== m.p) vib(m.p === 'pause' ? [40, 40, 40] : 60);
+        }
         setPlaying();
         root.classList.toggle('is-paused', m.p === 'pause');
       } else if (m.p === 'results') {
@@ -185,7 +200,7 @@ function boot(root: HTMLElement) {
         $('[data-res-score]').textContent = m.score || '';
         $('[data-res-goals]').textContent = m.aces ? L(`${m.aces} ace dari servismu`, `${m.aces} ace${m.aces === 1 ? '' : 's'} from your serve`) : '';
         for (const el of root.querySelectorAll<HTMLElement>('[data-lead-only]')) el.hidden = !m.lead;
-        if (navigator.vibrate) navigator.vibrate(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
+        vib(m.win > 0 ? [80, 60, 80, 60, 220] : 140);
       } else if (m.p === 'lobby') {
         show('wait');
         keepAwake(false);
@@ -200,14 +215,14 @@ function boot(root: HTMLElement) {
     if (m.t === 'ctx' && pad) {
       const c = String(m.c || 'idle');
       pad.setCue(c === 'serve' && m.n === 2 ? L('Servis kedua. Lambungkan bola', 'Second serve. Toss the ball') : CUE[c] || CUE.idle, c !== 'idle');
-      if ((c === 'serve' || c === 'toss') && navigator.vibrate) navigator.vibrate(c === 'toss' ? 18 : [10, 40, 10]);
+      if (c === 'serve' || c === 'toss') vib(c === 'toss' ? 18 : [10, 40, 10]);
       return;
     }
     if (m.t === 'hud' && pad) {
       pad.setScore(String(m.s || ''));
       return;
     }
-    if (m.t === 'buzz' && navigator.vibrate) navigator.vibrate(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 20));
+    if (m.t === 'buzz') vib(Array.isArray(m.ms) ? m.ms.slice(0, 9).map((x: number) => Math.min(400, +x || 0)) : Math.min(400, +m.ms || 20));
   }
 
   $('[data-join]').addEventListener('submit', (e) => {
@@ -236,6 +251,7 @@ function boot(root: HTMLElement) {
         if (s === 'closed' && root.dataset.view !== 'error') status.textContent = L('Koneksi terputus, menyambung lagi…', 'Connection lost, reconnecting…');
       },
       onReject: (why) => {
+        vib([200, 100, 200]);
         if (why === 'nohost') err(L('Layar tidak ditemukan', 'Screen not found'), EN ? `There is no game screen with code ${code}. Make sure the Center Court Tennis page is still open on the laptop and the code matches.` : `Tidak ada layar game dengan kode ${code}. Pastikan halaman Center Court Tennis masih terbuka di laptop dan kodenya sama.`);
         else if (why === 'full') err(L('Ruang penuh', 'Room full'), L('Terlalu banyak HP tersambung ke layar ini.', 'Too many phones are connected to this screen.'));
       },
@@ -251,7 +267,7 @@ function boot(root: HTMLElement) {
       side = +pick.dataset.pick! === 1 ? 1 : 0;
       party?.send({ t: 'team', v: side });
       for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.setAttribute('aria-pressed', String(+b.dataset.pick! === side));
-      if (navigator.vibrate) navigator.vibrate(10);
+      vib(10);
       return;
     }
     const md = t.closest<HTMLElement>('[data-mode]');

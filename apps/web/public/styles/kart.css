@@ -465,62 +465,62 @@
 .bu-hint { position: absolute; left: 0; right: 0; bottom: 8%; margin: 0; padding: 0 12px; text-align: center; font: 600 0.8rem system-ui, sans-serif; color: rgb(255 255 255 / 0.5); pointer-events: none; }
 .bu-right { grid-column: 2; grid-row: 2; position: relative; }
 .bu-btn {
-  position: absolute; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 50%; border: 0; color: #fff; touch-action: none;
-  user-select: none; -webkit-user-select: none; font-family: var(--kd); font-weight: 700; letter-spacing: 0.03em; line-height: 1;
-  box-shadow: 0 7px 0 rgb(0 0 0 / 0.35), inset 0 2px 0 rgb(255 255 255 / 0.3); transition: transform 0.05s, box-shadow 0.05s, background-color 0.2s;
-  background: radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.35), transparent 55%), var(--bc);
+  position: absolute; width: var(--S); aspect-ratio: 1; display: grid; place-content: center; justify-items: center; gap: 1px; border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.14); color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1;
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.4), inset 0 2px 0 rgb(255 255 255 / 0.12); transition: transform 0.05s, box-shadow 0.05s;
+  background: radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.14), transparent 60%), #1a1e2c;
 }
-.bu-btn b { font-size: 1.2em; }
-.bu-btn small { font: 600 0.62em system-ui, sans-serif; letter-spacing: 0; opacity: 0.85; max-width: 90%; text-align: center; }
-.bu-btn.is-on { transform: translateY(5px) scale(0.97); box-shadow: 0 2px 0 rgb(0 0 0 / 0.35), inset 0 2px 0 rgb(255 255 255 / 0.3); filter: brightness(1.15); }
-.bu-right { --S: min(132px, 20vw, 34vh); --g: 12px; }
-/* jempol kanan: empat tombol berpola wajik ala stik (B besar kanan bawah, A kiri bawah, C atas, D kiri atas)
-   plus dua tombol "bahu" di atasnya */
-.bu-btn--b { right: 6%; bottom: 8%; width: var(--S); aspect-ratio: 1; font-size: clamp(1rem, 2.4vw, 1.3rem); }
-.bu-btn--a { right: calc(6% + var(--S) + var(--g)); bottom: 3%; width: calc(var(--S) * 0.84); aspect-ratio: 1; font-size: clamp(0.92rem, 2.2vw, 1.2rem); }
-.bu-btn--c { right: calc(6% + var(--S) * 0.17); bottom: calc(8% + var(--S) + var(--g)); width: calc(var(--S) * 0.68); aspect-ratio: 1; font-size: clamp(0.72rem, 1.7vw, 0.95rem); }
-.bu-btn--d { right: calc(6% + var(--S) + var(--g) + var(--S) * 0.08); bottom: calc(3% + var(--S) * 0.84 + var(--g)); width: calc(var(--S) * 0.68); aspect-ratio: 1; font-size: clamp(0.72rem, 1.7vw, 0.95rem); }
-.bu[data-mode='att'] .bu-btn--a { --bc: var(--att-a); }
-.bu[data-mode='att'] .bu-btn--b { --bc: var(--att-b); }
-.bu[data-mode='att'] .bu-btn--c { --bc: var(--att-c); }
-.bu[data-mode='att'] .bu-btn--d { --bc: var(--att-d); }
-.bu[data-mode='def'] .bu-btn--a { --bc: var(--def-a); }
-.bu[data-mode='def'] .bu-btn--b { --bc: var(--def-b); }
-.bu[data-mode='def'] .bu-btn--c { --bc: var(--def-c); }
-.bu[data-mode='def'] .bu-btn--d { --bc: var(--def-d); }
-/* cincin bar tenaga (umpan, tembak, terobosan, lambung) */
+.bu-btn b { font: 400 calc(var(--S) * 0.46)/1 system-ui, sans-serif; color: var(--sym); text-shadow: 0 0 10px color-mix(in srgb, var(--sym) 55%, transparent); }
+.bu-btn small { font: 700 calc(var(--S) * 0.105) system-ui, sans-serif; letter-spacing: 0; opacity: 0.8; max-width: 92%; text-align: center; white-space: nowrap; }
+.bu-btn.is-on { transform: translateY(4px) scale(0.97); box-shadow: 0 2px 0 rgb(0 0 0 / 0.4); background: color-mix(in srgb, var(--sym) 32%, #1a1e2c); }
+.bu-right { --S: min(92px, 14vw, 22vh); --g: 8px; --R: 5%; --B: 5%; }
+/* jempol kanan: wajik ala stik PS. Simbol, warna, dan posisi tetap: △ atas, ○ kanan, ✕ bawah, □ kiri */
+.bu-btn--b { --sym: #ff6b6b; right: var(--R); bottom: calc(var(--B) + var(--S) + var(--g)); }
+.bu-btn--a { --sym: #7cb2ff; right: calc(var(--R) + var(--S) + var(--g)); bottom: var(--B); }
+.bu-btn--d { --sym: #f19ad8; right: calc(var(--R) + 2 * (var(--S) + var(--g))); bottom: calc(var(--B) + var(--S) + var(--g)); }
+.bu-btn--c { --sym: #4fdcaa; right: calc(var(--R) + var(--S) + var(--g)); bottom: calc(var(--B) + 2 * (var(--S) + var(--g))); }
+/* cincin bar tenaga (tahan ✕ ○ □ △ saat menyerang) */
 .bu-btn::before {
-  content: ''; position: absolute; inset: -8px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.1s;
+  content: ''; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.1s;
   background: conic-gradient(#facc15 calc(var(--pw, 0) * 360deg), rgb(255 255 255 / 0.15) 0);
   -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); mask: radial-gradient(circle, transparent 62%, #000 63%);
 }
 .bu[data-mode='att'] .bu-btn.is-on::before { opacity: 1; }
-/* tombol bahu: ditahan sebagai pengubah (kontrol rapat/jockey, finesse/bantu) */
+/* tombol bahu L1/L2 (kiri atas) dan R1/R2 (kanan atas), fungsinya tetap */
 .bu-sh {
-  position: absolute; top: 4%; height: calc(var(--S) * 0.42); width: calc(var(--S) * 0.98); display: grid; place-content: center; justify-items: center;
-  gap: 1px; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 12px 12px 18px 18px; color: #fff; touch-action: none; user-select: none;
-  -webkit-user-select: none; font-family: var(--kd); font-weight: 700; letter-spacing: 0.04em; line-height: 1; font-size: clamp(0.7rem, 1.6vw, 0.9rem);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04)), rgb(18 22 38 / 0.85); box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
-  transition: transform 0.05s, box-shadow 0.05s, background-color 0.2s;
+  position: absolute; height: calc(var(--S) * 0.56); width: calc(var(--S) * 1.2); display: grid; place-content: center; justify-items: center;
+  gap: 2px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 14px 14px 10px 10px; color: #fff; touch-action: none; user-select: none;
+  -webkit-user-select: none; line-height: 1; font-family: system-ui, sans-serif;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03)), rgb(26 30 44 / 0.9); box-shadow: 0 4px 0 rgb(0 0 0 / 0.4);
+  transition: transform 0.05s, box-shadow 0.05s;
 }
-.bu-sh small { font: 600 0.72em system-ui, sans-serif; opacity: 0.75; letter-spacing: 0; }
-.bu-sh--r { right: 6%; }
-.bu-sh--j { right: calc(6% + var(--S) * 0.98 + var(--g)); }
-.bu-sh.is-on { transform: translateY(3px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.35); background: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.1)), #334155; }
+.bu-sh b { font-size: calc(var(--S) * 0.2); font-weight: 800; }
+.bu-sh small { font-size: calc(var(--S) * 0.1); font-weight: 700; opacity: 0.75; white-space: nowrap; }
+.bu-sh.is-on { transform: translateY(3px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.4); background: #3b4257; }
+.bu-right .bu-sh { top: 3%; }
+.bu-sh--r2 { right: var(--R); }
+.bu-sh--r1 { right: calc(var(--R) + var(--S) * 1.2 + var(--g)); }
+.bu-ls {
+  --S: min(92px, 14vw, 22vh); --g: 8px; position: absolute; z-index: 2;
+  top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+}
+.bu-sh--l2 { left: 0; top: 0; }
+.bu-sh--l1 { left: calc(var(--S) * 1.2 + var(--g)); top: 0; }
 .bu-opts { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
 .bu-opt { width: 40px; height: 34px; border-radius: 9px; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(10 12 22 / 0.55); color: #fff; font: 700 0.8rem system-ui, sans-serif; }
 @media (orientation: portrait) {
   .bu { grid-template-columns: 1fr; grid-template-rows: auto 1fr 1fr; }
   .bu-left { grid-row: 2 / span 2; }
   .bu-right { grid-column: 1; grid-row: 3; }
-  .bu-right { --S: min(118px, 27vw, 19vh); }
+  .bu-right, .bu-ls { --S: min(96px, 21vw, 13vh); }
+  .bu-ls { top: calc(56px + env(safe-area-inset-top)); }
 }
 /* di atas layar game (main di HP ini): ukuran mengikuti tinggi layar game */
 .kp-touch .bu { background: transparent; container-type: size; }
 .kp-touch .bu-top { visibility: hidden; }
 .kp-touch .bu-btn { opacity: 0.85; }
 .kp-touch .bu-sh { opacity: 0.85; }
-.kp-touch .bu-right { --S: min(118px, 17cqw, 30cqh); --g: 10px; }
+.kp-touch .bu-right, .kp-touch .bu-ls { --S: min(88px, 12cqw, 20cqh); --g: 8px; }
 .kp-touch .bu-hint { display: none; }
 .kp-touch .bu-stick { opacity: 0.45; }
 
