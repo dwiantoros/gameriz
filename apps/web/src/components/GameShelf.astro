@@ -1,6 +1,6 @@
 ---
 // Etalase game online di beranda (id & en): memberi tahu pembaca bahwa Gameriz punya game gratis di browser.
-// Baris atas = game party 3D (layar laptop/TV + HP sebagai stik), baris bawah = game kasual. Semua tautan statis.
+// Satu baris tile semua game (geser di HP); game party 3D diberi badge "HP jadi stik". Semua tautan statis.
 // Gaya di src/styles/home.css (di-inline di beranda).
 import GameCover from './game/GameCover.astro';
 import { langOf } from '../lib/data';
@@ -10,8 +10,6 @@ const lang = langOf(Astro.url);
 const en = lang === 'en';
 const L = (id: string, english: string) => (en ? english : id);
 const games = GAMES.map((g) => gameIn(g, lang));
-const party = games.filter((g) => g.party);
-const casual = games.filter((g) => !g.party);
 const hub = gameBase(lang);
 ---
 <section class="gshelf" aria-labelledby="game-online">
@@ -26,25 +24,12 @@ const hub = gameBase(lang);
     )}
   </p>
 
-  <div class="gshelf__party">
-    {party.map((g) => (
-      <a class="gshelf__big" href={gameUrl(g, lang)}>
-        <GameCover game={g} sizes="(min-width: 900px) 33vw, 80vw" size={512} />
-        <span class="gshelf__badge">{L(`1–${g.maxPlayers} pemain · HP jadi stik`, `1–${g.maxPlayers} players · phone controller`)}</span>
-        <span class="gshelf__info">
-          <b>{g.name}</b>
-          <small>{g.tagline}</small>
-        </span>
-      </a>
-    ))}
-  </div>
-
-  <div class="gshelf__casual">
-    {casual.map((g) => (
+  <div class="gshelf__row">
+    {games.map((g) => (
       <a class="gshelf__tile" href={gameUrl(g, lang)}>
-        <GameCover game={g} size={160} sizes="(min-width: 900px) 160px, 38vw" />
+        <GameCover game={g} size={160} sizes="(min-width: 900px) 130px, 30vw" />
+        {g.party && <span class="gshelf__badge">{L('HP jadi stik', 'Phone pad')}</span>}
         <b>{g.name}</b>
-        <small>{g.genre}</small>
       </a>
     ))}
   </div>
