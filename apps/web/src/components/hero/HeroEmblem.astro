@@ -1,8 +1,9 @@
 ---
-// Emblem hero orisinal Gameriz: bingkai segi enam berwarna role, inisial nama, dan ikon role.
-// Sengaja bukan artwork resmi game; bila redaksi punya gambar berlisensi, taruh di public/hero-ml/{slug}.webp
-// (persegi, minimal 256×256) dan emblem otomatis memakai gambar itu.
-// Ikon role diambil dari <RoleSprite />, yang harus ada sekali di halaman.
+// Emblem hero Gameriz: bingkai segi enam berwarna role dan ikon role. Isi bingkai, urut prioritas:
+// 1. gambar berlisensi milik redaksi di public/hero-ml/{slug}.webp (impor dengan scripts/hero-images.mjs);
+// 2. ilustrasi orisinal per role dari scripts/hero-art.mjs di public/images/hero-art/{slug}-{160,400}.webp;
+// 3. inisial nama.
+// Sengaja bukan artwork resmi game. Ikon role diambil dari <RoleSprite />, yang harus ada sekali di halaman.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Hero } from '../../lib/heroes';
@@ -15,14 +16,19 @@ interface Props {
 const { hero, size = 'sm', eager = false } = Astro.props;
 const main = hero.roles[0];
 const alt = hero.roles[1] ?? hero.roles[0];
-const imgPath = `/hero-ml/${hero.slug}.webp`;
-const hasImg = existsSync(join(process.cwd(), 'public', imgPath));
+const has = (p: string) => existsSync(join(process.cwd(), 'public', p));
+const licensed = `/hero-ml/${hero.slug}.webp`;
+const hasImg = has(licensed);
+const artPath = `/images/hero-art/${hero.slug}-${size === 'lg' ? 400 : 160}.webp`;
+const hasArt = !hasImg && has(artPath);
 const px = size === 'lg' ? 220 : 96;
 ---
 <span class={`emblem emblem--${size} r-${main} r2-${alt}`} aria-hidden={hasImg ? undefined : 'true'}>
   <span class="emblem__hex">
     {hasImg ? (
-      <img src={imgPath} alt={`Hero ${hero.name} Mobile Legends`} width={px} height={px} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      <img src={licensed} alt={`Hero ${hero.name} Mobile Legends`} width={px} height={px} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+    ) : hasArt ? (
+      <img src={artPath} alt="" width={px} height={px} loading={eager ? 'eager' : 'lazy'} decoding="async" />
     ) : (
       <span class="emblem__initials">{hero.initials}</span>
     )}
