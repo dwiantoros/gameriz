@@ -9,11 +9,12 @@ export const L = (id: string, en: string): string => (EN ? en : id);
 /** Number/date locale for the page's language. */
 export const LOCALE = EN ? 'en-US' : 'id-ID';
 
-/** Phone pad pages: /pad, /pad-bola, /pad-tenis and their English twins (keep in step with padPath in games.ts). */
+/** Phone pad pages: /pad, /pad-bola, /pad-tenis, /pad-party and their English twins (keep in step with padPath in games.ts). */
 export const PAD_PATH = {
   kart: EN ? '/en/pad' : '/pad',
   bola: EN ? '/en/pad-football' : '/pad-bola',
   tenis: EN ? '/en/pad-tennis' : '/pad-tenis',
+  kit: EN ? '/en/pad-party' : '/pad-party',
 } as const;
 
 /** English ordinal: 1st, 2nd, 3rd, 4th, 11th, 21st. */

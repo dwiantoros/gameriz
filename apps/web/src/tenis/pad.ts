@@ -153,7 +153,7 @@ function boot(root: HTMLElement) {
     if (m.t === 'welcome') {
       if (m.g !== 'tenis') {
         // kode ini milik game lain: pindah ke kontrol yang sesuai
-        location.replace(`${m.g === 'bola' ? PAD_PATH.bola : PAD_PATH.kart}?r=${code}`);
+        location.replace(`${m.g === 'bola' ? PAD_PATH.bola : m.g === 'kit' ? PAD_PATH.kit : PAD_PATH.kart}?r=${code}`);
         return;
       }
       // getar "masuk": hanya saat pertama bergabung

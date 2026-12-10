@@ -5,13 +5,14 @@
 // email dikirim ke POST /api/game-email (worker/index.ts) dan disimpan di D1 (tabel game_emails).
 // JSON-LD: VideoGame + FAQPage + BreadcrumbList.
 // Game "party" memakai pemutar 3D sendiri dengan HP sebagai gamepad: 'kart' = Turbo Kart (KartPlayer, HP lewat
-// /pad), 'bola' = Matchday Football (BolaPlayer, HP lewat /pad-bola), 'tenis' = Center Court Tennis (TenisPlayer, HP lewat /pad-tenis). Tanpa game-shell.js, tanpa gerbang email, tanpa
+// /pad), 'bola' = Matchday Football (BolaPlayer, HP lewat /pad-bola), 'tenis' = Center Court Tennis (TenisPlayer, HP lewat /pad-tenis), 'kit' = game Party Kit (KitPlayer, HP lewat /pad-party). Tanpa game-shell.js, tanpa gerbang email, tanpa
 // popup iklan, dan tanpa kolom iklan samping agar layar game lebar.
 import { formatDate, safeHttpUrl, type Lang } from '@gameriz/shared';
 import Breadcrumb from '../Breadcrumb.astro';
 import GameCover from '../game/GameCover.astro';
 import BolaPlayer from '../game/BolaPlayer.astro';
 import KartPlayer from '../game/KartPlayer.astro';
+import KitPlayer from '../game/KitPlayer.astro';
 import TenisPlayer from '../game/TenisPlayer.astro';
 import PostCard from '../PostCard.astro';
 import Layout from '../../layouts/Layout.astro';
@@ -158,7 +159,7 @@ const pad = [...(pads[g.pad] ?? []), ...(g.padA ? [{ btn: 'a', label: g.padA, ic
 
     <div id="main" class={`gp-stage${hasAside ? ' gp-stage--aside' : ''}`}>
 
-    {g.party === 'bola' ? <BolaPlayer game={g} lang={lang} /> : g.party === 'tenis' ? <TenisPlayer game={g} lang={lang} /> : g.party ? <KartPlayer game={g} lang={lang} /> : (
+    {g.party === 'kit' ? <KitPlayer game={g} lang={lang} /> : g.party === 'bola' ? <BolaPlayer game={g} lang={lang} /> : g.party === 'tenis' ? <TenisPlayer game={g} lang={lang} /> : g.party ? <KartPlayer game={g} lang={lang} /> : (
     <section
       class="gp"
       data-player

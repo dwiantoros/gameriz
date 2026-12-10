@@ -2,16 +2,18 @@
 // which stays the game's id everywhere else (script file, saved best scores, party room type). Facts must match the
 // Indonesian copy in games.ts: when a game or its text changes there, change it here too.
 import type { Game } from './games';
+import { KIT_GAMES_EN } from './games-party-en';
 
 export type GameCopy = Pick<
   Game,
-  'name' | 'tagline' | 'description' | 'scoreLabel' | 'minutes' | 'intro' | 'howTo' | 'keys' | 'tips' | 'faq' | 'padA'
+  'name' | 'tagline' | 'description' | 'scoreLabel' | 'minutes' | 'intro' | 'howTo' | 'keys' | 'tips' | 'faq' | 'padA' | 'kitKicker' | 'kitNote' | 'kitHelp'
 > & {
   /** URL slug in the English edition: /en/games/{slug}. */
   slug: string;
 };
 
 export const GAMES_EN: Record<string, GameCopy> = {
+  ...KIT_GAMES_EN,
   tenis: {
     slug: 'tennis',
     name: 'Center Court Tennis',

@@ -1,14 +1,15 @@
 ---
 // Phone controller page of a party game: /pad (Turbo Kart), /pad-bola (Matchday Football), /pad-tenis (Center Court
-// Tennis), and their English twins /en/pad, /en/pad-football, /en/pad-tennis. Full-screen app page without the site
+// Tennis), /pad-party (every Party Kit game: the screen sends the control layout), and their English twins /en/pad,
+// /en/pad-football, /en/pad-tennis, /en/pad-party. Full-screen app page without the site
 // header/footer, noindex. Each route file imports its own script (src/kart/pad.ts, src/bola/pad.ts, src/tenis/pad.ts):
 // a <script> here would be bundled into all six pages. Connection through /api/party/{CODE} (worker/party.ts).
 import type { Lang } from '@gameriz/shared';
 import { getData } from '../../lib/data';
-import { GAMES, gameIn, gameUrl, padPath } from '../../lib/games';
+import { GAMES, gameBase, gameIn, gameUrl, padPath } from '../../lib/games';
 
 interface Props {
-  kind: 'kart' | 'bola' | 'tenis';
+  kind: 'kart' | 'bola' | 'tenis' | 'kit';
   lang: Lang;
 }
 const { kind, lang } = Astro.props;
@@ -16,7 +17,10 @@ const en = lang === 'en';
 const L = (id: string, english: string) => (en ? english : id);
 const d = getData(lang);
 const siteUrl = d.settings.site.url.replace(/\/$/, '');
-const game = gameIn(GAMES.find((g) => g.party === kind)!, lang);
+const game = gameIn(GAMES.find((g) => g.party === (kind === 'kit' ? 'kart' : kind))!, lang);
+const kit = kind === 'kit';
+/** Party Kit: satu halaman HP untuk semua game; nama game tampil setelah tersambung. */
+const kitName = 'Gameriz Party';
 const path = padPath(kind, lang);
 const alt = { id: padPath(kind, 'id'), en: padPath(kind, 'en') };
 const copy = {
@@ -37,6 +41,15 @@ const copy = {
     ),
     h1: L('HP jadi stik', 'Your phone is the controller'),
     lead: L('Sambungkan HP ini ke pertandingan yang terbuka di layar laptop atau TV.', 'Connect this phone to the match open on a laptop or TV screen.'),
+  },
+  kit: {
+    title: L(`Stik HP ${kitName}`, `${kitName} Phone Controller`),
+    description: L(
+      'Jadikan HP stik untuk game party Gameriz: Bom Oper, Sumo Bakpao, Kuis Cepat, Tarik Tambang, dan lainnya. Scan QR di layar laptop atau ketik kode ruang.',
+      'Turn your phone into a controller for Gameriz party games: Hot Bomb, Bun Sumo, Quick Quiz, Tug of War, and more. Scan the QR code on the laptop screen or type the room code.',
+    ),
+    h1: L('HP jadi stik', 'Your phone is the controller'),
+    lead: L('Sambungkan HP ini ke game party yang terbuka di layar laptop atau TV.', 'Connect this phone to the party game open on a laptop or TV screen.'),
   },
   tenis: {
     title: L(`Raket HP ${game.name}`, `${game.name} Phone Racket`),
@@ -64,16 +77,17 @@ const title = `${copy.title} | ${d.settings.site.name}`;
     <meta name="theme-color" content="#0b0d17" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={copy.description} />
-    <meta property="og:image" content={`${siteUrl}/og/${en ? 'en-' : ''}game-${game.slug}.png`} />
+    <meta property="og:image" content={`${siteUrl}/og/${en ? 'en-' : ''}${kit ? 'game-online' : `game-${game.slug}`}.png`} />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/styles/kart.css" />
+    {kit && <link rel="stylesheet" href="/styles/party.css" />}
   </head>
   <body class={kind === 'kart' ? 'pad-body' : `pad-body pad-body--${kind}`}>
     <main class="pad" data-padapp data-view="join">
       <section class="pad-card" data-v="join">
-        <p class="pad-kicker">{game.name}</p>
+        <p class="pad-kicker" data-kit-name>{kit ? kitName : game.name}</p>
         <h1 class="pad-title">{copy.h1}</h1>
         <p class="pad-text">{copy.lead}</p>
         <form class="pad-form" data-join novalidate>
@@ -90,7 +104,11 @@ const title = `${copy.title} | ${d.settings.site.name}`;
           <p class="pad-msg" data-join-msg role="alert"></p>
         </form>
         <p class="pad-tip">
-          {en
+          {kit
+            ? (en
+              ? <>No screen yet? Open a party game from <a href={gameBase(lang)}>Gameriz games</a> on a laptop, PC, or TV, then scan its QR code.</>
+              : <>Belum ada layar? Buka game party dari <a href={gameBase(lang)}>Game Online Gameriz</a> di laptop, PC, atau TV, lalu scan QR-nya.</>)
+            : en
             ? <>No screen yet? Open <a href={gameUrl(game, lang)}>{game.name}</a> on a laptop, PC, or TV, then scan its QR code.</>
             : <>Belum ada layar? Buka <a href={gameUrl(game, lang)}>{game.name}</a> di laptop, PC, atau TV, lalu scan QR-nya.</>}
         </p>
@@ -131,21 +149,33 @@ const title = `${copy.title} | ${d.settings.site.name}`;
             <p class="pad-track">Format: <b data-fmt>–</b></p>
           </>
         )}
+        {kit && (
+          <div data-kit-teams hidden>
+            <p class="pad-small">{L('Pilih tim kamu', 'Pick your team')}</p>
+            <div class="pad-teams">
+              <button type="button" class="pad-team" data-pick="0" aria-pressed="false"><i></i><b>–</b></button>
+              <button type="button" class="pad-team" data-pick="1" aria-pressed="false"><i></i><b>–</b></button>
+            </div>
+          </div>
+        )}
         <div data-lead hidden>
-          <button type="button" class="pad-btn" data-act="start">{kind === 'kart' ? L('Mulai balapan', 'Start race') : L('Mulai pertandingan', 'Start match')}</button>
+          <button type="button" class="pad-btn" data-act="start">{kind === 'kart' ? L('Mulai balapan', 'Start race') : kit ? L('Mulai game', 'Start game') : L('Mulai pertandingan', 'Start match')}</button>
           <p class="pad-small">{
             kind === 'kart' ? L('Kamu pemain 1, jadi bisa memulai balapan dari HP.', 'You are player 1, so you can start the race from your phone.')
-            : kind === 'bola' ? L('Kamu pemain 1, jadi bisa memulai dari HP.', 'You are player 1, so you can start from your phone.')
+            : kind === 'bola' || kit ? L('Kamu pemain 1, jadi bisa memulai dari HP.', 'You are player 1, so you can start from your phone.')
             : L('Kamu pemain 1, jadi kamu yang memulai.', 'You are player 1, so you start the match.')
           }</p>
         </div>
         <p class="pad-small" data-notlead>{
           kind === 'kart' ? L('Pemain 1 atau layar game akan memulai balapan.', 'Player 1 or the game screen will start the race.')
+          : kit ? L('Pemain 1 atau layar game akan memulai permainan.', 'Player 1 or the game screen will start the game.')
           : kind === 'bola' ? L('Pemain 1 atau layar game akan memulai pertandingan.', 'Player 1 or the game screen will start the match.')
           : L('Pertandingan dimulai oleh pemain 1 atau dari layar game.', 'The match is started by player 1 or from the game screen.')
         }</p>
         <p class="pad-tip">{
-          kind === 'kart'
+          kit
+            ? L('Kontrol di HP ini berganti sesuai game: stik + tombol untuk game aksi, tombol besar untuk adu cepat, pilihan atau kolom teks untuk game kuis dan tebak-tebakan.', 'The controls on this phone change with the game: a stick and buttons for action games, big buttons for tapping races, choices or a text box for quiz and guessing games.')
+            : kind === 'kart'
             ? L('Putar HP mendatar saat balapan. Jempol kiri: geser untuk belok. Jempol kanan: DRIFT, ITEM, REM. Gas otomatis.', 'Turn your phone sideways to race. Left thumb: slide to steer. Right thumb: DRIFT, ITEM, BRAKE. The throttle is automatic.')
             : kind === 'bola'
               ? L('Putar HP mendatar saat main. Jempol kiri: geser untuk lari (dorong sampai ujung = sprint). Jempol kanan: tombol yang berganti otomatis, UMPAN/TEMBAK/TEROBOSAN/LAMBUNG plus KONTROL dan FINESSE saat menyerang, TEKAN/TEKEL/GANTI/SLIDING plus JOCKEY dan BANTU saat bertahan. Tahan tombol aksi untuk mengisi tenaga.', 'Turn your phone sideways to play. Left thumb: slide to run (push to the edge = sprint). Right thumb: buttons that change automatically, PASS/SHOOT/THROUGH/LOB plus CLOSE and FINESSE when attacking, CONTAIN/TACKLE/SWITCH/SLIDE plus JOCKEY and HELP when defending. Hold an action button to build power.')
@@ -167,7 +197,7 @@ const title = `${copy.title} | ${d.settings.site.name}`;
           </>
         ) : (
           <>
-            <p class="pad-kicker">{kind === 'bola' ? L('Peluit akhir', 'Full time') : 'Game, set & match'}</p>
+            <p class="pad-kicker">{kit ? L('Hasil', 'Results') : kind === 'bola' ? L('Peluit akhir', 'Full time') : 'Game, set & match'}</p>
             <p class="pad-place pad-place--res" data-res-title>–</p>
             <p class="pad-score" data-res-score></p>
             <p class="pad-text" data-res-goals></p>

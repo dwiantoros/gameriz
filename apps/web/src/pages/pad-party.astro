@@ -1,0 +1,10 @@
+---
+// /pad-party: HP sebagai stik untuk semua game Party Kit (Bom Oper, Kuis Cepat, Tarik Tambang, dll.). Isi halaman di
+// components/game/PadPage.astro; tata letak kontrol dikirim oleh layar game (src/party/pad.ts).
+import PadPage from '../components/game/PadPage.astro';
+---
+<PadPage kind="kit" lang="id">
+  <script>
+    import '../party/pad';
+  </script>
+</PadPage>

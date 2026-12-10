@@ -14,10 +14,14 @@ const BUDGET = { htmlKB: 120, cssKB: 40 };
 // Scripts allowed on public pages: lazy ads/embeds, AdSense, analytics, Pagefind on /cari only, and the
 // calculators' own bundles (Astro emits them to /_astro/, and only /kalkulator pages include them), the /game-online
 // hub + player + one game script per game page, and the 3D party games (Turbo Kart with its phone gamepad /pad,
-// Matchday Football with /pad-bola, Center Court Tennis with /pad-tenis), which are also Astro bundles.
+// Matchday Football with /pad-bola, Center Court Tennis with /pad-tenis, the Party Kit games with /pad-party), which are
+// also Astro bundles.
 // Pages besides /kalkulator that may load Astro bundles (/_astro/*.js).
-const PARTY_PAGES = ['/game-online/balap-kart', '/game-online/sepak-bola', '/game-online/tenis', '/en/games/kart-racing', '/en/games/football', '/en/games/tennis'];
-const BUNDLE_PAGES = [...PARTY_PAGES, '/pad', '/pad-bola', '/pad-tenis', '/en/pad', '/en/pad-football', '/en/pad-tennis'];
+// Party Kit games (src/lib/games-party.ts and its English twin) all use the 3D KitPlayer and the /pad-party phone page.
+const kitSlugs = async (file) => [...(await readFile(new URL(`../src/lib/${file}`, import.meta.url), 'utf8')).matchAll(/^\s{4}slug: '([a-z0-9-]+)'/gm)].map((m) => m[1]);
+const KIT_PAGES = [...(await kitSlugs('games-party.ts')).map((s) => `/game-online/${s}`), ...(await kitSlugs('games-party-en.ts')).map((s) => `/en/games/${s}`)];
+const PARTY_PAGES = ['/game-online/balap-kart', '/game-online/sepak-bola', '/game-online/tenis', '/en/games/kart-racing', '/en/games/football', '/en/games/tennis', ...KIT_PAGES];
+const BUNDLE_PAGES = [...PARTY_PAGES, '/pad', '/pad-bola', '/pad-tenis', '/pad-party', '/en/pad', '/en/pad-football', '/en/pad-tennis', '/en/pad-party'];
 const ALLOWED_SCRIPTS = [/^\/_astro\/[\w.-]+\.js$/, /^\/scripts\/(site|search|heroes|game-hub|game-shell|games\/[a-z0-9-]+)\.js(\?v=[0-9a-f]+)?$/, /^https:\/\/pagead2\.googlesyndication\.com\//, /^https:\/\/static\.cloudflareinsights\.com\//, /^\/pagefind\//];
 
 async function htmlFiles(dir) {

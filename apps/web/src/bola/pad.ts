@@ -144,7 +144,7 @@ function boot(root: HTMLElement) {
     if (m.t === 'welcome') {
       if (m.g !== 'bola') {
         // kode ini milik game lain: pindah ke kontroler yang sesuai
-        location.replace(`${m.g === 'tenis' ? PAD_PATH.tenis : PAD_PATH.kart}?r=${code}`);
+        location.replace(`${m.g === 'tenis' ? PAD_PATH.tenis : m.g === 'kit' ? PAD_PATH.kit : PAD_PATH.kart}?r=${code}`);
         return;
       }
       // getar "masuk": hanya saat pertama bergabung, bukan saat info lobi diperbarui

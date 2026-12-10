@@ -5,9 +5,12 @@
 // party 'kart' = Turbo Kart (src/components/game/KartPlayer.astro + src/kart/, HP lewat /pad), party 'bola' =
 // Matchday Football (BolaPlayer.astro + src/bola/, HP lewat /pad-bola), party 'tenis' = Center Court Tennis
 // (TenisPlayer.astro + src/tenis/, HP lewat /pad-tenis). Slug lama (balap-kart, sepak-bola) dipertahankan demi SEO.
+// party 'kit' = game Party Kit (Bom Oper, Kuis Cepat, Tarik Tambang, dst.; teksnya di games-party.ts dan
+// games-party-en.ts): satu pemutar bersama (KitPlayer.astro + src/party/), semua HP lewat /pad-party.
 import type { Lang } from '@gameriz/shared';
 import type { Post, SiteData } from './data';
 import { GAMES_EN } from './games-en';
+import { KIT_GAMES } from './games-party';
 
 export const GAME_BASE = '/game-online';
 /** English edition of the hub; game text for it lives in games-en.ts. */
@@ -58,9 +61,17 @@ export interface Game {
    * Game 3D multipemain dengan pemutar sendiri (bukan game-shell.js): layar laptop/TV + HP sebagai kontroler (scan QR).
    * Tanpa gerbang email dan tanpa iklan popup, karena dimainkan bersama dan tidak boleh disela.
    */
-  party?: 'kart' | 'bola' | 'tenis';
+  party?: 'kart' | 'bola' | 'tenis' | 'kit';
   /** Jumlah pemain maksimum (JSON-LD numberOfPlayers). */
   maxPlayers?: number;
+  /** Party Kit: baris kecil di atas judul lobi. */
+  kitKicker?: string;
+  /** Party Kit: catatan di kartu pengaturan lobi. */
+  kitNote?: string;
+  /** Party Kit: ringkasan kontrol di bawah layar game. */
+  kitHelp?: string;
+  /** Party Kit: game sosial yang hanya dimainkan lewat HP (info rahasia, mengetik). */
+  kitSocial?: boolean;
 }
 
 export const GAMES: Game[] = [
@@ -222,6 +233,7 @@ export const GAMES: Game[] = [
       { q: 'Apakah Turbo Kart gratis?', a: 'Ya. Turbo Kart gratis dan berjalan di browser modern seperti Chrome, Edge, Safari, atau Firefox tanpa download dan tanpa login.' },
     ],
   },
+  ...KIT_GAMES,
   {
     slug: 'ular-neon',
     name: 'Ular Neon',
@@ -520,8 +532,9 @@ export const gameUrl = (g: Game, lang: Lang = 'id') => (lang === 'en' ? `${GAME_
 export const gameOgPath = (g: Game | null, lang: Lang = 'id') => `/og/${lang === 'en' ? 'en-' : ''}${g ? `game-${g.slug}` : 'game-online'}.png`;
 export const GAME_TAGS: GameTag[] = ['Retro', 'Arcade', 'Puzzle', 'Aksi', 'Santai', 'Balap', 'Olahraga', 'Multiplayer'];
 
-/** Phone controller page of a party game: /pad, /pad-bola, /pad-tenis (English: /en/pad, /en/pad-football, /en/pad-tennis). */
+/** Phone controller page of a party game: /pad, /pad-bola, /pad-tenis, /pad-party (English: /en/pad, /en/pad-football, /en/pad-tennis, /en/pad-party). */
 export function padPath(party: NonNullable<Game['party']>, lang: Lang = 'id'): string {
+  if (party === 'kit') return lang === 'en' ? '/en/pad-party' : '/pad-party';
   if (lang === 'en') return party === 'kart' ? '/en/pad' : party === 'bola' ? '/en/pad-football' : '/en/pad-tennis';
   return party === 'kart' ? '/pad' : `/pad-${party}`;
 }

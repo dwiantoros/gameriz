@@ -10,8 +10,10 @@
 // tidur di antara pesan, dan "ping" dijawab otomatis tanpa membangunkannya.
 import { DurableObject } from 'cloudflare:workers';
 
-const MAX_PADS = 8;
-const MAX_MSG = 1024;
+// 16 HP: game party sosial (Siapa Penyusup, Kuis Cepat, dll.) dimainkan rombongan besar; game 3D membatasi sendiri.
+const MAX_PADS = 16;
+// Host mengirim tata letak kontrol HP (pilihan kuis, daftar jawaban untuk voting), jadi pesan boleh sampai 4 KB.
+const MAX_MSG = 4096;
 const ID_RE = /^[a-zA-Z0-9]{6,24}$/;
 
 interface Att {

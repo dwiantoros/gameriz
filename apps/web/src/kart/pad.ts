@@ -134,9 +134,9 @@ function boot(root: HTMLElement) {
       return;
     }
     if (m.t === 'welcome') {
-      if (m.g === 'bola' || m.g === 'tenis') {
+      if (m.g === 'bola' || m.g === 'tenis' || m.g === 'kit') {
         // kode ini milik Matchday Football / Center Court Tennis: pindah ke kontroler game itu
-        location.replace(`${PAD_PATH[m.g as 'bola' | 'tenis']}?r=${codeIn.value.toUpperCase()}`);
+        location.replace(`${PAD_PATH[m.g as 'bola' | 'tenis' | 'kit']}?r=${codeIn.value.toUpperCase()}`);
         return;
       }
       // getar "masuk": hanya saat pertama bergabung
