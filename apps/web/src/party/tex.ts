@@ -188,20 +188,23 @@ export function concrete(base = '#9a9890', seed = 9) {
 /** Rumput lapangan kampung: helai, tanah kering di beberapa titik. */
 export function grass(seed = 4) {
   return cached(`grass|${seed}`, () => {
-    const [c, g] = cnv(512, 512);
+    const S = 1024;
+    const [c, g] = cnv(S, S);
     const r = rng(seed);
-    g.fillStyle = '#4c7a2c';
-    g.fillRect(0, 0, 512, 512);
-    blotches(g, 512, 512, 40, r, '#6b8f35', 0.35, 30, 90);
-    blotches(g, 512, 512, 18, r, '#8a7a4a', 0.28, 15, 50);
-    g.globalAlpha = 0.6;
-    for (let i = 0; i < 16000; i++) {
-      g.strokeStyle = r() > 0.5 ? '#6fa23c' : r() > 0.5 ? '#355e1d' : '#89b04a';
-      const x = r() * 512, y = r() * 512;
-      g.lineWidth = 1;
+    g.fillStyle = '#4f7d2e';
+    g.fillRect(0, 0, S, S);
+    // variasi warna lebar yang lembut (bagian subur, bagian kering), lalu ribuan helai tipis berkontras rendah
+    blotches(g, S, S, 70, r, '#5f8f34', 0.22, 60, 200);
+    blotches(g, S, S, 40, r, '#3f6a24', 0.22, 50, 160);
+    blotches(g, S, S, 16, r, '#8a8350', 0.14, 30, 110);
+    for (let i = 0; i < 70000; i++) {
+      const x = r() * S, y = r() * S, l = 30 + r() * 22;
+      g.globalAlpha = 0.22 + r() * 0.3;
+      g.strokeStyle = `hsl(${85 + r() * 25},${40 + r() * 20}%,${l}%)`;
+      g.lineWidth = 0.6 + r() * 0.8;
       g.beginPath();
       g.moveTo(x, y);
-      g.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 5);
+      g.quadraticCurveTo(x + (r() - 0.5) * 4, y - 4, x + (r() - 0.5) * 6, y - 5 - r() * 8);
       g.stroke();
     }
     g.globalAlpha = 1;

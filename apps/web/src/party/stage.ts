@@ -1,7 +1,16 @@
 // Panggung 3D bersama untuk game Party Kit: satu WebGLRenderer di kanvas pemutar; tiap game (dan papan Pesta Papan)
 // membuat THREE.Scene + kamera sendiri lalu meminta panggung merendernya. Pencahayaan realistis: tone mapping ACES,
 // lingkungan pantulan dari gradien langit (PMREM), matahari dengan bayangan lembut, dan cahaya langit/tanah.
+// Di perangkat kuat ada pasca-proses sinematik: ambient occlusion (GTAO, bayangan kontak di sela badan/lantai),
+// bloom tipis untuk sorot terang, dan vinyet halus, mirip hasil kamera sungguhan.
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { VignetteShader } from 'three/examples/jsm/shaders/VignetteShader.js';
 import { skyEnvironment } from '../lib/human';
 import { setAniso } from './tex';
 
@@ -16,6 +25,8 @@ export class Stage {
   quality: Quality;
   private envCache = new Map<string, THREE.Texture>();
   private maxDpr: number;
+  private fx: { composer: EffectComposer; scene: RenderPass; ao: GTAOPass } | null = null;
+  private fxOn: boolean;
   w = 1280;
   h = 720;
 
@@ -30,6 +41,44 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     setAniso(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     this.maxDpr = cover ? 2 : Math.min(window.devicePixelRatio || 1, weak ? 1.25 : 1.6);
+    this.fxOn = !weak && new URLSearchParams(location.search).get('fx') !== '0' && this.renderer.capabilities.isWebGL2;
+  }
+
+  /** Rantai pasca-proses dibuat saat render pertama (butuh scene + kamera). */
+  private makeFx(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
+    const composer = new EffectComposer(this.renderer, rt);
+    const sp = new RenderPass(scene, cam);
+    composer.addPass(sp);
+    const ao = new GTAOPass(scene, cam, this.w, this.h);
+    // AO dihitung di setengah resolusi lalu dibaurkan: hemat dan tetap halus
+    const aoSize = ao.setSize.bind(ao);
+    ao.setSize = (w: number, h: number) => aoSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
+    ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12 });
+    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+    ao.blendIntensity = 0.85;
+    // G-buffer AO memakai material normal tanpa billboard/alfa: sprite (label nama), partikel transparan dan kartu
+    // daun beralfa akan tergambar sebagai kotak/segitiga gelap, jadi disembunyikan dari pass ini.
+    const a = ao as any;
+    const hide = a._overrideVisibility.bind(ao);
+    a._overrideVisibility = () => {
+      hide();
+      a.scene.traverse((o: any) => {
+        const m = o.material;
+        if (o.visible && (o.isSprite || o.userData.noAO || (m && !Array.isArray(m) && m.transparent && !m.depthWrite))) {
+          o.visible = false;
+          a._visibilityCache.push(o);
+        }
+      });
+    };
+    composer.addPass(ao);
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.w, this.h), 0.12, 0.4, 1.05));
+    composer.addPass(new OutputPass());
+    const vig = new ShaderPass(VignetteShader);
+    vig.uniforms.offset.value = 0.95;
+    vig.uniforms.darkness.value = 1.05;
+    composer.addPass(vig);
+    this.fx = { composer, scene: sp, ao };
   }
 
   /** Lingkungan pantulan (IBL) dari tiga warna langit; disimpan agar tiap game hanya membuatnya sekali. */
@@ -74,6 +123,10 @@ export class Stage {
       this.h = h;
       this.renderer.setPixelRatio(this.maxDpr);
       this.renderer.setSize(w, h, false);
+      if (this.fx) {
+        this.fx.composer.setPixelRatio(this.maxDpr);
+        this.fx.composer.setSize(w, h);
+      }
     }
     const asp = w / h;
     if (Math.abs(cam.aspect - asp) > 1e-3) {
@@ -84,6 +137,25 @@ export class Stage {
 
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     this.fit(cam);
+    if (this.fxOn) {
+      try {
+        if (!this.fx) {
+          this.makeFx(scene, cam);
+          this.fx!.composer.setPixelRatio(this.maxDpr);
+          this.fx!.composer.setSize(this.w, this.h);
+        }
+        const fx = this.fx!;
+        fx.scene.scene = scene;
+        fx.scene.camera = cam;
+        fx.ao.scene = scene;
+        fx.ao.camera = cam;
+        fx.composer.render();
+        return;
+      } catch (e) {
+        console.warn('pasca-proses dimatikan', e);
+        this.fxOn = false;
+      }
+    }
     this.renderer.render(scene, cam);
   }
 

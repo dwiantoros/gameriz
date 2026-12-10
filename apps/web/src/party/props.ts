@@ -152,22 +152,119 @@ function leafClump(rad: number, seed: number) {
   return geo;
 }
 
-/** Pohon rindang (mangga/beringin kecil): batang + gumpalan daun berlapis. */
+/** Tekstur ranting berdaun (alfa): 6-9 daun lonjong berurat pada satu tangkai, dipakai sebagai kartu daun. */
+let leafCardTex: THREE.CanvasTexture | null = null;
+function leafCard() {
+  if (leafCardTex) return leafCardTex;
+  const [c, g] = cnv(256, 256);
+  const r = rng(77);
+  g.clearRect(0, 0, 256, 256);
+  g.strokeStyle = '#4a3a22';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(128, 250);
+  g.quadraticCurveTo(120, 150, 132, 40);
+  g.stroke();
+  for (let i = 0; i < 9; i++) {
+    const t = 0.15 + (i / 9) * 0.8;
+    const y = 250 - t * 210, side = i % 2 ? 1 : -1;
+    const ang = side * (0.6 + r() * 0.5) - Math.PI / 2;
+    const len = 46 + r() * 24, wid = 15 + r() * 6;
+    g.save();
+    g.translate(128 + side * 3, y);
+    g.rotate(ang + Math.PI / 2);
+    const grd = g.createLinearGradient(0, 0, 0, -len);
+    const l = 34 + r() * 14;
+    grd.addColorStop(0, `hsl(${96 + r() * 18},45%,${l - 10}%)`);
+    grd.addColorStop(1, `hsl(${88 + r() * 22},50%,${l + 6}%)`);
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(wid, -len * 0.3, wid * 0.8, -len * 0.8, 0, -len);
+    g.bezierCurveTo(-wid * 0.8, -len * 0.8, -wid, -len * 0.3, 0, 0);
+    g.fill();
+    g.strokeStyle = 'rgba(220,240,170,0.35)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(0, -2);
+    g.lineTo(0, -len + 4);
+    g.stroke();
+    g.restore();
+  }
+  leafCardTex = toTex(c, false);
+  return leafCardTex;
+}
+
+const leafCardMat = () =>
+  pbr('leafcard', () => ({ map: leafCard(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 })) as THREE.MeshStandardMaterial;
+let leafDepth: THREE.MeshDepthMaterial | null = null;
+
+/**
+ * Tajuk daun realistis: inti gelap (gumpalan) + ratusan kartu ranting berdaun yang menghadap acak di permukaannya,
+ * dengan variasi warna per kartu. Bayangan memakai alfa daun sehingga jatuh berbintik seperti di bawah pohon asli.
+ */
+function foliage(rad: number, seed: number, cards: number, shadows: boolean) {
+  const g = new THREE.Group();
+  const core = mesh(leafClump(rad * 0.66, seed), leafMat('#24461a'), shadows);
+  g.add(core);
+  const geo = new THREE.PlaneGeometry(0.62, 0.62);
+  geo.translate(0, 0.25, 0);
+  const im = new THREE.InstancedMesh(geo, leafCardMat(), cards);
+  im.castShadow = shadows;
+  im.receiveShadow = true;
+  im.userData.noAO = true;
+  if (shadows) {
+    leafDepth ??= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafCard(), alphaTest: 0.45, side: THREE.DoubleSide });
+    im.customDepthMaterial = leafDepth;
+  }
+  const r = rng(seed * 7 + 3);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  const col = new THREE.Color();
+  for (let i = 0; i < cards; i++) {
+    const n = new THREE.Vector3(r() * 2 - 1, r() * 1.6 - 0.6, r() * 2 - 1).normalize();
+    p.copy(n).multiplyScalar(rad * (0.6 + r() * 0.42));
+    // kartu mengarah keluar dari pusat tajuk lalu diputar acak di sumbunya
+    e.set(-Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, n.y))) + (r() - 0.5) * 0.9, Math.atan2(n.x, n.z) + (r() - 0.5) * 1.2, (r() - 0.5) * 2.4);
+    q.setFromEuler(e);
+    const k = 0.75 + r() * 0.6;
+    sc.set(k, k, k);
+    m.compose(p, q, sc);
+    im.setMatrixAt(i, m);
+    // atas lebih terang (kena matahari), bawah lebih gelap/kebiruan
+    const lift = 0.78 + n.y * 0.18 + r() * 0.18;
+    const warm = r();
+    col.setRGB(lift * (0.85 + warm * 0.25), lift * (0.95 + r() * 0.1), lift * (0.75 + (1 - warm) * 0.2));
+    im.setColorAt(i, col);
+  }
+  g.add(im);
+  return g;
+}
+
+/** Pohon rindang (mangga/beringin kecil): batang bercabang + tajuk berlapis kartu daun. */
 export function tree(seed: number, scale = 1) {
   const r = rng(seed);
   const g = new THREE.Group();
   const bark = new THREE.MeshStandardMaterial({ map: wood('#5b4330', seed, 3), roughness: 0.95 });
-  const trunk = mesh(new THREE.CylinderGeometry(0.16, 0.28, 2.6, 10), bark);
-  trunk.position.y = 1.3;
+  const trunk = mesh(new THREE.CylinderGeometry(0.15, 0.3, 2.8, 12), bark);
+  trunk.position.y = 1.4;
   g.add(trunk);
-  const leafCols = ['#2f5a22', '#3b6b28', '#46782c', '#29501c'];
-  for (let i = 0; i < 16; i++) {
-    const m = leafMat(leafCols[i % 4]);
-    const s = mesh(leafClump(0.6 + r() * 0.55, seed * 31 + i), m);
-    const a = r() * Math.PI * 2, rr = r() * 1.3;
-    s.position.set(Math.cos(a) * rr, 2.7 + r() * 1.6, Math.sin(a) * rr);
-    s.rotation.set(r() * 3, r() * 3, r() * 3);
-    g.add(s);
+  const clumps = 7;
+  for (let i = 0; i < clumps; i++) {
+    const a = (i / clumps) * Math.PI * 2 + r() * 0.6, rr = i === 0 ? 0 : 0.8 + r() * 0.7;
+    const top = new THREE.Vector3(Math.cos(a) * rr, (i === 0 ? 4.1 : 2.9 + r() * 1.3), Math.sin(a) * rr);
+    if (i > 0) {
+      // cabang dari batang ke tiap gumpalan tajuk
+      const from = new THREE.Vector3(0, 2.3 + r() * 0.5, 0);
+      const dir = top.clone().sub(from);
+      const br = mesh(new THREE.CylinderGeometry(0.05, 0.1, dir.length(), 7), bark);
+      br.position.copy(from).addScaledVector(dir, 0.5);
+      br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      g.add(br);
+    }
+    const f = foliage(0.85 + r() * 0.4, seed * 31 + i, 230, true);
+    f.position.copy(top);
+    f.rotation.y = r() * 6;
+    g.add(f);
   }
   g.scale.setScalar(scale);
   return g;
