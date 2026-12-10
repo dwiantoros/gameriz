@@ -2,10 +2,9 @@ import type { APIRoute } from 'astro';
 import { absolute, getData, isPreviewHost } from '../lib/data';
 
 // Search engines and AI answer engines are explicitly welcome, so articles can be indexed and cited.
-// Content-Signal (contentsignals.org) states the preference: search and AI answers (ai-input) yes, model training (ai-train) no.
-// Training (ai-train) is left unstated on purpose: that is a business decision for the redaksi.
+// Content-Signal (contentsignals.org) states the preference: search, AI answers (ai-input) and model training (ai-train) all yes.
 // NOTE: Cloudflare can block AI crawlers at the edge regardless of this file. Check
-// Security → Bots → "Block AI bots" and "Manage robots.txt" in the dashboard (see README).
+// AI Crawl Control → Preferences ("Bot Preference Sync" off) and "Block AI bots" in the dashboard (see README).
 const AI_AND_SEARCH_BOTS = [
   'Googlebot', 'Googlebot-News', 'Googlebot-Image', 'Bingbot', 'Applebot',
   'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User',
@@ -21,10 +20,10 @@ export const GET: APIRoute = () => {
   }
   const disallow = ['Disallow: /cari', 'Disallow: /en/search', 'Disallow: /pagefind/'];
   const lines = [
-    '# Gameriz: konten boleh diindeks mesin pencari dan dikutip mesin jawaban AI dengan tautan ke sumber.',
+    '# Gameriz: semua bot boleh merayapi dan mengindeks situs ini.',
     '',
     'User-agent: *',
-    'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+    'Content-Signal: search=yes, ai-input=yes, ai-train=yes',
     'Allow: /',
     ...disallow,
     '',
