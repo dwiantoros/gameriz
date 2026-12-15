@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 
 const pub = join(import.meta.dirname, '..', 'public');
+// The logo is a full-bleed square (no rounded corners) at every size: search engines, iOS and Android apply their own
+// mask, and Google shows it as the fallback thumbnail for pages it has no image for yet.
 const svg = readFileSync(join(pub, 'favicon.svg'), 'utf8');
-// Full-bleed square for iOS and Android launchers: they apply their own rounded mask.
-const square = svg.replace(/ rx="[\d.]+"/, '');
 
 const png = (source, size) => Buffer.from(new Resvg(source, { fitTo: { mode: 'width', value: size } }).render().asPng());
 
-for (const size of [48, 96, 192, 512]) writeFileSync(join(pub, `favicon-${size}.png`), png(size >= 192 ? square : svg, size));
-writeFileSync(join(pub, 'apple-touch-icon.png'), png(square, 180));
+for (const size of [48, 96, 192, 512]) writeFileSync(join(pub, `favicon-${size}.png`), png(svg, size));
+writeFileSync(join(pub, 'apple-touch-icon.png'), png(svg, 180));
 
 // favicon.ico with PNG-compressed 16, 32 and 48px images (supported by every browser since Windows Vista).
 const images = [16, 32, 48].map((size) => ({ size, data: png(svg, size) }));
