@@ -4,15 +4,20 @@
   // otherwise see empty slots, which hurts viewability and fill). Units hidden by the
   // device rule (CSS) are never requested.
   var units = [].slice.call(document.querySelectorAll('.ad ins.adsbygoogle'));
+  // push({}) fills the first unprocessed <ins> in the document, not the one that came into view, so each unit is
+  // named with `element`. Units hidden by the device rule are removed: otherwise AdSense (Auto Ads included) can
+  // pick one up, render it at zero width and leave the visible unit below it empty.
   function load(el) {
     if (el.getAttribute('data-loaded')) return;
     el.setAttribute('data-loaded', '1');
     try {
-      (window.adsbygoogle = window.adsbygoogle || []).push({});
+      (window.adsbygoogle = window.adsbygoogle || []).push({ element: el });
     } catch (e) {}
   }
   var visible = units.filter(function (el) {
-    return el.parentNode.offsetParent !== null;
+    if (el.parentNode.offsetParent !== null) return true;
+    el.parentNode.parentNode && el.parentNode.parentNode.removeChild(el.parentNode);
+    return false;
   });
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(
