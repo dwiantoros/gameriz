@@ -8,3 +8,5 @@ apps/web/.data/
 *.log
 apps/api/wrangler.local*.jsonc
 .cloudflare-token
+.backup-passphrase
+backups/
